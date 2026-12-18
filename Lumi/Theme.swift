@@ -1,0 +1,367 @@
+import SwiftUI
+import UIKit
+import AudioToolbox
+
+// MARK: - Palette
+
+enum LumiTheme {
+    static let accent = Color(red: 0.86, green: 0.39, blue: 0.51)
+    static let accentWarm = Color(red: 0.94, green: 0.62, blue: 0.45)
+    static let accentViolet = Color(red: 0.63, green: 0.53, blue: 0.86)
+
+    static let background = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.055, green: 0.058, blue: 0.074, alpha: 1)
+            : UIColor(red: 0.965, green: 0.965, blue: 0.976, alpha: 1)
+    })
+
+    static let card = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.108, green: 0.114, blue: 0.136, alpha: 1)
+            : UIColor.white
+    })
+
+    static let raised = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.145, green: 0.153, blue: 0.182, alpha: 1)
+            : UIColor(red: 0.955, green: 0.955, blue: 0.972, alpha: 1)
+    })
+
+    static let stroke = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(white: 1, alpha: 0.10)
+            : UIColor(white: 0.12, alpha: 0.09)
+    })
+
+    static let strokeStrong = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(white: 1, alpha: 0.18)
+            : UIColor(white: 0.12, alpha: 0.16)
+    })
+
+    static let ringTrack = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(white: 1, alpha: 0.09)
+            : UIColor(white: 0.12, alpha: 0.08)
+    })
+
+    static let secondaryLabel = Color(uiColor: .secondaryLabel)
+    static let tertiaryLabel = Color(uiColor: .tertiaryLabel)
+
+    static let displayFont = Font.system(size: 36, weight: .bold, design: .rounded)
+    static let sectionFont = Font.system(size: 20, weight: .bold, design: .rounded)
+    static let cardTitleFont = Font.system(size: 21, weight: .semibold, design: .rounded)
+
+    static func tint(_ color: LumiColor) -> LinearGradient {
+        LinearGradient(colors: color.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+struct LumiBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            LumiTheme.background.ignoresSafeArea()
+            RadialGradient(
+                colors: [LumiTheme.accent.opacity(scheme == .dark ? 0.16 : 0.13), .clear],
+                center: .topTrailing, startRadius: 10, endRadius: 420
+            )
+            .ignoresSafeArea()
+            RadialGradient(
+                colors: [Color(red: 0.40, green: 0.55, blue: 0.92).opacity(scheme == .dark ? 0.11 : 0.10), .clear],
+                center: .topLeading, startRadius: 10, endRadius: 380
+            )
+            .ignoresSafeArea()
+        }
+    }
+}
+
+// MARK: - Cards
+
+struct LumiCardModifier: ViewModifier {
+    var corner: CGFloat = 24
+    var padding: CGFloat = 18
+
+    func body(content: Content) -> some View {
+        content
+            .padding(padding)
+            .background(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(LumiTheme.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(LumiTheme.stroke, lineWidth: 0.8)
+            )
+            .shadow(color: .black.opacity(0.07), radius: 18, x: 0, y: 9)
+    }
+}
+
+extension View {
+    func lumiCard(corner: CGFloat = 24, padding: CGFloat = 18) -> some View {
+        modifier(LumiCardModifier(corner: corner, padding: padding))
+    }
+
+    func lumiTintedCard(_ tint: [Color], corner: CGFloat = 24, padding: CGFloat = 18) -> some View {
+        self
+            .padding(padding)
+            .background(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(LumiTheme.card)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: corner, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: tint.map { $0.opacity(0.16) },
+                                    startPoint: .topLeading, endPoint: .bottomTrailing
+                                )
+                            )
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(LumiTheme.stroke, lineWidth: 0.8)
+            )
+            .shadow(color: .black.opacity(0.07), radius: 18, x: 0, y: 9)
+    }
+}
+
+// MARK: - Button styles
+
+struct LumiPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.86 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+struct LumiPrimaryButtonStyle: ButtonStyle {
+    var fullWidth: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .foregroundStyle(.white)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 13)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [LumiTheme.accent, Color(red: 0.92, green: 0.52, blue: 0.45)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        )
+                    )
+            )
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
+            .shadow(color: LumiTheme.accent.opacity(configuration.isPressed ? 0.12 : 0.25), radius: configuration.isPressed ? 5 : 13, y: configuration.isPressed ? 2 : 6)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+struct LumiSecondaryButtonStyle: ButtonStyle {
+    var fullWidth: Bool = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14, weight: .semibold, design: .rounded))
+            .foregroundStyle(.primary)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(LumiTheme.card)
+            )
+            .overlay(Capsule().strokeBorder(LumiTheme.strokeStrong, lineWidth: 0.8))
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.82 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+struct LumiIconButton: View {
+    let symbol: String
+    let label: String
+    var size: CGFloat = 40
+    var tint: Color? = nil
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.42, weight: .semibold))
+                .foregroundStyle(tint ?? Color.primary)
+                .frame(width: size, height: size)
+                .background(Circle().fill(LumiTheme.card.opacity(0.86)))
+                .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.9))
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Feedback
+
+enum LumiFeedback {
+    static func tap() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+    static func selection() {
+        UISelectionFeedbackGenerator().selectionChanged()
+    }
+    static func success(enabled: Bool) {
+        guard enabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+    static func warning(enabled: Bool) {
+        guard enabled else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+    }
+    static func chime() {
+        AudioServicesPlaySystemSound(1007)
+    }
+}
+
+// MARK: - Shared components
+
+struct LiveDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var color: Color = LumiTheme.accent
+    @State private var pulsing = false
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 6, height: 6)
+            .background(Circle().fill(color.opacity(0.16)).frame(width: 14, height: 14))
+            .scaleEffect(pulsing ? 1.5 : 0.9)
+            .opacity(pulsing ? 0.45 : 1)
+            .animation(reduceMotion ? nil : Animation.easeInOut(duration: 1.7).repeatForever(autoreverses: true), value: pulsing)
+            .onAppear { pulsing = !reduceMotion }
+            .accessibilityHidden(true)
+    }
+}
+
+struct BrandTile: View {
+    var size: CGFloat = 32
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
+                .fill(LinearGradient(colors: [Color(red: 0.87, green: 0.43, blue: 0.54), Color(red: 0.91, green: 0.60, blue: 0.50), Color(red: 0.95, green: 0.77, blue: 0.57)], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Image(systemName: "heart.fill")
+                .font(.system(size: size * 0.43, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.96))
+                .overlay(alignment: .trailing) {
+                    Capsule().fill(.white).frame(width: 2, height: size * 0.19).offset(x: 1, y: -size * 0.01)
+                }
+        }
+        .frame(width: size, height: size)
+        .shadow(color: LumiTheme.accent.opacity(0.24), radius: 8, y: 4)
+        .accessibilityHidden(true)
+    }
+}
+
+struct ProgressRing: View {
+    var progress: Double
+    var colors: [Color]
+    var lineWidth: CGFloat = 13
+    var glow: Bool = true
+
+    var body: some View {
+        let clamped = min(1, max(0, progress))
+        ZStack {
+            Circle().stroke(LumiTheme.ringTrack, lineWidth: lineWidth)
+            if clamped > 0.001 {
+                Circle()
+                    .trim(from: 0, to: clamped)
+                    .stroke(
+                        AngularGradient(gradient: Gradient(colors: colors + [colors[0]]), center: .center),
+                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .shadow(color: colors[0].opacity(glow ? 0.42 : 0), radius: glow ? 11 : 0)
+                if glow {
+                    Circle()
+                        .trim(from: 0, to: clamped)
+                        .stroke(
+                            AngularGradient(gradient: Gradient(colors: colors + [colors[0]]), center: .center),
+                            style: StrokeStyle(lineWidth: lineWidth + 3, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .blur(radius: 10)
+                        .opacity(0.28)
+                }
+            }
+        }
+        .animation(.smooth(duration: 0.5), value: clamped)
+        .accessibilityHidden(true)
+    }
+}
+
+struct SectionTitle: View {
+    let kicker: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(kicker.uppercased())
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .tracking(1.7)
+                .foregroundStyle(LumiTheme.accent)
+            Text(title)
+                .font(LumiTheme.displayFont)
+                .tracking(-1.2)
+                .foregroundStyle(.primary)
+            Text(subtitle)
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct EmptyStateView<Action: View>: View {
+    let symbol: String
+    let title: String
+    let message: String
+    @ViewBuilder var action: () -> Action
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    .fill(LinearGradient(colors: [LumiTheme.accent.opacity(0.25), LumiTheme.accentWarm.opacity(0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 84, height: 84)
+                Image(systemName: symbol)
+                    .font(.system(size: 32, weight: .medium))
+                    .foregroundStyle(LumiTheme.accent)
+            }
+            Text(title)
+                .font(.system(size: 21, weight: .bold, design: .rounded))
+                .multilineTextAlignment(.center)
+            Text(message)
+                .font(.system(size: 14))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            action()
+                .padding(.top, 4)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 42)
+        .padding(.horizontal, 22)
+        .lumiCard(corner: 28, padding: 0)
+    }
+}

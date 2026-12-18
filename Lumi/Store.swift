@@ -1,0 +1,482 @@
+import Foundation
+import SwiftUI
+import UserNotifications
+
+enum DurationAdjustment {
+    case focus, short, long, cycles
+}
+
+enum LumiToggle {
+    case autoNext, sound, notifications, haptics
+}
+
+@MainActor
+final class LumiStore: ObservableObject {
+    @Published var state: AppState {
+        didSet {
+            if !isLoading { save() }
+        }
+    }
+    @Published var now: Date = Date()
+    @Published var tab: LumiTab = .today
+    @Published var toast: ToastMessage?
+    @Published var isHotLoading = false
+    @Published var hotError = false
+    @Published var isQuoteLoading = false
+    @Published var isTimeSyncing = false
+    @Published var completionCount = 0
+
+    private var isLoading = false
+    private var clockTimer: Timer?
+    private var toastTask: Task<Void, Never>?
+    private var hotNextAttempt = Date.distantPast
+    private let fileURL: URL
+    private let timerNotificationID = "lumi.timer.finished"
+    private let hotLifetime: TimeInterval = 30 * 60
+
+    init() {
+        let manager = FileManager.default
+        let base = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? manager.temporaryDirectory
+        let directory = base.appendingPathComponent("Lumi", isDirectory: true)
+        try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        fileURL = directory.appendingPathComponent("state.json")
+
+        if let data = try? Data(contentsOf: fileURL),
+           let stored = try? JSONDecoder().decode(AppState.self, from: data) {
+            state = stored
+        } else {
+            state = LumiLogic.sampleState()
+            save()
+        }
+        startClock()
+    }
+
+    // MARK: - Persistence
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(state) else { return }
+        try? data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+    }
+
+    private func startClock() {
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.tick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        clockTimer = timer
+    }
+
+    func tick() {
+        let current = Date()
+        now = current
+        if state.timer.running, let end = state.timer.endsAt, end <= current {
+            finishTimer(at: current)
+        }
+        startHotLoadIfNeeded()
+    }
+
+    // MARK: - Toast + haptics
+
+    func showToast(_ text: String, symbol: String = "sparkles", error: Bool = false) {
+        let message = ToastMessage(text: text, symbol: symbol, isError: error)
+        withAnimation(.snappy(duration: 0.32, extraBounce: 0)) { toast = message }
+        toastTask?.cancel()
+        if state.settings.haptics { LumiFeedback.tap() }
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 3_400_000_000)
+            guard !Task.isCancelled, let self, self.toast?.id == message.id else { return }
+            withAnimation(.easeOut(duration: 0.2)) { self.toast = nil }
+        }
+    }
+
+    // MARK: - Navigation and appearance
+
+    func select(_ next: LumiTab) {
+        guard next != tab else { return }
+        if state.settings.haptics { LumiFeedback.selection() }
+        tab = next
+    }
+
+    func setAppearance(_ appearance: LumiAppearance) {
+        state.settings.appearance = appearance
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func cycleAppearance() {
+        let all = LumiAppearance.allCases
+        let index = all.firstIndex(of: state.settings.appearance) ?? 0
+        setAppearance(all[(index + 1) % all.count])
+    }
+
+    // MARK: - Events
+
+    func saveEvent(_ candidate: DayEvent, isNew: Bool) {
+        var event = candidate
+        event.title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        event.note = String(event.note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
+        event.isSample = false
+        if isNew {
+            event.id = UUID()
+            event.createdAt = Date()
+            state.events.append(event)
+            showToast("这个日子，已经被好好记下了。", symbol: "checkmark.circle.fill")
+        } else if let index = state.events.firstIndex(where: { $0.id == event.id }) {
+            event.createdAt = state.events[index].createdAt
+            state.events[index] = event
+            showToast("已更新这个日子。", symbol: "checkmark.circle.fill")
+        }
+        if state.settings.haptics { LumiFeedback.success(enabled: true) }
+    }
+
+    func deleteEvent(_ id: UUID) {
+        state.events.removeAll { $0.id == id }
+        if state.featuredEventID == id { state.featuredEventID = nil }
+        showToast("这个日子已从日历里移除。", symbol: "trash.fill")
+    }
+
+    func chooseFeatured(_ event: DayEvent?) {
+        state.featuredEventID = event?.id
+        if let event {
+            showToast("首页主卡已换成「\(event.title)」。", symbol: "rectangle.on.rectangle.angled")
+        } else {
+            showToast("已恢复自动挑选，展示最近的日子。", symbol: "wand.and.stars")
+        }
+    }
+
+    func nextQuote() {
+        if state.online.quote != nil {
+            state.online.quote = nil
+            return
+        }
+        state.quoteShift += 1
+    }
+
+    func nextRomance() {
+        state.romanceShift += 1
+    }
+
+    func nextEncouragement() {
+        state.encourageShift += 1
+        if state.settings.haptics { LumiFeedback.tap() }
+    }
+
+    func cheer(at date: Date) -> String {
+        LumiLogic.encouragement(at: date, shift: state.encourageShift)
+    }
+
+    // MARK: - Derived collections
+
+    var featuredEvent: DayEvent? {
+        if let id = state.featuredEventID, let picked = state.events.first(where: { $0.id == id }) {
+            return picked
+        }
+        return state.events
+            .filter { LumiLogic.moment(for: $0, at: now).state != .passed }
+            .min { LumiLogic.moment(for: $0, at: now).sortDate < LumiLogic.moment(for: $1, at: now).sortDate }
+    }
+
+    var otherUpcoming: [DayEvent] {
+        let heroID = featuredEvent?.id
+        return state.events
+            .filter { $0.id != heroID }
+            .filter { LumiLogic.moment(for: $0, at: now).state != .passed }
+            .sorted { LumiLogic.moment(for: $0, at: now).sortDate < LumiLogic.moment(for: $1, at: now).sortDate }
+    }
+
+    var currentRemaining: TimeInterval {
+        LumiLogic.remaining(timer: state.timer, settings: state.settings, at: now)
+    }
+
+    var currentProgress: Double {
+        let total = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        guard total > 0 else { return 0 }
+        return min(1, max(0, 1 - currentRemaining / total))
+    }
+
+    var clockNow: Date {
+        now.addingTimeInterval(state.online.clockOffset)
+    }
+
+    var localQuote: String {
+        LumiLogic.quote(at: clockNow, shift: state.quoteShift)
+    }
+
+    var localRomance: String {
+        LumiLogic.romance(at: clockNow, shift: state.romanceShift)
+    }
+
+    // MARK: - Timer
+
+    func toggleTimer() {
+        if state.settings.haptics { LumiFeedback.tap() }
+        if state.timer.running {
+            let remaining = LumiLogic.remaining(timer: state.timer, settings: state.settings, at: Date())
+            state.timer.remaining = remaining
+            state.timer.running = false
+            state.timer.endsAt = nil
+            cancelTimerNotification()
+            showToast(state.timer.mode == .focus ? "已暂停，慢慢来。" : "已暂停休息计时。", symbol: "pause.fill")
+            return
+        }
+        if state.timer.remaining <= 0 {
+            state.timer.remaining = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        }
+        state.timer.running = true
+        state.timer.endsAt = Date().addingTimeInterval(state.timer.remaining)
+        if state.settings.notifications {
+            Task { await requestNotificationPermissionIfNeeded() }
+            scheduleTimerNotification()
+        }
+        showToast(state.timer.mode == .focus ? "开始专注，把这一刻留给自己。" : "开始休息，好好歇一歇。", symbol: state.timer.mode == .focus ? "play.fill" : "cup.and.saucer.fill")
+    }
+
+    func resetTimer() {
+        state.timer.running = false
+        state.timer.endsAt = nil
+        state.timer.remaining = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        cancelTimerNotification()
+        showToast("已重置本轮计时。", symbol: "arrow.counterclockwise")
+    }
+
+    func skipTimer() {
+        let from = state.timer.mode
+        state.timer.running = false
+        state.timer.endsAt = nil
+        if from == .focus {
+            state.timer.mode = .short
+        } else {
+            if from == .long { state.timer.cycleDone = 0 }
+            state.timer.mode = .focus
+        }
+        if state.timer.mode == .focus, state.timer.cycleDone >= state.settings.cycles {
+            state.timer.cycleDone = 0
+        }
+        state.timer.remaining = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        cancelTimerNotification()
+        showToast("已切换到「\(state.timer.mode.title)」，本轮不计入统计。", symbol: "forward.fill")
+    }
+
+    func setMode(_ mode: TimerMode) {
+        guard !state.timer.running, mode != state.timer.mode else { return }
+        state.timer.mode = mode
+        state.timer.endsAt = nil
+        state.timer.running = false
+        state.timer.remaining = LumiLogic.duration(for: mode, settings: state.settings)
+        if mode == .focus, state.timer.cycleDone >= state.settings.cycles { state.timer.cycleDone = 0 }
+        cancelTimerNotification()
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    private func finishTimer(at date: Date) {
+        let doneMode = state.timer.mode
+        let settings = state.settings
+        if doneMode == .focus {
+            let key = LumiLogic.dateKey(date)
+            var stat = state.stats[key] ?? DayStat()
+            stat.focusSeconds += settings.focusMinutes * 60
+            stat.sessions += 1
+            state.stats[key] = stat
+            state.timer.cycleDone = min(settings.cycles, state.timer.cycleDone + 1)
+        }
+        let nextMode: TimerMode
+        if doneMode == .focus {
+            nextMode = state.timer.cycleDone >= settings.cycles ? .long : .short
+        } else {
+            if doneMode == .long { state.timer.cycleDone = 0 }
+            nextMode = .focus
+        }
+        state.timer.mode = nextMode
+        state.timer.running = false
+        state.timer.endsAt = nil
+        state.timer.remaining = LumiLogic.duration(for: nextMode, settings: settings)
+        if settings.autoNext {
+            state.timer.running = true
+            state.timer.endsAt = date.addingTimeInterval(state.timer.remaining)
+        }
+        cancelTimerNotification()
+        if state.timer.running, settings.notifications { scheduleTimerNotification() }
+        completionCount += 1
+        if settings.haptics { LumiFeedback.success(enabled: true) }
+        if settings.sound { LumiFeedback.chime() }
+        let doneCopy = doneMode == .focus ? "专注完成。做得很好，起身走走，喝口水吧。" : "休息结束。带着好心情继续出发吧。"
+        let nextCopy = settings.autoNext ? "下一段「\(nextMode.title)」已经开始。" : "下一段「\(nextMode.title)」已经准备好。"
+        showToast(doneCopy + " " + nextCopy, symbol: "sparkles")
+    }
+
+    func adjustDuration(_ kind: DurationAdjustment, by delta: Int) {
+        var settings = state.settings
+        switch kind {
+        case .focus: settings.focusMinutes = min(120, max(1, settings.focusMinutes + delta))
+        case .short: settings.shortMinutes = min(60, max(1, settings.shortMinutes + delta))
+        case .long: settings.longMinutes = min(120, max(1, settings.longMinutes + delta))
+        case .cycles: settings.cycles = min(8, max(2, settings.cycles + delta))
+        }
+        guard settings != state.settings else { return }
+        let mode = state.timer.mode
+        state.settings = settings
+        state.timer.cycleDone = min(state.timer.cycleDone, settings.cycles)
+        if !state.timer.running {
+            state.timer.remaining = LumiLogic.duration(for: mode, settings: settings)
+            state.timer.endsAt = nil
+        }
+        if settings.haptics { LumiFeedback.selection() }
+    }
+
+    func resetDurations() {
+        let mode = state.timer.mode
+        var settings = state.settings
+        settings.focusMinutes = 25
+        settings.shortMinutes = 5
+        settings.longMinutes = 15
+        settings.cycles = 4
+        state.settings = settings
+        state.timer.cycleDone = 0
+        if !state.timer.running {
+            state.timer.remaining = LumiLogic.duration(for: mode, settings: settings)
+            state.timer.endsAt = nil
+        }
+        showToast("已恢复默认的专注节奏。", symbol: "arrow.counterclockwise")
+    }
+
+    func toggle(_ key: LumiToggle) {
+        switch key {
+        case .autoNext: state.settings.autoNext.toggle()
+        case .sound: state.settings.sound.toggle()
+        case .haptics: state.settings.haptics.toggle()
+        case .notifications:
+            state.settings.notifications.toggle()
+            if state.settings.notifications {
+                Task { await requestNotificationPermissionIfNeeded() }
+            }
+        }
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func resetAll() {
+        state = LumiLogic.sampleState()
+        tab = .today
+        cancelTimerNotification()
+        showToast("已恢复为最初的拾光。", symbol: "arrow.counterclockwise")
+    }
+
+    // MARK: - Notifications
+
+    private func requestNotificationPermissionIfNeeded() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        if settings.authorizationStatus == .notDetermined {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+        }
+    }
+
+    private func scheduleTimerNotification() {
+        let remaining = LumiLogic.remaining(timer: state.timer, settings: state.settings, at: Date())
+        guard remaining > 0 else { return }
+        let content = UNMutableNotificationContent()
+        if state.timer.mode == .focus {
+            content.title = "专注完成"
+            content.body = "做得很好。休息一下，再出发吧。"
+        } else {
+            content.title = "休息结束"
+            content.body = "把心收回来，开始下一段专注吧。"
+        }
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, remaining), repeats: false)
+        let request = UNNotificationRequest(identifier: timerNotificationID, content: content, trigger: trigger)
+        let identifier = timerNotificationID
+        Task {
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            try? await center.add(request)
+        }
+    }
+
+    private func cancelTimerNotification() {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [timerNotificationID])
+    }
+
+    // MARK: - Online features
+
+    var hotIsFresh: Bool {
+        guard !state.online.hot.isEmpty, let fetched = state.online.hotFetchedAt else { return false }
+        return Date().timeIntervalSince(fetched) < hotLifetime
+    }
+
+    func startHotLoadIfNeeded() {
+        guard tab == .today, !isHotLoading, Date() >= hotNextAttempt, !hotIsFresh else { return }
+        isHotLoading = true
+        Task { await performHotLoad(manual: false) }
+    }
+
+    func refreshHot(manual: Bool = false) async {
+        guard !isHotLoading else { return }
+        isHotLoading = true
+        await performHotLoad(manual: manual)
+    }
+
+    private func performHotLoad(manual: Bool) async {
+        do {
+            let result = try await OnlineService.fetchHot()
+            state.online.hot = result.items
+            state.online.hotFetchedAt = Date()
+            state.online.hotSource = result.source
+            hotError = false
+            hotNextAttempt = Date().addingTimeInterval(hotLifetime)
+            if manual { showToast("今日热点已经刷新。", symbol: "flame.fill") }
+        } catch {
+            hotError = true
+            hotNextAttempt = Date().addingTimeInterval(120)
+            if manual { showToast("这次没连上热点服务，稍后再试试。", symbol: "wifi.exclamationmark", error: true) }
+        }
+        isHotLoading = false
+    }
+
+    func loadOnlineQuote() async {
+        guard !isQuoteLoading else { return }
+        isQuoteLoading = true
+        defer { isQuoteLoading = false }
+        do {
+            let quote = try await OnlineService.fetchQuote()
+            state.online.quote = quote
+            showToast("远方的诗句，已经捎到了。", symbol: "quote.opening")
+        } catch {
+            showToast("这次没连上诗句服务器，先读读今天的句子吧。", symbol: "wifi.exclamationmark", error: true)
+        }
+    }
+
+    func syncClock() async {
+        guard !isTimeSyncing else { return }
+        isTimeSyncing = true
+        let started = Date()
+        defer { isTimeSyncing = false }
+        do {
+            let remote = try await OnlineService.fetchTime()
+            let received = Date()
+            let midpoint = started.addingTimeInterval(received.timeIntervalSince(started) / 2)
+            let offset = max(-86_400, min(86_400, remote.timeIntervalSince(midpoint)))
+            state.online.clockOffset = offset
+            state.online.clockSyncedAt = received
+            let sign = offset >= 0 ? "+" : "−"
+            let text = sign + String(format: "%.2f", abs(offset)) + " 秒"
+            showToast("联网校时完成，本机时钟偏差约 \(text)。", symbol: "clock.arrow.circlepath")
+        } catch {
+            showToast("这次没能联网校时，仍使用本机时间。", symbol: "wifi.exclamationmark", error: true)
+        }
+    }
+
+    func exportFileURL() -> URL? {
+        let formatter = DateFormatter()
+        formatter.calendar = LumiLogic.calendar
+        formatter.dateFormat = "yyyy-MM-dd"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lumi-backup-\(formatter.string(from: Date())).json")
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(state) else { return nil }
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+}

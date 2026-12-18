@@ -1,0 +1,554 @@
+import Foundation
+import SwiftUI
+
+// MARK: - Core types
+
+enum EventKind: String, Codable, CaseIterable, Identifiable {
+    case countdown
+    case anniversary
+
+    var id: String { rawValue }
+    var title: String { self == .countdown ? "倒数日" : "纪念日" }
+    var symbol: String { self == .countdown ? "hourglass" : "heart.fill" }
+}
+
+enum LumiColor: String, Codable, CaseIterable, Identifiable {
+    case rose, peach, sage, ocean, violet, gold
+
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .rose: return "蔷薇"
+        case .peach: return "蜜桃"
+        case .sage: return "鼠尾草"
+        case .ocean: return "海盐"
+        case .violet: return "紫藤"
+        case .gold: return "晨曦"
+        }
+    }
+
+    var colors: [Color] {
+        switch self {
+        case .rose:
+            return [Color(red: 0.87, green: 0.42, blue: 0.52), Color(red: 0.95, green: 0.70, blue: 0.74)]
+        case .peach:
+            return [Color(red: 0.89, green: 0.56, blue: 0.33), Color(red: 0.96, green: 0.78, blue: 0.62)]
+        case .sage:
+            return [Color(red: 0.37, green: 0.60, blue: 0.50), Color(red: 0.67, green: 0.82, blue: 0.74)]
+        case .ocean:
+            return [Color(red: 0.36, green: 0.56, blue: 0.77), Color(red: 0.66, green: 0.79, blue: 0.92)]
+        case .violet:
+            return [Color(red: 0.56, green: 0.47, blue: 0.81), Color(red: 0.77, green: 0.71, blue: 0.94)]
+        case .gold:
+            return [Color(red: 0.77, green: 0.59, blue: 0.27), Color(red: 0.93, green: 0.82, blue: 0.59)]
+        }
+    }
+
+    var primary: Color { colors[0] }
+    var secondary: Color { colors[1] }
+}
+
+struct DayEvent: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var kind: EventKind
+    var date: Date
+    var color: LumiColor = .rose
+    var note: String = ""
+    var createdAt: Date = Date()
+    var isSample: Bool = false
+}
+
+enum TimerMode: String, Codable, CaseIterable, Identifiable {
+    case focus, short, long
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .focus: return "专注"
+        case .short: return "短休"
+        case .long: return "长休"
+        }
+    }
+
+    var kicker: String {
+        switch self {
+        case .focus: return "专注时间"
+        case .short: return "短暂休息"
+        case .long: return "长休时间"
+        }
+    }
+
+    var startTitle: String {
+        switch self {
+        case .focus: return "开始专注"
+        case .short: return "开始小憩"
+        case .long: return "开始长休"
+        }
+    }
+
+    var resumeTitle: String {
+        switch self {
+        case .focus: return "继续专注"
+        case .short: return "继续小憩"
+        case .long: return "继续长休"
+        }
+    }
+
+    var runningTitle: String { self == .focus ? "专注中" : "休息中" }
+    var idleTitle: String {
+        switch self {
+        case .focus: return "把心安放在此刻"
+        case .short: return "让眼睛和心都歇一歇"
+        case .long: return "你值得一段不赶时间的休息"
+        }
+    }
+    var note: String {
+        switch self {
+        case .focus: return "把注意力，交还给此刻。"
+        case .short: return "停一下，也是一种前进。"
+        case .long: return "把时间，还给自己。"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .focus: return "timer"
+        case .short: return "cup.and.saucer.fill"
+        case .long: return "leaf.fill"
+        }
+    }
+    var colors: [Color] {
+        switch self {
+        case .focus: return [Color(red: 0.89, green: 0.43, blue: 0.54), Color(red: 0.95, green: 0.69, blue: 0.61)]
+        case .short: return [Color(red: 0.31, green: 0.62, blue: 0.56), Color(red: 0.55, green: 0.79, blue: 0.71)]
+        case .long: return [Color(red: 0.42, green: 0.55, blue: 0.82), Color(red: 0.64, green: 0.73, blue: 0.91)]
+        }
+    }
+}
+
+struct TimerState: Codable, Equatable {
+    var mode: TimerMode = .focus
+    var running: Bool = false
+    var endsAt: Date? = nil
+    var remaining: TimeInterval = 25 * 60
+    var cycleDone: Int = 0
+}
+
+enum LumiAppearance: String, Codable, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.stars.fill"
+        }
+    }
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
+struct LumiSettings: Codable, Equatable {
+    var focusMinutes: Int = 25
+    var shortMinutes: Int = 5
+    var longMinutes: Int = 15
+    var cycles: Int = 4
+    var autoNext: Bool = false
+    var sound: Bool = true
+    var notifications: Bool = true
+    var haptics: Bool = true
+    var appearance: LumiAppearance = .system
+}
+
+struct OnlineQuote: Codable, Equatable {
+    var text: String
+    var source: String
+    var author: String
+    var origin: String = "hitokoto.cn"
+    var fetchedAt: Date = Date()
+}
+
+struct HotItem: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var url: String
+    var hot: Int
+}
+
+struct OnlineState: Codable, Equatable {
+    var quote: OnlineQuote? = nil
+    var hot: [HotItem] = []
+    var hotFetchedAt: Date? = nil
+    var hotSource: String = ""
+    var clockOffset: TimeInterval = 0
+    var clockSyncedAt: Date? = nil
+}
+
+struct DayStat: Codable, Equatable {
+    var focusSeconds: Int = 0
+    var sessions: Int = 0
+}
+
+enum LumiTab: String, Codable, CaseIterable, Identifiable {
+    case today, countdowns, anniversaries, focus
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .today: return "今天"
+        case .countdowns: return "倒数日"
+        case .anniversaries: return "纪念日"
+        case .focus: return "专注"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .today: return "sun.max"
+        case .countdowns: return "hourglass"
+        case .anniversaries: return "heart"
+        case .focus: return "timer"
+        }
+    }
+}
+
+struct AppState: Codable, Equatable {
+    var events: [DayEvent] = []
+    var timer: TimerState = TimerState()
+    var settings: LumiSettings = LumiSettings()
+    var stats: [String: DayStat] = [:]
+    var quoteShift: Int = 0
+    var romanceShift: Int = 0
+    var encourageShift: Int = 0
+    var featuredEventID: UUID? = nil
+    var online = OnlineState()
+}
+
+struct ToastMessage: Identifiable, Equatable {
+    let id = UUID()
+    var text: String
+    var symbol: String = "sparkles"
+    var isError: Bool = false
+}
+
+// MARK: - Moment calculations
+
+enum MomentState {
+    case countdown, passed, anniversary, anniversaryToday, anniversaryNotStarted
+}
+
+struct Moment {
+    var state: MomentState
+    var days: Int
+    var hours: Int
+    var minutes: Int
+    var seconds: Int
+    var years: Int
+    var elapsedDays: Int
+    var targetDate: Date
+    var sortDate: Date
+
+    var isToday: Bool { state == .anniversaryToday }
+    var isPassedCountdown: Bool { state == .passed }
+}
+
+enum LumiLogic {
+    static let day: TimeInterval = 86_400
+    static let hour: TimeInterval = 3_600
+    static let minute: TimeInterval = 60
+
+    static var calendar: Calendar {
+        var value = Calendar(identifier: .gregorian)
+        value.timeZone = .current
+        return value
+    }
+
+    static func moment(for event: DayEvent, at now: Date) -> Moment {
+        let cal = calendar
+        let target = event.date
+        if event.kind == .countdown {
+            let diff = target.timeIntervalSince(now)
+            if diff > 0 {
+                return parts(state: .countdown, diff: diff, target: target, sort: target, years: 0, elapsed: 0, now: now)
+            }
+            let elapsed = max(0, -diff)
+            let elapsedDays = max(0, cal.dateComponents([.day], from: cal.startOfDay(for: target), to: cal.startOfDay(for: now)).day ?? 0)
+            return parts(state: .passed, diff: elapsed, target: target, sort: target, years: 0, elapsed: elapsedDays, now: now)
+        }
+
+        if target > now {
+            let diff = target.timeIntervalSince(now)
+            return parts(state: .anniversaryNotStarted, diff: diff, target: target, sort: target, years: 0, elapsed: -1, now: now)
+        }
+
+        let startYear = cal.component(.year, from: target)
+        let nowYear = cal.component(.year, from: now)
+        let startMonth = cal.component(.month, from: target)
+        let startDay = cal.component(.day, from: target)
+        let startHour = cal.component(.hour, from: target)
+        let startMinute = cal.component(.minute, from: target)
+        let elapsedDays = max(0, cal.dateComponents([.day], from: cal.startOfDay(for: target), to: cal.startOfDay(for: now)).day ?? 0)
+
+        func anniversary(in year: Int) -> Date {
+            let first = cal.date(from: DateComponents(year: year, month: startMonth, day: 1)) ?? target
+            let range = cal.range(of: .day, in: .month, for: first)
+            let day = min(startDay, range?.count ?? startDay)
+            return cal.date(from: DateComponents(year: year, month: startMonth, day: day, hour: startHour, minute: startMinute)) ?? target
+        }
+
+        var state: MomentState = .anniversary
+        var years = 0
+        var next: Date?
+        for year in nowYear...(nowYear + 1) where year >= startYear {
+            let candidate = anniversary(in: year)
+            if cal.isDate(candidate, inSameDayAs: now) {
+                state = .anniversaryToday
+                years = year - startYear
+                next = candidate
+                break
+            }
+            if candidate > now {
+                state = .anniversary
+                years = year - startYear
+                next = candidate
+                break
+            }
+        }
+        if next == nil {
+            let year = nowYear + 1
+            next = anniversary(in: year)
+            years = year - startYear
+            state = .anniversary
+        }
+        let nextDate = next ?? target
+        if state == .anniversaryToday {
+            return Moment(state: .anniversaryToday, days: 0, hours: 0, minutes: 0, seconds: 0, years: years, elapsedDays: elapsedDays, targetDate: nextDate, sortDate: now)
+        }
+        let diff = max(0, nextDate.timeIntervalSince(now))
+        return parts(state: state, diff: diff, target: nextDate, sort: nextDate, years: years, elapsed: elapsedDays, now: now)
+    }
+
+    private static func parts(state: MomentState, diff: TimeInterval, target: Date, sort: Date, years: Int, elapsed: Int, now: Date) -> Moment {
+        let days = Int(diff / day)
+        let hours = Int((diff.truncatingRemainder(dividingBy: day)) / hour)
+        let minutes = Int((diff.truncatingRemainder(dividingBy: hour)) / minute)
+        let seconds = Int(diff.truncatingRemainder(dividingBy: minute))
+        return Moment(state: state, days: days, hours: hours, minutes: minutes, seconds: seconds, years: years, elapsedDays: elapsed, targetDate: target, sortDate: sort)
+    }
+
+    static func duration(for mode: TimerMode, settings: LumiSettings) -> TimeInterval {
+        switch mode {
+        case .focus: return TimeInterval(settings.focusMinutes * 60)
+        case .short: return TimeInterval(settings.shortMinutes * 60)
+        case .long: return TimeInterval(settings.longMinutes * 60)
+        }
+    }
+
+    static func remaining(timer: TimerState, settings: LumiSettings, at now: Date) -> TimeInterval {
+        let total = duration(for: timer.mode, settings: settings)
+        if timer.running, let end = timer.endsAt {
+            return min(total, max(0, end.timeIntervalSince(now)))
+        }
+        return min(total, max(0, timer.remaining))
+    }
+
+    static func nextMode(after mode: TimerMode, cycleDone: Int, cycles: Int) -> TimerMode {
+        if mode == .focus { return cycleDone + 1 >= cycles ? .long : .short }
+        return .focus
+    }
+
+    static func clockString(_ interval: TimeInterval) -> String {
+        let total = max(0, Int(ceil(interval)))
+        return String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
+    static func hmString(_ date: Date) -> String {
+        let cal = calendar
+        return String(format: "%02d:%02d", cal.component(.hour, from: date), cal.component(.minute, from: date))
+    }
+
+    static func hmsString(_ date: Date) -> String {
+        let cal = calendar
+        return String(format: "%02d:%02d:%02d", cal.component(.hour, from: date), cal.component(.minute, from: date), cal.component(.second, from: date))
+    }
+
+    static func dateKey(_ date: Date) -> String {
+        let cal = calendar
+        return String(format: "%04d-%02d-%02d", cal.component(.year, from: date), cal.component(.month, from: date), cal.component(.day, from: date))
+    }
+
+    static func weekday(_ date: Date) -> String {
+        let names = ["日", "一", "二", "三", "四", "五", "六"]
+        return "星期" + names[calendar.component(.weekday, from: date) - 1]
+    }
+
+    static func cnDate(_ date: Date, includeYear: Bool = true, includeWeekday: Bool = false) -> String {
+        let cal = calendar
+        var text = ""
+        if includeYear { text += "\(cal.component(.year, from: date))年" }
+        text += "\(cal.component(.month, from: date))月\(cal.component(.day, from: date))日"
+        if includeWeekday { text += " · \(weekday(date))" }
+        return text
+    }
+
+    static func cnDateTime(_ date: Date) -> String {
+        let cal = calendar
+        let hour = cal.component(.hour, from: date)
+        let minute = cal.component(.minute, from: date)
+        if hour == 0 && minute == 0 { return cnDate(date, includeYear: true, includeWeekday: true) }
+        return cnDate(date, includeYear: true, includeWeekday: true) + String(format: " %02d:%02d", hour, minute)
+    }
+
+    static func hotCount(_ value: Int) -> String {
+        if value >= 100_000_000 { return String(format: "%.1f", Double(value) / 100_000_000).replacingOccurrences(of: ".0", with: "") + "亿" }
+        if value >= 10_000 { return String(format: "%.1f", Double(value) / 10_000).replacingOccurrences(of: ".0", with: "") + "万" }
+        return value > 0 ? String(value) : ""
+    }
+
+    static func greeting(_ date: Date) -> String {
+        let hour = calendar.component(.hour, from: date)
+        if hour < 5 { return "夜深了" }
+        if hour < 11 { return "早上好" }
+        if hour < 13 { return "中午好" }
+        if hour < 18 { return "下午好" }
+        return "晚上好"
+    }
+
+    static func dayOfYear(_ date: Date) -> Int {
+        calendar.ordinality(of: .day, in: .year, for: date) ?? 1
+    }
+
+    static func quote(at date: Date, shift: Int) -> String {
+        LumiCopy.quotes[positiveMod(dayOfYear(date) + shift, LumiCopy.quotes.count)]
+    }
+
+    static func romance(at date: Date, shift: Int) -> String {
+        LumiCopy.romances[positiveMod(dayOfYear(date) + shift, LumiCopy.romances.count)]
+    }
+
+    static func encouragement(at date: Date, shift: Int) -> String {
+        let bucket = Int(date.timeIntervalSince1970 / 16)
+        return LumiCopy.encouragements[positiveMod(bucket + shift, LumiCopy.encouragements.count)]
+    }
+
+    static func positiveMod(_ value: Int, _ length: Int) -> Int {
+        guard length > 0 else { return 0 }
+        let result = value % length
+        return result >= 0 ? result : result + length
+    }
+
+    static func sampleState(now: Date = Date()) -> AppState {
+        let cal = calendar
+        let year = cal.component(.year, from: now)
+        let nextNewYear = (cal.date(from: DateComponents(year: year, month: 1, day: 1)) ?? now) > now ? year : year + 1
+        let newYearDate = cal.date(from: DateComponents(year: nextNewYear, month: 1, day: 1)) ?? now
+        let thisMay = cal.date(from: DateComponents(year: year, month: 5, day: 20)) ?? now
+        let anniversaryYear = thisMay > now ? year - 1 : year
+        let anniversaryDate = cal.date(from: DateComponents(year: anniversaryYear, month: 5, day: 20)) ?? now
+
+        let newYear = DayEvent(title: "\(nextNewYear) · 新年", kind: .countdown, date: newYearDate, color: .rose, note: "把新的愿望，写进新的一年。", isSample: true)
+        let meet = DayEvent(title: "与美好相遇", kind: .anniversary, date: anniversaryDate, color: .peach, note: "从这一天开始，把日子过成喜欢的样子。", isSample: true)
+        var state = AppState()
+        state.events = [newYear, meet]
+        return state
+    }
+}
+
+// MARK: - Copy
+
+enum LumiCopy {
+    static let quotes: [String] = [
+        "愿所有期待，都如期而至。",
+        "日子是重复的，但每一次心动都是新的。",
+        "慢一点，和喜欢的一切待久一点。",
+        "把今天过好，就是对明天最温柔的交代。",
+        "幸福不必轰轰烈烈，它可以是刚好有人懂你。",
+        "愿你的每一个明天，都比今天更喜欢自己一点。",
+        "有些日子因为被记住，所以有了光。",
+        "最好的人间，是有人等你，有梦可追。",
+        "时间会带走很多，也会把真心留下。",
+        "不必追赶日落，你本身就在发光。",
+        "所有的久别重逢，都是时间写下的温柔伏笔。",
+        "把平凡的日子过成诗，把一餐一饭过成浪漫。",
+        "愿我们都有大大小小的期待，也有一一兑现的勇气。",
+        "世间欢喜，多半藏在认真生活的小事里。",
+        "把想见的人放进日历，把想做的事放进今天。",
+        "喜欢是乍见之欢，爱是久处不厌。",
+        "慢慢来，好戏都在烟火里。",
+        "有些温柔，不用说出来，时间会替我们记得。",
+        "长大以后才懂，平平安安就是最浪漫的祝福。",
+        "每一个普通的今天，都是未来回不去的昨天。",
+        "愿你成为自己的太阳，也遇见愿意为你点灯的人。",
+        "岁月漫长，然而值得等待。",
+        "最好的纪念，是把此刻过得认真。",
+        "让心有期待，让爱有归处。",
+    ]
+
+    static let romances: [String] = [
+        "给想念的人写一张手写便签，夹在对方会翻开的那一页。",
+        "一起去菜市场挑一束当季的花，回家插进最普通的玻璃杯。",
+        "今晚早点关灯，一起看一部看过很多遍的老电影。",
+        "为重要的人做一份早餐，把煎蛋做成一颗歪歪扭扭的心。",
+        "散步时不带耳机，走到路灯亮起来再回家。",
+        "拍一张合照，洗出来，贴在每天都会经过的角落。",
+        "录一段一分钟的语音，说说今天最想感谢对方的一件小事。",
+        "给未来的自己写一封信，约好一年后的今天再打开。",
+        "下雨的时候，共撑一把伞，故意走慢一点。",
+        "一起去坐一次没坐过的公交，在陌生的站下车吃碗热汤面。",
+        "在便利贴上写三个约定，贴在每天都会看见的地方。",
+        "为对方读一首诗，或者各自分享今天最喜欢的一句话。",
+        "周末去做一件两个人都没做过的小事。",
+        "把手机调成静音，认真吃一顿不被打扰的晚饭。",
+        "送一份不贵重的小礼物，理由只写「今天也很喜欢你」。",
+        "一起整理旧照片，把最舍不得忘记的那张放在床头。",
+        "给对方留一瓶温热的牛奶，附上一张画着太阳的小纸条。",
+        "今晚一起抬头看看月亮，哪怕只站两分钟。",
+        "为重要的人准备一次不赶时间的约会，地点由对方决定。",
+        "给今天的自己买一朵花，谢谢自己认真生活到现在。",
+        "在窗边放一首喜欢的歌，什么都不做，只听完整首。",
+        "把一句没说出口的谢谢，认真地说给那个人听。",
+    ]
+
+    static let encouragements: [String] = [
+        "你已经做得很好了，别忘了为自己鼓掌。",
+        "慢一点没关系，你正在成为更喜欢的自己。",
+        "认真生活的你，本身就很了不起。",
+        "不必一下子照亮远方，先把手边的小事做好。",
+        "累了就靠一靠，世界不会因为你歇一会儿就把你落下。",
+        "那些不起眼的坚持，正在悄悄把你带向更好的地方。",
+        "先完成，再完美。向前走一步，就已经很酷。",
+        "愿你眼里有光，心里有底，脚下有路。",
+        "不用和谁比较，你有自己的花期。",
+        "此刻的你，已经足够值得被温柔对待。",
+        "如果今天很难，那就先好好呼吸，再好好吃饭。",
+        "慢慢来，也是一种了不起的勇敢。",
+        "你不必每时每刻都闪闪发光，偶尔当一颗安静的小星星也很好。",
+        "把心放稳，把事做好，其他的交给时间。",
+        "别急着否定自己，你只是还在路上。",
+        "你不是不够好，你只是在成长。",
+        "把注意力放回自己身上，今天只和昨天的你比。",
+        "每一次认真，都不会白费。",
+        "允许自己休息，也是认真生活的一部分。",
+        "你已经走了很远，回头看看，会为自己骄傲的。",
+        "想做的事，今天先做五分钟也很好。",
+        "世界很大，先照顾好眼前这一方小天地。",
+        "愿你被这个世界温柔以待，也始终有底气做自己。",
+        "慢一点，稳一点，你终会抵达。",
+        "今天也请好好吃饭，好好睡觉，好好喜欢自己。",
+        "你不需要证明什么，你的存在本身就很好。",
+        "把今天过好，明天自然会来敲门。",
+        "感到迷茫的时候，就先点亮离你最近的那盏灯。",
+    ]
+}

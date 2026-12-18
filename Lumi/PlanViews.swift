@@ -1,0 +1,729 @@
+import SwiftUI
+
+enum EventEditorRoute: Identifiable {
+    case create(EventKind)
+    case edit(DayEvent)
+
+    var id: String {
+        switch self {
+        case .create(let kind): return "create-\(kind.rawValue)"
+        case .edit(let event): return "edit-\(event.id.uuidString)"
+        }
+    }
+}
+
+struct CountdownsView: View {
+    @EnvironmentObject private var store: LumiStore
+    @State private var editorRoute: EventEditorRoute?
+    @State private var pendingDelete: DayEvent?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                planHeader(.countdown)
+                if sorted.isEmpty {
+                    EmptyStateView(
+                        symbol: "hourglass",
+                        title: "还没有正在期待的日子",
+                        message: "一场旅行、一次见面，或一个小小的目标，都可以从记下它的那一刻开始。"
+                    ) {
+                        Button {
+                            editorRoute = .create(.countdown)
+                        } label: {
+                            Label("记下第一个倒数日", systemImage: "plus")
+                        }
+                        .buttonStyle(LumiPrimaryButtonStyle())
+                    }
+                } else {
+                    LazyVStack(spacing: 14) {
+                        ForEach(sorted) { event in
+                            EventCardView(
+                                event: event,
+                                moment: LumiLogic.moment(for: event, at: store.now),
+                                onEdit: { editorRoute = .edit(event) },
+                                onDelete: { pendingDelete = event }
+                            )
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 118)
+        }
+        .sheet(item: $editorRoute) { route in
+            EventEditorSheet(route: route).environmentObject(store)
+        }
+        .confirmationDialog(
+            "删除「\(pendingDelete?.title ?? "")」？",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除", role: .destructive) {
+                if let event = pendingDelete { store.deleteEvent(event.id) }
+                pendingDelete = nil
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("此操作无法撤销。")
+        }
+    }
+
+    private var sorted: [DayEvent] {
+        let events = store.state.events.filter { $0.kind == .countdown }
+        let upcoming = events.filter { LumiLogic.moment(for: $0, at: store.now).state != .passed }
+            .sorted { LumiLogic.moment(for: $0, at: store.now).sortDate < LumiLogic.moment(for: $1, at: store.now).sortDate }
+        let passed = events.filter { LumiLogic.moment(for: $0, at: store.now).state == .passed }
+            .sorted { LumiLogic.moment(for: $0, at: store.now).sortDate > LumiLogic.moment(for: $1, at: store.now).sortDate }
+        return upcoming + passed
+    }
+
+    private func planHeader(_ kind: EventKind) -> some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            SectionTitle(
+                kicker: kind == .countdown ? "COUNTDOWN" : "ANNIVERSARY",
+                title: kind == .countdown ? "倒数日" : "纪念日",
+                subtitle: kind == .countdown ? "把期待写进日历，让等待也有了形状。" : "每一个被记住的日子，都在悄悄发光。"
+            )
+            Button {
+                editorRoute = .create(kind)
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(LumiTheme.accent))
+                    .shadow(color: LumiTheme.accent.opacity(0.28), radius: 10, y: 5)
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.9))
+            .accessibilityLabel(kind == .countdown ? "新建倒数日" : "新建纪念日")
+        }
+    }
+}
+
+struct AnniversariesView: View {
+    @EnvironmentObject private var store: LumiStore
+    @State private var editorRoute: EventEditorRoute?
+    @State private var pendingDelete: DayEvent?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .bottom, spacing: 10) {
+                    SectionTitle(
+                        kicker: "ANNIVERSARY",
+                        title: "纪念日",
+                        subtitle: "写下起点，拾光帮你数着第几天。"
+                    )
+                    Button {
+                        editorRoute = .create(.anniversary)
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 42, height: 42)
+                            .background(Circle().fill(LumiTheme.accent))
+                            .shadow(color: LumiTheme.accent.opacity(0.28), radius: 10, y: 5)
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.9))
+                    .accessibilityLabel("新建纪念日")
+                }
+
+                if sorted.isEmpty {
+                    EmptyStateView(
+                        symbol: "heart.fill",
+                        title: "值得纪念的日子，从一个开始",
+                        message: "写下你们的第一次见面、一个重要的决定，或任何一想起来就会微笑的瞬间。"
+                    ) {
+                        Button {
+                            editorRoute = .create(.anniversary)
+                        } label: {
+                            Label("记下第一个纪念日", systemImage: "plus")
+                        }
+                        .buttonStyle(LumiPrimaryButtonStyle())
+                    }
+                } else {
+                    LazyVStack(spacing: 14) {
+                        ForEach(sorted) { event in
+                            EventCardView(
+                                event: event,
+                                moment: LumiLogic.moment(for: event, at: store.now),
+                                onEdit: { editorRoute = .edit(event) },
+                                onDelete: { pendingDelete = event }
+                            )
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 118)
+        }
+        .sheet(item: $editorRoute) { route in
+            EventEditorSheet(route: route).environmentObject(store)
+        }
+        .confirmationDialog(
+            "删除「\(pendingDelete?.title ?? "")」？",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除", role: .destructive) {
+                if let event = pendingDelete { store.deleteEvent(event.id) }
+                pendingDelete = nil
+            }
+            Button("取消", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("此操作无法撤销。")
+        }
+    }
+
+    private var sorted: [DayEvent] {
+        store.state.events
+            .filter { $0.kind == .anniversary }
+            .sorted {
+                let a = LumiLogic.moment(for: $0, at: store.now)
+                let b = LumiLogic.moment(for: $1, at: store.now)
+                if (a.state == .anniversaryToday) != (b.state == .anniversaryToday) {
+                    return a.state == .anniversaryToday
+                }
+                return a.sortDate < b.sortDate
+            }
+    }
+}
+
+// MARK: - Event card
+
+struct EventCardView: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.colorScheme) private var scheme
+    let event: DayEvent
+    let moment: Moment
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: event.kind.symbol)
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(event.kind.title + (event.isSample ? " · 示例" : ""))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(event.color.primary)
+                .padding(.horizontal, 10)
+                .frame(height: 27)
+                .background(Capsule().fill(event.color.primary.opacity(0.14)))
+
+                Spacer()
+
+                Button(action: onEdit) {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .frame(width: 34, height: 30)
+                        .background(Circle().fill(LumiTheme.card.opacity(0.62)))
+                }
+                .buttonStyle(LumiPressStyle())
+                .accessibilityLabel("编辑「\(event.title)」")
+
+                Menu {
+                    Button(action: onEdit) { Label("编辑", systemImage: "square.and.pencil") }
+                    Button(role: .destructive, action: onDelete) { Label("删除", systemImage: "trash") }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .frame(width: 34, height: 30)
+                        .background(Circle().fill(LumiTheme.card.opacity(0.62)))
+                }
+                .accessibilityLabel("「\(event.title)」的更多操作")
+            }
+
+            Text(event.title)
+                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .tracking(-0.4)
+                .foregroundStyle(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.72)
+
+            display
+
+            if !event.note.isEmpty {
+                Text(event.note)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            footer
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumiTintedCard([event.color.primary, event.color.secondary], corner: 26, padding: 18)
+    }
+
+    @ViewBuilder
+    private var display: some View {
+        if event.kind == .countdown {
+            if moment.state == .passed {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(moment.days > 0 ? "已过" : "已抵达")
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    if moment.days > 0 {
+                        Text("\(moment.days)")
+                            .font(.system(size: 58, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .contentTransition(.numericText(countsDown: true))
+                        Text("天")
+                            .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    }
+                }
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(moment.days > 0 ? "还有" : "就在今天")
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    if moment.days > 0 {
+                        Text("\(moment.days)")
+                            .font(.system(size: 58, weight: .bold, design: .rounded))
+                            .tracking(-1.4)
+                            .monospacedDigit()
+                            .contentTransition(.numericText(countsDown: true))
+                        Text("天")
+                            .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    }
+                }
+                .foregroundStyle(event.color.primary)
+                HStack(spacing: 12) {
+                    timeUnit(moment.hours, "时")
+                    timeUnit(moment.minutes, "分")
+                    timeUnit(moment.seconds, "秒")
+                }
+                .padding(.top, 1)
+            }
+        } else {
+            if moment.state == .anniversaryToday {
+                Text(moment.years > 0 ? "今天 · 第 \(moment.years) 周年" : "今天，故事开始的第一天")
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .foregroundStyle(event.color.primary)
+            } else if moment.state == .anniversaryNotStarted {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("还有").font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text("\(moment.days)").font(.system(size: 58, weight: .bold, design: .rounded)).monospacedDigit()
+                    Text("天开始").font(.system(size: 17, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(event.color.primary)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("已经走过").font(.system(size: 15, weight: .semibold, design: .rounded))
+                    Text("\(moment.elapsedDays)")
+                        .font(.system(size: 58, weight: .bold, design: .rounded))
+                        .tracking(-1.4)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: false))
+                    Text("天").font(.system(size: 17, weight: .semibold, design: .rounded))
+                }
+                .foregroundStyle(event.color.primary)
+                Text(moment.years > 0 ? "距离 \(moment.years) 周年，还有 \(moment.days) 天" : "距离第一个纪念日，还有 \(moment.days) 天")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+        }
+    }
+
+    private func timeUnit(_ value: Int, _ label: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(String(format: "%02d", value))
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+            Text(label)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+        }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Label(footerDate, systemImage: "calendar")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer(minLength: 4)
+                Text(footerLabel)
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(event.color.primary)
+            }
+            if event.kind == .countdown && moment.state == .countdown {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(event.color.primary.opacity(0.13))
+                        Capsule()
+                            .fill(LinearGradient(colors: event.color.colors, startPoint: .leading, endPoint: .trailing))
+                            .frame(width: max(4, proxy.size.width * countdownFraction))
+                    }
+                }
+                .frame(height: 5)
+            }
+        }
+        .padding(.top, 6)
+    }
+
+    private var countdownFraction: Double {
+        let total = event.date.timeIntervalSince(event.createdAt)
+        guard total > 0 else { return 0 }
+        return min(1, max(0, store.now.timeIntervalSince(event.createdAt) / total))
+    }
+
+    private var footerDate: String {
+        if event.kind == .countdown {
+            return LumiLogic.cnDate(event.date, includeYear: true, includeWeekday: true)
+        }
+        if moment.state == .anniversaryToday {
+            return "始于 " + LumiLogic.cnDate(event.date, includeYear: true)
+        }
+        return LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: true)
+    }
+
+    private var footerLabel: String {
+        if event.kind == .anniversary {
+            if moment.state == .anniversaryToday { return "今天就是纪念日" }
+            if moment.state == .anniversaryNotStarted { return "即将开始" }
+            return moment.days > 0 ? "下一个纪念日还有 \(moment.days) 天" : "下一个纪念日就是今天"
+        }
+        if moment.state == .passed {
+            return moment.days > 0 ? "已过去 \(moment.days) 天" : "已抵达"
+        }
+        return "已期待 \(Int(countdownFraction * 100))%"
+    }
+}
+
+// MARK: - Editor sheet
+
+struct EventEditorSheet: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+    let route: EventEditorRoute
+
+    @State private var title: String
+    @State private var kind: EventKind
+    @State private var date: Date
+    @State private var color: LumiColor
+    @State private var note: String
+    @State private var errorText: String?
+
+    init(route: EventEditorRoute) {
+        self.route = route
+        switch route {
+        case .edit(let event):
+            _title = State(initialValue: event.title)
+            _kind = State(initialValue: event.kind)
+            _date = State(initialValue: event.date)
+            _color = State(initialValue: event.color)
+            _note = State(initialValue: event.note)
+        case .create(let kind):
+            _title = State(initialValue: "")
+            _kind = State(initialValue: kind)
+            let base = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+            _date = State(initialValue: kind == .countdown ? base : Date())
+            _color = State(initialValue: .rose)
+            _note = State(initialValue: "")
+        }
+    }
+
+    private var isNew: Bool {
+        if case .create = route { return true }
+        return false
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Picker("类型", selection: $kind) {
+                        ForEach(EventKind.allCases) { item in
+                            Text(item.title).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .tint(LumiTheme.accent)
+
+                    Text(kind == .countdown ? "给未来的某个日子，留一份期待。" : "记住一个起点，拾光帮你数着第几天。")
+                        .font(.system(size: 12))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        fieldLabel("名字")
+                        TextField(kind == .countdown ? "比如：2027 · 新年" : "比如：与美好相遇", text: $title)
+                            .font(.system(size: 18, weight: .semibold, design: .rounded))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.done)
+                        Divider().overlay(LumiTheme.stroke)
+                        HStack(spacing: 8) {
+                            Image(systemName: "calendar")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(LumiTheme.accent)
+                            Text("日期与时间")
+                                .font(.system(size: 14, weight: .medium))
+                            Spacer(minLength: 4)
+                            DatePicker("", selection: $date, displayedComponents: [.date, .hourAndMinute])
+                                .labelsHidden()
+                                .tint(LumiTheme.accent)
+                        }
+                    }
+                    .padding(16)
+                    .background(formCard)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        fieldLabel("颜色")
+                        HStack(spacing: 0) {
+                            ForEach(LumiColor.allCases) { swatch in
+                                Button {
+                                    color = swatch
+                                    if store.state.settings.haptics { LumiFeedback.selection() }
+                                } label: {
+                                    ZStack {
+                                        Circle()
+                                            .fill(LinearGradient(colors: swatch.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                                            .frame(width: 34, height: 34)
+                                        if color == swatch {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 12, weight: .bold))
+                                                .foregroundStyle(.white)
+                                                .shadow(color: .black.opacity(0.25), radius: 2)
+                                        }
+                                    }
+                                    .padding(5)
+                                    .background(
+                                        Circle().strokeBorder(color == swatch ? swatch.primary : Color.clear, lineWidth: 2)
+                                    )
+                                    .scaleEffect(color == swatch ? 1.06 : 1)
+                                    .animation(.spring(response: 0.26, dampingFraction: 0.72), value: color)
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(LumiPressStyle(scale: 0.9))
+                                .accessibilityLabel("颜色：\(swatch.name)\(color == swatch ? "，已选中" : "")")
+                            }
+                        }
+                        Text("已选：\(color.name)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    .padding(16)
+                    .background(formCard)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            fieldLabel("备注（可选）")
+                            Spacer()
+                            Text("\(note.count)/180")
+                                .font(.system(size: 10, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                        }
+                        ZStack(alignment: .topLeading) {
+                            if note.isEmpty {
+                                Text("写下一点想记住的细节…")
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(LumiTheme.tertiaryLabel)
+                                    .padding(.top, 8)
+                                    .padding(.leading, 5)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $note)
+                                .font(.system(size: 14))
+                                .frame(minHeight: 78, maxHeight: 112)
+                                .scrollContentBackground(.hidden)
+                                .background(Color.clear)
+                        }
+                    }
+                    .padding(16)
+                    .background(formCard)
+
+                    if let errorText {
+                        Label(errorText, systemImage: "exclamationmark.circle.fill")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color.red)
+                            .transition(.opacity.combined(with: .offset(y: -3)))
+                    }
+
+                    Button(action: save) {
+                        Label(isNew ? (kind == .countdown ? "记下这个倒数日" : "记下这个纪念日") : "保存修改", systemImage: "checkmark")
+                    }
+                    .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
+                    .padding(.top, 2)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 32)
+                .animation(.snappy(duration: 0.28, extraBounce: 0), value: kind)
+                .animation(.snappy(duration: 0.28, extraBounce: 0), value: color)
+                .animation(.snappy(duration: 0.28, extraBounce: 0), value: errorText)
+            }
+            .background(LumiTheme.background.ignoresSafeArea())
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(isNew ? "新建日子" : "编辑日子")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("取消") { dismiss() }
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("保存", action: save)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(LumiTheme.accent)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+        .onChange(of: title) { _, newValue in
+            if newValue.count > 60 { title = String(newValue.prefix(60)) }
+            if errorText != nil, !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { errorText = nil }
+        }
+        .onChange(of: note) { _, newValue in
+            if newValue.count > 180 { note = String(newValue.prefix(180)) }
+        }
+    }
+
+    private var formCard: some View {
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .fill(LumiTheme.card)
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+    }
+
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .tracking(0.6)
+            .foregroundStyle(LumiTheme.secondaryLabel)
+    }
+
+    private func save() {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorText = "先给这个日子起个名字吧。"
+            LumiFeedback.warning(enabled: store.state.settings.haptics)
+            return
+        }
+        var event: DayEvent
+        switch route {
+        case .create:
+            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note)
+        case .edit(let existing):
+            event = existing
+            event.title = trimmed
+            event.kind = kind
+            event.date = date
+            event.color = color
+            event.note = note
+        }
+        store.saveEvent(event, isNew: isNew)
+        dismiss()
+    }
+}
+
+// MARK: - Featured picker
+
+struct FeaturedPickerSheet: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 4) {
+                    pickerRow(nil)
+                    ForEach(events) { event in
+                        pickerRow(event)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 26)
+            }
+            .background(LumiTheme.background.ignoresSafeArea())
+            .navigationTitle("挑选首页主卡")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(LumiTheme.accent)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+
+    private var events: [DayEvent] {
+        let upcoming = store.state.events.filter { LumiLogic.moment(for: $0, at: store.now).state != .passed }
+            .sorted { LumiLogic.moment(for: $0, at: store.now).sortDate < LumiLogic.moment(for: $1, at: store.now).sortDate }
+        let passed = store.state.events.filter { LumiLogic.moment(for: $0, at: store.now).state == .passed }
+            .sorted { LumiLogic.moment(for: $0, at: store.now).sortDate > LumiLogic.moment(for: $1, at: store.now).sortDate }
+        return upcoming + passed
+    }
+
+    @ViewBuilder
+    private func pickerRow(_ event: DayEvent?) -> some View {
+        let selected = event == nil ? store.state.featuredEventID == nil : store.state.featuredEventID == event?.id
+        let tint: Color = event?.color.primary ?? LumiTheme.accent
+
+        Button {
+            store.chooseFeatured(event)
+            dismiss()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: event?.kind.symbol ?? "wand.and.stars")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 38, height: 38)
+                    .background(Circle().fill(tint.opacity(0.13)))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(event?.title ?? "自动挑选")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(event == nil ? "展示最近的一个值得期待的日子" : "\(event?.kind.title ?? "") · \(relativeDate(event))")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(selected ? LumiTheme.accent : LumiTheme.tertiaryLabel)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 19, style: .continuous)
+                    .fill(selected ? LumiTheme.accent.opacity(0.10) : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.985))
+        .accessibilityLabel((event?.title ?? "自动挑选") + (selected ? "，已选中" : ""))
+    }
+
+    private func relativeDate(_ event: DayEvent?) -> String {
+        guard let event else { return "" }
+        let moment = LumiLogic.moment(for: event, at: store.now)
+        if moment.state == .anniversaryToday { return "今天" }
+        if moment.state == .passed { return moment.days > 0 ? "已过 \(moment.days) 天" : "已抵达" }
+        return moment.days > 0 ? "还有 \(moment.days) 天" : "就在今天"
+    }
+}

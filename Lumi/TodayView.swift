@@ -1,0 +1,947 @@
+import SwiftUI
+
+struct TodayView: View {
+    @EnvironmentObject private var store: LumiStore
+    @State private var editorRoute: EventEditorRoute?
+    @State private var showingFeaturedPicker = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                greeting
+                CheerBanner()
+
+                if let event = store.featuredEvent {
+                    HeroCard(
+                        event: event,
+                        moment: LumiLogic.moment(for: event, at: store.now),
+                        onPick: { showingFeaturedPicker = true },
+                        onEdit: { editorRoute = .edit(event) }
+                    )
+                } else {
+                    EmptyHeroCard(
+                        hasEvents: !store.state.events.isEmpty,
+                        onPick: { showingFeaturedPicker = true },
+                        onCreate: { editorRoute = .create(.countdown) }
+                    )
+                }
+
+                QuoteCard()
+                HotTopicsCard()
+                MiniFocusCard()
+                DaysCompactCard(events: Array(store.otherUpcoming.prefix(4))) { event in
+                    editorRoute = .edit(event)
+                }
+                RomanceCard()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 4)
+            .padding(.bottom, 118)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .task { store.startHotLoadIfNeeded() }
+        .refreshable { await store.refreshHot(manual: false) }
+        .sheet(item: $editorRoute) { route in
+            EventEditorSheet(route: route)
+                .environmentObject(store)
+        }
+        .sheet(isPresented: $showingFeaturedPicker) {
+            FeaturedPickerSheet()
+                .environmentObject(store)
+        }
+    }
+
+    private var greeting: some View {
+        let date = store.clockNow
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                LiveDot()
+                Text("\(LumiLogic.greeting(date)) · \(LumiLogic.cnDate(date, includeYear: true, includeWeekday: true))")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .tracking(0.2)
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            (Text("把日子，过成").foregroundStyle(.primary)
+                + Text("闪闪发光").foregroundStyle(LinearGradient(colors: [LumiTheme.accent, LumiTheme.accentWarm, LumiTheme.accentViolet], startPoint: .leading, endPoint: .trailing))
+                + Text("的纪念。").foregroundStyle(.primary))
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .tracking(-1.25)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("记下想见的未来，也珍惜正在发生的今天。")
+                .font(.system(size: 14))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            NowCard()
+                .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - Current time
+
+struct NowCard: View {
+    @EnvironmentObject private var store: LumiStore
+
+    var body: some View {
+        let date = store.clockNow
+        let cal = LumiLogic.calendar
+        let start = cal.startOfDay(for: date)
+        let end = cal.date(byAdding: .day, value: 1, to: start) ?? date
+        let fraction = min(1, max(0, date.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))))
+        let second = cal.component(.second, from: date)
+        let minute = cal.component(.minute, from: date)
+        let hm = String(format: "%02d:%02d", cal.component(.hour, from: date), minute)
+
+        HStack(spacing: 14) {
+            AnalogClock(date: date)
+                .frame(width: 64, height: 64)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    HStack(spacing: 4) {
+                        Circle().fill(LumiTheme.accent).frame(width: 4, height: 4)
+                        Text("此刻")
+                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    Spacer()
+                    Text(store.state.online.clockSyncedAt == nil ? "本机时间" : "已联网校时")
+                        .font(.system(size: 9, weight: .semibold, design: .rounded))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .padding(.horizontal, 7)
+                        .frame(height: 20)
+                        .background(Capsule().fill(LumiTheme.raised.opacity(0.8)))
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    Text(hm)
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                    Text(String(format: ":%02d", second))
+                        .font(.system(size: 15, weight: .semibold, design: .rounded))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                }
+                Text(LumiLogic.cnDate(date, includeYear: false, includeWeekday: true))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                HStack(spacing: 8) {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(LumiTheme.ringTrack)
+                            Capsule()
+                                .fill(LinearGradient(colors: [LumiTheme.accent, LumiTheme.accentWarm], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: max(4, proxy.size.width * fraction))
+                        }
+                    }
+                    .frame(height: 4)
+                    Text("\(Int(fraction * 100))%")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+                HStack(spacing: 6) {
+                    Text(clockNote)
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                    Spacer(minLength: 2)
+                    Button {
+                        Task { await store.syncClock() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            if store.isTimeSyncing {
+                                ProgressView().controlSize(.mini).tint(LumiTheme.accent)
+                            } else {
+                                Image(systemName: "globe")
+                            }
+                            Text(store.isTimeSyncing ? "校时中" : "联网校时")
+                        }
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background(Capsule().fill(LumiTheme.raised.opacity(0.8)))
+                    }
+                    .buttonStyle(LumiPressStyle())
+                    .disabled(store.isTimeSyncing)
+                    .accessibilityLabel("联网校时")
+                }
+            }
+        }
+        .lumiCard(corner: 24, padding: 14)
+    }
+
+    private var clockNote: String {
+        guard store.state.online.clockSyncedAt != nil else { return "联网可校准此刻" }
+        let offset = store.state.online.clockOffset
+        let sign = offset >= 0 ? "+" : "−"
+        return "本机时钟偏差 " + sign + String(format: "%.2f", abs(offset)) + " 秒"
+    }
+}
+
+struct AnalogClock: View {
+    let date: Date
+
+    var body: some View {
+        let cal = LumiLogic.calendar
+        let hour = cal.component(.hour, from: date)
+        let minute = cal.component(.minute, from: date)
+        let second = cal.component(.second, from: date)
+        ZStack {
+            Circle().fill(LumiTheme.raised.opacity(0.72))
+            Circle().strokeBorder(LumiTheme.strokeStrong, lineWidth: 1)
+            ForEach(0..<12, id: \.self) { index in
+                Capsule()
+                    .fill(LumiTheme.secondaryLabel.opacity(index % 3 == 0 ? 0.55 : 0.22))
+                    .frame(width: 1.3, height: index % 3 == 0 ? 7 : 4)
+                    .offset(y: -27)
+                    .rotationEffect(.degrees(Double(index) * 30))
+            }
+            Capsule()
+                .fill(Color.primary)
+                .frame(width: 2.8, height: 16)
+                .offset(y: -8)
+                .rotationEffect(.degrees(Double(hour % 12) * 30 + Double(minute) * 0.5))
+            Capsule()
+                .fill(Color.primary.opacity(0.86))
+                .frame(width: 2, height: 23)
+                .offset(y: -11.5)
+                .rotationEffect(.degrees(Double(minute) * 6 + Double(second) * 0.1))
+            Capsule()
+                .fill(LumiTheme.accent)
+                .frame(width: 1.2, height: 26)
+                .offset(y: -13)
+                .rotationEffect(.degrees(Double(second) * 6))
+            Circle().fill(LumiTheme.accent).frame(width: 5, height: 5)
+        }
+        .frame(width: 64, height: 64)
+        .animation(.smooth(duration: 0.25), value: second)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Encouragement
+
+struct CheerBanner: View {
+    @EnvironmentObject private var store: LumiStore
+
+    var body: some View {
+        let text = store.cheer(at: store.clockNow)
+        HStack(spacing: 9) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(LumiTheme.accent)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LumiTheme.card.opacity(0.55)))
+            Text("微光")
+                .font(.system(size: 10, weight: .bold, design: .rounded))
+                .tracking(1.1)
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .lineLimit(1)
+            Text(text)
+                .font(.system(size: 13.5, weight: .medium))
+                .lineSpacing(2)
+                .foregroundStyle(.primary.opacity(0.88))
+                .fixedSize(horizontal: false, vertical: true)
+                .id(text)
+                .transition(.opacity.combined(with: .offset(y: 4)))
+            Spacer(minLength: 0)
+            Button {
+                store.nextEncouragement()
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.86))
+            .accessibilityLabel("换一句鼓励")
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            LinearGradient(
+                colors: [LumiTheme.accent.opacity(0.14), LumiTheme.accentWarm.opacity(0.12), Color(red: 0.50, green: 0.62, blue: 0.92).opacity(0.11)],
+                startPoint: .leading, endPoint: .trailing
+            ),
+            in: RoundedRectangle(cornerRadius: 21, style: .continuous)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+        .animation(.smooth(duration: 0.32), value: text)
+    }
+}
+
+// MARK: - Hero
+
+struct HeroCard: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.colorScheme) private var scheme
+    let event: DayEvent
+    let moment: Moment
+    let onPick: () -> Void
+    let onEdit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: event.kind.symbol).font(.system(size: 11, weight: .semibold))
+                    Text(event.kind.title + (event.isSample ? " · 示例" : ""))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(Capsule().fill(Color.white.opacity(scheme == .dark ? 0.12 : 0.38)))
+                Spacer()
+                Button(action: onPick) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "shuffle").font(.system(size: 11, weight: .semibold))
+                        Text("切换主卡").font(.system(size: 11, weight: .semibold, design: .rounded))
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Capsule().fill(Color.white.opacity(scheme == .dark ? 0.12 : 0.38)))
+                }
+                .buttonStyle(LumiPressStyle())
+                .accessibilityLabel("切换首页主卡")
+            }
+            .zIndex(1)
+
+            Text(eyebrow)
+                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .padding(.top, 15)
+            Text(event.title)
+                .font(.system(size: 29, weight: .bold, design: .rounded))
+                .tracking(-0.8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+                .padding(.trailing, 112)
+                .padding(.top, 3)
+
+            Spacer(minLength: 18)
+
+            if moment.state == .anniversaryToday {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("今天")
+                        .font(.system(size: 68, weight: .bold, design: .rounded))
+                        .tracking(-2)
+                    if moment.years > 0 {
+                        Text("第 \(moment.years) 周年")
+                            .font(.system(size: 19, weight: .semibold, design: .rounded))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                }
+            } else if showsNumber {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(prefix)
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text("\(moment.days)")
+                        .font(.system(size: 88, weight: .bold, design: .rounded))
+                        .tracking(-2)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(.smooth(duration: 0.36), value: moment.days)
+                    Text("天")
+                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                }
+                preciseRow
+                    .padding(.top, 7)
+            } else {
+                Text(prefix)
+                    .font(.system(size: 52, weight: .bold, design: .rounded))
+                    .tracking(-1)
+                if moment.state != .anniversaryToday {
+                    preciseRow.padding(.top, 7)
+                }
+            }
+
+            if !event.note.isEmpty {
+                Text(event.note)
+                    .font(.system(size: 13))
+                    .lineLimit(2)
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .padding(.top, 10)
+            }
+
+            HStack(spacing: 10) {
+                Label(dateText, systemImage: "calendar")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+                Spacer(minLength: 6)
+                Button(action: onEdit) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "square.and.pencil").font(.system(size: 11, weight: .semibold))
+                        Text("调整日子").font(.system(size: 11, weight: .semibold, design: .rounded))
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .background(Capsule().fill(LumiTheme.card.opacity(scheme == .dark ? 0.62 : 0.72)))
+                    .overlay(Capsule().strokeBorder(LumiTheme.stroke, lineWidth: 0.7))
+                }
+                .buttonStyle(LumiPressStyle())
+            }
+            .padding(.top, 14)
+        }
+        .padding(21)
+        .frame(maxWidth: .infinity, minHeight: 350, alignment: .topLeading)
+        .background { heroBackdrop }
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(scheme == .dark ? 0.12 : 0.55), lineWidth: 0.8))
+        .shadow(color: event.color.primary.opacity(scheme == .dark ? 0.13 : 0.19), radius: 22, x: 0, y: 12)
+    }
+
+    private var heroBackdrop: some View {
+        ZStack(alignment: .topTrailing) {
+            RoundedRectangle(cornerRadius: 30, style: .continuous).fill(LumiTheme.card)
+            LinearGradient(
+                colors: [
+                    event.color.primary.opacity(scheme == .dark ? 0.42 : 0.34),
+                    event.color.secondary.opacity(scheme == .dark ? 0.26 : 0.28),
+                    Color(red: 0.48, green: 0.62, blue: 0.92).opacity(scheme == .dark ? 0.16 : 0.21),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.34), lineWidth: 1).frame(width: 142, height: 142)
+                Circle().stroke(Color.white.opacity(0.19), lineWidth: 1).frame(width: 198, height: 198)
+                Image(systemName: "sparkles")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.78))
+                    .offset(x: -144, y: 42)
+                Image(systemName: "sparkle")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .offset(x: -118, y: 122)
+                SunOrb(size: 88)
+                    .offset(x: -27, y: 63)
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    private var eyebrow: String {
+        if event.kind == .anniversary {
+            switch moment.state {
+            case .anniversaryToday: return "今天，值得好好纪念"
+            case .anniversaryNotStarted: return "一个尚未开始的故事"
+            default: return moment.years > 0 ? "下一场纪念 · \(moment.years) 周年" : "下一场纪念"
+            }
+        }
+        return moment.state == .passed ? "已经抵达的日子" : "下一件值得期待的事"
+    }
+
+    private var prefix: String {
+        switch moment.state {
+        case .passed: return moment.days > 0 ? "已过" : "已抵达"
+        case .anniversaryToday: return "今天"
+        default: return moment.days > 0 ? "还有" : "就在眼前"
+        }
+    }
+
+    private var showsNumber: Bool {
+        moment.state != .anniversaryToday && (moment.days > 0 || moment.state == .passed)
+    }
+
+    private var dateText: String {
+        if moment.state == .anniversaryToday {
+            return "始于 " + LumiLogic.cnDate(event.date, includeYear: true)
+        }
+        return LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: true)
+    }
+
+    private var preciseRow: some View {
+        HStack(alignment: .top, spacing: 14) {
+            timePart(moment.hours, "时")
+            timePart(moment.minutes, "分")
+            timePart(moment.seconds, "秒")
+        }
+    }
+
+    private func timePart(_ value: Int, _ unit: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(String(format: "%02d", value))
+                .font(.system(size: 13, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .contentTransition(.numericText(countsDown: true))
+            Text(unit)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+        }
+        .animation(.smooth(duration: 0.28), value: value)
+    }
+}
+
+struct SunOrb: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var size: CGFloat = 88
+    @State private var floating = false
+
+    var body: some View {
+        Circle()
+            .fill(
+                RadialGradient(
+                    colors: [Color(red: 1.0, green: 0.89, blue: 0.74), Color(red: 0.99, green: 0.69, blue: 0.60), Color(red: 0.94, green: 0.44, blue: 0.54)],
+                    center: UnitPoint(x: 0.36, y: 0.30), startRadius: 2, endRadius: size * 0.62
+                )
+            )
+            .frame(width: size, height: size)
+            .overlay(Circle().stroke(Color.white.opacity(0.42), lineWidth: 1))
+            .shadow(color: Color(red: 0.98, green: 0.62, blue: 0.56).opacity(0.46), radius: 28, x: 0, y: 12)
+            .scaleEffect(floating ? 1.035 : 0.975)
+            .offset(y: floating ? -5 : 2)
+            .animation(reduceMotion ? nil : Animation.easeInOut(duration: 5.6).repeatForever(autoreverses: true), value: floating)
+            .onAppear { floating = !reduceMotion }
+            .accessibilityHidden(true)
+    }
+}
+
+struct EmptyHeroCard: View {
+    let hasEvents: Bool
+    let onPick: () -> Void
+    let onCreate: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                Text("下一件值得期待的事")
+            }
+            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .foregroundStyle(LumiTheme.secondaryLabel)
+            Text(hasEvents ? "挑一个日子，放在最显眼的地方。" : "把想记住的日子，都放进拾光。")
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .tracking(-0.6)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(hasEvents ? "倒数日和纪念日都可以成为首页主卡，随时可以换回来。" : "记下一个期待，或一个舍不得忘记的瞬间。从今天开始，让日子有形状。")
+                .font(.system(size: 13))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button(action: hasEvents ? onPick : onCreate) {
+                    Label(hasEvents ? "挑选主卡" : "记下第一个日子", systemImage: hasEvents ? "shuffle" : "plus")
+                }
+                .buttonStyle(LumiPrimaryButtonStyle())
+            }
+            .padding(.top, 4)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, minHeight: 250, alignment: .topLeading)
+        .background(
+            LinearGradient(colors: [LumiTheme.accent.opacity(0.20), LumiTheme.accentWarm.opacity(0.18), Color(red: 0.50, green: 0.62, blue: 0.92).opacity(0.16)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 30, style: .continuous)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+    }
+}
+
+// MARK: - Quote
+
+struct QuoteCard: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let online = store.state.online.quote
+        let text = online?.text ?? store.localQuote
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 6) {
+                Image(systemName: online == nil ? "quote.opening" : "globe")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(LumiTheme.accent)
+                Text(online == nil ? "今日一句" : "联网拾句")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer()
+                Button {
+                    Task { await store.loadOnlineQuote() }
+                } label: {
+                    HStack(spacing: 4) {
+                        if store.isQuoteLoading {
+                            ProgressView().controlSize(.mini).tint(LumiTheme.accent)
+                        } else {
+                            Image(systemName: "globe")
+                        }
+                        Text(store.isQuoteLoading ? "正在联网" : "联网拾句")
+                    }
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .padding(.horizontal, 9)
+                    .frame(height: 25)
+                    .background(Capsule().fill(LumiTheme.card.opacity(scheme == .dark ? 0.55 : 0.72)))
+                }
+                .buttonStyle(LumiPressStyle())
+                .disabled(store.isQuoteLoading)
+                .accessibilityLabel("联网拾一句诗")
+
+                Button {
+                    store.nextQuote()
+                    if store.state.settings.haptics { LumiFeedback.tap() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.86))
+                .accessibilityLabel("换一句")
+            }
+            Text("“\(text)”")
+                .font(.system(size: 22, weight: .semibold, design: .serif))
+                .lineSpacing(6)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(text)
+                .transition(.opacity)
+            if let online {
+                HStack(spacing: 6) {
+                    if !online.author.isEmpty {
+                        Text(online.author)
+                    }
+                    if !online.source.isEmpty {
+                        Text("《\(online.source)》")
+                    }
+                    Spacer(minLength: 4)
+                    Label("via \(online.origin)", systemImage: "globe")
+                        .font(.system(size: 9, weight: .medium))
+                }
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .lineLimit(1)
+            } else {
+                HStack(spacing: 5) {
+                    ForEach(0..<3, id: \.self) { index in
+                        Circle().fill(LumiTheme.secondaryLabel.opacity(index == 0 ? 0.55 : 0.22)).frame(width: 4, height: 4)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumiTintedCard([LumiTheme.accent, LumiTheme.accentWarm], corner: 24, padding: 18)
+        .animation(.smooth(duration: 0.32), value: text)
+    }
+}
+
+// MARK: - Hot topics
+
+struct HotTopicsCard: View {
+    @EnvironmentObject private var store: LumiStore
+
+    var body: some View {
+        let hot = store.state.online.hot
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .bottom, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accent)
+                        Text("今日热点")
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                        Text(LumiLogic.cnDate(store.now, includeYear: false, includeWeekday: true))
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                    }
+                    Text("此刻，大家在关心什么")
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .tracking(-0.4)
+                }
+                Spacer(minLength: 4)
+                Button {
+                    Task { await store.refreshHot(manual: true) }
+                } label: {
+                    HStack(spacing: 4) {
+                        if store.isHotLoading {
+                            ProgressView().controlSize(.mini).tint(LumiTheme.accent)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
+                        Text(store.isHotLoading ? "刷新中" : "刷新")
+                    }
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Capsule().fill(LumiTheme.raised.opacity(0.8)))
+                }
+                .buttonStyle(LumiPressStyle())
+                .disabled(store.isHotLoading)
+                .accessibilityLabel("刷新今日热点")
+            }
+
+            if hot.isEmpty {
+                if store.isHotLoading {
+                    VStack(spacing: 9) {
+                        ForEach(0..<4, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .fill(LumiTheme.raised.opacity(0.75))
+                                .frame(height: 31)
+                        }
+                        ProgressView("正在看看今天发生了什么…")
+                            .font(.system(size: 11))
+                            .tint(LumiTheme.accent)
+                    }
+                    .padding(.vertical, 4)
+                } else {
+                    HStack(spacing: 11) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(LumiTheme.accent)
+                            .frame(width: 42, height: 42)
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("今天的热点还在路上")
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("联网后点一下刷新，就能看看此刻大家在关心什么。")
+                                .font(.system(size: 11))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 5)
+                }
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 295), spacing: 10)], alignment: .leading, spacing: 2) {
+                    ForEach(Array(hot.prefix(8).enumerated()), id: \.element.id) { index, item in
+                        HotRow(rank: index + 1, item: item)
+                    }
+                }
+            }
+
+            Divider().overlay(LumiTheme.stroke)
+            HStack(spacing: 5) {
+                Image(systemName: "clock")
+                    .font(.system(size: 9.5))
+                if let fetched = store.state.online.hotFetchedAt {
+                    Text("更新于 \(LumiLogic.hmString(fetched))" + (store.hotError && !hot.isEmpty ? " · 更新失败，显示上次内容" : "") + " · 数据来自 60s API")
+                } else {
+                    Text("等待联网 · 数据来自 60s API")
+                }
+                Spacer(minLength: 4)
+                if !hot.isEmpty {
+                    Text("点标题查看原话题")
+                }
+            }
+            .font(.system(size: 9.5))
+            .foregroundStyle(LumiTheme.secondaryLabel)
+            .lineLimit(1)
+            .minimumScaleFactor(0.72)
+        }
+        .lumiCard(corner: 24, padding: 18)
+    }
+}
+
+struct HotRow: View {
+    let rank: Int
+    let item: HotItem
+
+    var body: some View {
+        let content = HStack(spacing: 9) {
+            Text("\(rank)")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(rank <= 3 ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                .frame(width: 24, height: 24)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(rank <= 3 ? LumiTheme.accent.opacity(0.16) : LumiTheme.raised.opacity(0.8))
+                )
+            Text(item.title)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if item.hot > 0 {
+                Text(LumiLogic.hotCount(item.hot))
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .monospacedDigit()
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 6)
+        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+        if let url = URL(string: item.url), !item.url.isEmpty {
+            Link(destination: url) { content }
+                .buttonStyle(.plain)
+        } else {
+            content
+        }
+    }
+}
+
+// MARK: - Mini focus / days / romance
+
+struct MiniFocusCard: View {
+    @EnvironmentObject private var store: LumiStore
+
+    var body: some View {
+        let mode = store.state.timer.mode
+        let timer = store.state.timer
+        let paused = !timer.running && store.currentRemaining < LumiLogic.duration(for: mode, settings: store.state.settings)
+        HStack(spacing: 13) {
+            ZStack {
+                ProgressRing(progress: store.currentProgress, colors: mode.colors, lineWidth: 5, glow: false)
+                    .frame(width: 50, height: 50)
+                Image(systemName: mode.symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(mode.colors[0])
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(mode == .focus ? "专注时间" : mode.kicker)
+                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Text(LumiLogic.clockString(store.currentRemaining))
+                    .font(.system(size: 23, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                Text(timer.running ? mode.runningTitle + " · 回到计时" : paused ? "已暂停 · 轻轻继续" : "准备好了吗")
+                    .font(.system(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            Spacer(minLength: 4)
+            Button {
+                if timer.running {
+                    store.select(.focus)
+                } else {
+                    store.select(.focus)
+                    store.toggleTimer()
+                }
+            } label: {
+                Image(systemName: timer.running ? "arrow.right" : (paused ? "play.fill" : "play.fill"))
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(LinearGradient(colors: mode.colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .shadow(color: mode.colors[0].opacity(0.28), radius: 9, y: 4)
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.9))
+            .accessibilityLabel(timer.running ? "回到计时" : (paused ? "继续计时" : "开始计时"))
+        }
+        .lumiCard(corner: 24, padding: 14)
+    }
+}
+
+struct DaysCompactCard: View {
+    @EnvironmentObject private var store: LumiStore
+    let events: [DayEvent]
+    let onEdit: (DayEvent) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("日子清单")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                Spacer()
+                Button("倒数日") { store.select(.countdowns) }
+                    .font(.system(size: 11, weight: .semibold))
+                Text("·").foregroundStyle(LumiTheme.tertiaryLabel)
+                Button("纪念日") { store.select(.anniversaries) }
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(LumiTheme.accent)
+
+            if events.isEmpty {
+                HStack(spacing: 8) {
+                    Text(store.state.events.isEmpty ? "再记下一个期待，让日子多一点盼头。" : "所有值得期待的日子，都已经在首页主卡里啦。")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    Spacer(minLength: 0)
+                }
+                .padding(.vertical, 10)
+            } else {
+                VStack(spacing: 2) {
+                    ForEach(events) { event in
+                        Button { onEdit(event) } label: { row(event) }
+                            .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .lumiCard(corner: 24, padding: 18)
+    }
+
+    private func row(_ event: DayEvent) -> some View {
+        let moment = LumiLogic.moment(for: event, at: store.now)
+        let right: String = {
+            if moment.state == .anniversaryToday { return "今天" }
+            if moment.state == .passed { return moment.days > 0 ? "已过 \(moment.days) 天" : "已抵达" }
+            if moment.days > 0 { return "还有 \(moment.days) 天" }
+            return "就在今天"
+        }()
+        return HStack(spacing: 11) {
+            Image(systemName: event.kind.symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(event.color.primary)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(event.color.primary.opacity(0.14)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(event.title)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text(event.kind == .countdown ? LumiLogic.cnDate(event.date) : "已经走过 \(max(0, moment.elapsedDays)) 天")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            Spacer(minLength: 6)
+            Text(right)
+                .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(event.color.primary)
+                .monospacedDigit()
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(LumiTheme.tertiaryLabel)
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+    }
+}
+
+struct RomanceCard: View {
+    @EnvironmentObject private var store: LumiStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(LumiTheme.accent)
+                Text("浪漫提案")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer()
+            }
+            Text(store.localRomance)
+                .font(.system(size: 15, weight: .medium))
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(store.localRomance)
+                .transition(.opacity)
+            Button {
+                store.nextRomance()
+                if store.state.settings.haptics { LumiFeedback.tap() }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.clockwise")
+                    Text("换一个灵感")
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            .buttonStyle(LumiPressStyle())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumiTintedCard([LumiTheme.accentViolet, LumiTheme.accentWarm], corner: 24, padding: 18)
+        .animation(.smooth(duration: 0.32), value: store.localRomance)
+    }
+}
