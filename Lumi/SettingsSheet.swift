@@ -290,6 +290,18 @@ struct SettingsSheet: View {
                 toolRow(title: "里程碑", subtitle: "看看纪念日的下一个整百天", symbol: "flag.checkered")
             }
             .buttonStyle(LumiPressStyle(scale: 0.985))
+            NavigationLink {
+                AlbumGalleryView().environmentObject(store)
+            } label: {
+                toolRow(title: "倒数日相册", subtitle: "翻翻日子里留下的照片", symbol: "photo.stack")
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+            NavigationLink {
+                EventLibraryView().environmentObject(store)
+            } label: {
+                toolRow(title: "事件库", subtitle: "从一些常见的小日子开始", symbol: "books.vertical.fill")
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
         }
         .lumiCard(corner: 24, padding: 18)
     }
@@ -520,5 +532,156 @@ struct MilestonesView: View {
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("里程碑")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct AlbumGalleryItem: Identifiable {
+    let id: UUID
+    let title: String
+    let text: String
+    let image: UIImage
+    let date: Date
+}
+
+struct AlbumGalleryView: View {
+    @EnvironmentObject private var store: LumiStore
+
+    private var items: [AlbumGalleryItem] {
+        var result: [AlbumGalleryItem] = []
+        for event in store.state.events {
+            for entry in event.entries ?? [] {
+                guard let name = entry.photoFileName, let image = LumiPhotoStore.image(named: name) else { continue }
+                result.append(AlbumGalleryItem(id: entry.id, title: event.title, text: entry.text, image: image, date: entry.date))
+            }
+        }
+        return result.sorted { $0.date > $1.date }
+    }
+
+    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("倒数日相册")
+                    .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
+                if items.isEmpty {
+                    Text("还没有照片。打开一个日子的编辑页，在「照片与日记」里选一张照片，它就会出现在这里。")
+                        .font(LumiTheme.font(size: 13))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(items) { item in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Image(uiImage: item.image)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(height: 150)
+                                    .frame(maxWidth: .infinity)
+                                    .clipped()
+                                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                Text(item.title)
+                                    .font(LumiTheme.font(size: 13, weight: .semibold))
+                                    .lineLimit(1)
+                                if !item.text.isEmpty {
+                                    Text(item.text)
+                                        .font(LumiTheme.font(size: 11))
+                                        .foregroundStyle(LumiTheme.secondaryLabel)
+                                        .lineLimit(2)
+                                }
+                                Text(item.date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(LumiTheme.font(size: 9.5))
+                                    .foregroundStyle(LumiTheme.tertiaryLabel)
+                            }
+                            .padding(8)
+                            .lumiCard(corner: 22, padding: 0)
+                        }
+                    }
+                }
+            }
+            .padding(20)
+        }
+        .background(LumiTheme.background.ignoresSafeArea())
+        .navigationTitle("倒数日相册")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct EventLibraryTemplate: Identifiable {
+    let id = UUID()
+    let title: String
+    let symbol: String
+    let kind: EventKind
+    let offsetDays: Int
+    let note: String
+}
+
+struct EventLibraryView: View {
+    @EnvironmentObject private var store: LumiStore
+
+    private let templates: [EventLibraryTemplate] = [
+        .init(title: "我的生日", symbol: "birthday.cake.fill", kind: .anniversary, offsetDays: -1, note: "记录来到这个世界的那一天。"),
+        .init(title: "毕业", symbol: "graduationcap.fill", kind: .countdown, offsetDays: 180, note: "把离开校园的那天变成可以看见的倒计时。"),
+        .init(title: "旅行出发", symbol: "airplane", kind: .countdown, offsetDays: 30, note: "先把出发的日子写下来。"),
+        .init(title: "考试", symbol: "book.closed.fill", kind: .countdown, offsetDays: 30, note: "把目标写下来，然后一天一天靠近。"),
+        .init(title: "读书计划", symbol: "books.vertical.fill", kind: .countdown, offsetDays: 14, note: "给自己一个温和的截止日。"),
+        .init(title: "新工作第一天", symbol: "briefcase.fill", kind: .anniversary, offsetDays: -1, note: "记住重新出发的自己。"),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("日子灵感库")
+                    .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
+                Text("选一个模板会直接加入一个示例日子，日期可以在编辑页随时修改。")
+                    .font(LumiTheme.font(size: 12))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                ForEach(templates) { template in
+                    HStack(spacing: 12) {
+                        Image(systemName: template.symbol)
+                            .font(LumiTheme.font(size: 16, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accent)
+                            .frame(width: 40, height: 40)
+                            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(template.title).font(LumiTheme.font(size: 15, weight: .semibold))
+                            Text(template.note).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel).lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                        Button("加入") {
+                            add(template)
+                        }
+                        .font(LumiTheme.font(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .frame(height: 34)
+                        .background(Capsule().fill(LumiTheme.accent))
+                        .buttonStyle(LumiPressStyle(scale: 0.94))
+                        .accessibilityLabel("把\(template.title)加入我的日子")
+                    }
+                    .padding(12)
+                    .lumiCard(corner: 20, padding: 0)
+                }
+            }
+            .padding(20)
+        }
+        .background(LumiTheme.background.ignoresSafeArea())
+        .navigationTitle("事件库")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func add(_ template: EventLibraryTemplate) {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let date: Date
+        switch template.kind {
+        case .countdown:
+            date = calendar.date(byAdding: .day, value: template.offsetDays, to: today) ?? today
+        case .anniversary:
+            date = today
+        }
+        let event = DayEvent(title: template.title, kind: template.kind, date: date, color: .rose, note: template.note, category: template.kind == .anniversary ? .anniversary : .life)
+        store.saveEvent(event, isNew: true)
+        if store.state.settings.haptics { LumiFeedback.success(enabled: true) }
     }
 }
