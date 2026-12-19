@@ -8,7 +8,7 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 16) {
                     appearanceCard
                     feedbackCard
                     dataCard
@@ -39,7 +39,6 @@ struct SettingsSheet: View {
         } message: {
             Text("所有日子、专注记录与设置都会回到初始状态，且无法撤销。")
         }
-        .preferredColorScheme(store.state.settings.appearance.colorScheme)
     }
 
     private var appearanceCard: some View {

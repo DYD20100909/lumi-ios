@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var hostColorScheme
     @Namespace private var tabNamespace
     @State private var showSettings = false
     @State private var showSplash = true
@@ -71,8 +72,8 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
                 .environmentObject(store)
-                .id(store.state.settings.appearance)
-                .preferredColorScheme(store.state.settings.appearance.colorScheme)
+                .environment(\.colorScheme, resolvedSheetScheme)
+                .preferredColorScheme(resolvedSheetScheme)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             store.tick()
@@ -84,6 +85,17 @@ struct RootView: View {
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.18) : .snappy(duration: 0.32, extraBounce: 0.02), value: store.toast)
+    }
+
+    /// `.preferredColorScheme(nil)` does not clear a sheet's previously forced
+    /// dark UIKit trait. Resolve “follow system” to a concrete light/dark value
+    /// so the already-presented Settings sheet repaints immediately.
+    private var resolvedSheetScheme: ColorScheme {
+        switch store.state.settings.appearance {
+        case .dark: return .dark
+        case .light: return .light
+        case .system: return hostColorScheme
+        }
     }
 }
 
