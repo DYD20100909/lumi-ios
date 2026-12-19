@@ -7,6 +7,7 @@ import AudioToolbox
 enum LumiTheme {
     static let accentDefaultsKey = "LumiAccentHex"
     static let defaultAccentHex = "#DB6382"
+    private static var cachedAccentHex = defaultAccentHex
 
     static func parseHex(_ hex: String) -> (r: Double, g: Double, b: Double)? {
         let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "#"))
@@ -20,11 +21,12 @@ enum LumiTheme {
 
     static func setAccentHex(_ hex: String) {
         let value = hex.isEmpty ? defaultAccentHex : hex
+        cachedAccentHex = value
         UserDefaults.standard.set(value, forKey: accentDefaultsKey)
     }
 
     static var accentHex: String {
-        UserDefaults.standard.string(forKey: accentDefaultsKey) ?? defaultAccentHex
+        cachedAccentHex
     }
 
     private static var accentRGB: (r: Double, g: Double, b: Double) {
@@ -47,13 +49,16 @@ enum LumiTheme {
     }
 
     static let fontDefaultsKey = "LumiFontChoice"
+    private static var cachedFontChoice: LumiFontChoice = .system
+    private static var cachedFontNames: [LumiFontChoice: String] = [:]
 
     static func setFontChoice(_ choice: LumiFontChoice) {
+        cachedFontChoice = choice
         UserDefaults.standard.set(choice.rawValue, forKey: fontDefaultsKey)
     }
 
     static var fontChoice: LumiFontChoice {
-        LumiFontChoice(rawValue: UserDefaults.standard.string(forKey: fontDefaultsKey) ?? "") ?? .system
+        cachedFontChoice
     }
 
     /// All UI text goes through this helper so the Settings > Font picker can
@@ -66,16 +71,29 @@ enum LumiTheme {
         guard let keyword = selected.familyKeyword else {
             return .system(size: size, weight: weight, design: design)
         }
-        let families = UIFont.familyNames.filter { $0.localizedCaseInsensitiveContains(keyword) }
-        for family in families {
-            let names = UIFont.fontNames(forFamilyName: family)
-            if let name = names.first(where: { $0.localizedCaseInsensitiveContains("Regular") }) ?? names.first(where: { !$0.localizedCaseInsensitiveContains("Bold") && !$0.localizedCaseInsensitiveContains("Black") }) ?? names.first {
-                return .custom(name, size: size).weight(weight)
-            }
+        if let name = cachedFontName(for: selected, keyword: keyword) {
+            return .custom(name, size: size).weight(weight)
         }
         // The chosen face is not installed on this iPhone: fall through to the
         // readable system face instead of showing blank glyphs.
         return .system(size: size, weight: weight, design: design)
+    }
+
+    /// Resolving a font by scanning UIFont.familyNames is expensive and the
+    /// result never changes during a launch. Cache it so a page body with 50+
+    /// text styles does not repeat that work on every clock tick.
+    private static func cachedFontName(for choice: LumiFontChoice, keyword: String) -> String? {
+        if let existing = cachedFontNames[choice] { return existing.isEmpty ? nil : existing }
+        var resolved = ""
+        for family in UIFont.familyNames where family.localizedCaseInsensitiveContains(keyword) {
+            let names = UIFont.fontNames(forFamilyName: family)
+            if let name = names.first(where: { $0.localizedCaseInsensitiveContains("Regular") }) ?? names.first(where: { !$0.localizedCaseInsensitiveContains("Bold") && !$0.localizedCaseInsensitiveContains("Black") }) ?? names.first {
+                resolved = name
+                break
+            }
+        }
+        cachedFontNames[choice] = resolved
+        return resolved.isEmpty ? nil : resolved
     }
 
     static let background = Color(uiColor: UIColor { traits in

@@ -104,7 +104,9 @@ final class LumiStore: ObservableObject {
 
     func tick() {
         let current = Date()
-        if !isUserScrolling { now = current }
+        if !isUserScrolling, Int(current.timeIntervalSince1970) != Int(now.timeIntervalSince1970) {
+            now = current
+        }
         if state.timer.running, let end = state.timer.endsAt, end <= current {
             finishTimer(at: current)
         }
