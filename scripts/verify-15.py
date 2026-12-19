@@ -415,6 +415,8 @@ check("withAnimation(LumiMotion.toastIn)" in store and "withAnimation(LumiMotion
 check("LumiMotion.numeric, value: displayDays" in today_source and "LumiMotion.numericFast, value: remaining" in all_swift and "LumiMotion.numeric, value: value" in today_source and "LumiMotion.numericFast, value: second" in today_source, "countdown, focus time and clock digits use consistent numeric transitions")
 check("@Environment(\\.accessibilityReduceMotion) private var reduceMotion" in todo_source and "reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity)" in todo_source and "withAnimation(reduceMotion ? nil : LumiMotion.quick)" in root_source, "checkbox and AI message delete keep a gentler reduced-motion variant")
 check("withAnimation(reduceMotion ? nil : LumiMotion.quick) { shift += 1 }" in today_source and "guard !reduceMotion else { return }" in focus, "editorial rotation and focus celebration respect Reduce Motion")
+check("// Let the floating bar sit naturally just above the home" in root_source and ".padding(.bottom, 2)" in root_source and ".shadow(color: .black.opacity(0.15), radius: 20, x: 0, y: 9)" not in root_source, "floating tab bar no longer leaves a detached dark shelf below it")
+check("Carry a little ambient colour through the home-indicator" in theme and "center: .bottom, startRadius: 24, endRadius: 300" in theme, "bottom safe area continues the page ambient gradient instead of a flat black band")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

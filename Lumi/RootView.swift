@@ -51,7 +51,9 @@ struct RootView: View {
                 Spacer()
                 FloatingTabBar(namespace: tabNamespace)
             }
-            .padding(.bottom, 8)
+            // Let the floating bar sit naturally just above the home
+            // indicator instead of leaving an extra empty black shelf below it.
+            .padding(.bottom, 2)
 
             if let toast = store.toast {
                 ToastView(toast: toast)
@@ -339,7 +341,8 @@ struct FloatingTabBar: View {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8)
         )
-        .shadow(color: .black.opacity(0.15), radius: 20, x: 0, y: 9)
+        // No detached drop-shadow band below the glass bar; the hairline
+        // border already separates it from the page.
         .padding(.horizontal, 18)
     }
 }

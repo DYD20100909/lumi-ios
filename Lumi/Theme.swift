@@ -251,6 +251,13 @@ struct LumiBackground: View {
                 center: .topLeading, startRadius: 10, endRadius: 380
             )
             .ignoresSafeArea()
+            // Carry a little ambient colour through the home-indicator
+            // safe area so it reads as part of the page, not a black shelf.
+            RadialGradient(
+                colors: [LumiTheme.accentWarm.opacity(scheme == .dark ? 0.10 : 0.08), .clear],
+                center: .bottom, startRadius: 24, endRadius: 300
+            )
+            .ignoresSafeArea()
         }
     }
 }
