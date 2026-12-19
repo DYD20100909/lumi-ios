@@ -21,10 +21,10 @@ struct RootView: View {
                         switch store.tab {
                         case .today:
                             TodayView()
-                        case .countdowns:
-                            CountdownsView()
-                        case .anniversaries:
-                            AnniversariesView()
+                        case .days:
+                            DaysView()
+                        case .timeline:
+                            PhotoTimelineView(asTab: true)
                         case .focus:
                             FocusView()
                         }

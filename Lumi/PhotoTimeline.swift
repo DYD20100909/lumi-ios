@@ -13,6 +13,35 @@ struct TimelinePhotoMonth: Identifiable {
     let assets: [PHAsset]
 }
 
+struct TimelineDiaryNote: Identifiable {
+    let id: UUID
+    let eventID: UUID
+    let eventTitle: String
+    let text: String
+    let date: Date
+}
+
+struct TimelineNoteSummary {
+    let text: String
+    let source: String
+    let diaryCount: Int
+}
+
+extension LumiStore {
+    /// Diary notes whose photo is a system-library asset (not a legacy file).
+    func photoDiaryNotes(for assetID: String) -> [TimelineDiaryNote] {
+        var rows: [TimelineDiaryNote] = []
+        for event in state.events {
+            for entry in event.entries ?? [] where entry.photoAssetID == assetID {
+                let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                rows.append(TimelineDiaryNote(id: entry.id, eventID: event.id, eventTitle: event.title, text: text, date: entry.date))
+            }
+        }
+        return rows.sorted { $0.date > $1.date }
+    }
+}
+
 @MainActor
 final class LumiPhotoTimelineModel: ObservableObject {
     @Published var assets: [PHAsset] = []
@@ -40,14 +69,59 @@ struct PhotoTimelineView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = LumiPhotoTimelineModel()
     @State private var selection: TimelinePhotoSelection?
+    @State private var showsOnlyAnnotated = false
     var isSheetRoot = false
+    var asTab = false
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
+
+    private var diaryNotesByAsset: [String: [TimelineDiaryNote]] {
+        var result: [String: [TimelineDiaryNote]] = [:]
+        for event in store.state.events {
+            for entry in event.entries ?? [] {
+                guard let assetID = entry.photoAssetID else { continue }
+                let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                result[assetID, default: []].append(
+                    TimelineDiaryNote(id: entry.id, eventID: event.id, eventTitle: event.title, text: text, date: entry.date)
+                )
+            }
+        }
+        return result
+    }
+
+    private func noteSummary(for assetID: String) -> TimelineNoteSummary? {
+        let own = store.photoNote(for: assetID)?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let diary = diaryNotesByAsset[assetID] ?? []
+        guard !own.isEmpty || !diary.isEmpty else { return nil }
+        let text: String
+        let source: String
+        if !own.isEmpty {
+            text = own
+            source = diary.isEmpty
+                ? L10n("照片备注")
+                : L10nFormat("照片备注 · 另有 %lld 条来自日子的日记", diary.count)
+        } else {
+            text = diary.first?.text ?? ""
+            source = L10nFormat("日子日记 · %@", diary.first?.eventTitle ?? "")
+        }
+        return TimelineNoteSummary(text: text, source: source, diaryCount: diary.count)
+    }
+
+    private var annotatedCount: Int {
+        model.assets.filter { noteSummary(for: $0.localIdentifier) != nil }.count
+    }
+
+    private var displayedAssets: [PHAsset] {
+        showsOnlyAnnotated
+            ? model.assets.filter { noteSummary(for: $0.localIdentifier) != nil }
+            : model.assets
+    }
 
     private var months: [TimelinePhotoMonth] {
         let calendar = Calendar.current
         var buckets: [String: [PHAsset]] = [:]
-        for asset in model.assets {
+        for asset in displayedAssets {
             let date = asset.creationDate ?? Date()
             let year = calendar.component(.year, from: date)
             let month = calendar.component(.month, from: date)
@@ -96,10 +170,10 @@ struct PhotoTimelineView: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
-            .padding(.bottom, 34)
+            .padding(.bottom, asTab ? 118 : 34)
         }
         .background(LumiTheme.background.ignoresSafeArea())
-        .navigationTitle("照片时间轴")
+        .navigationTitle(asTab ? L10n("时间轴") : L10n("照片时间轴"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isSheetRoot {
@@ -120,7 +194,7 @@ struct PhotoTimelineView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("我的照片时间轴")
+                Text("我的时间轴")
                     .font(LumiTheme.font(size: 25, weight: .bold, design: .rounded))
                 Spacer()
                 if model.status == .authorized || model.status == .limited {
@@ -129,10 +203,28 @@ struct PhotoTimelineView: View {
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
-            Text("按拍摄时间浏览系统相册；点开照片可以写一条只有拾光能看见的备注。照片仍留在系统相册，不会在应用内另存一份。")
+            Text("按拍摄时间浏览系统相册。照片下面会直接显示你写过的备注，也可以点「有备注」只看写过的照片；点开仍可继续写私有备注。照片留在系统相册，不会复制一份。")
                 .font(LumiTheme.font(size: 12))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
+            if model.status == .authorized || model.status == .limited, annotatedCount > 0 {
+                HStack(spacing: 8) {
+                    Image(systemName: "note.text")
+                        .foregroundStyle(LumiTheme.accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10nFormat("你已给 %lld 张照片写了备注", annotatedCount))
+                            .font(LumiTheme.font(size: 13, weight: .semibold, design: .rounded))
+                        Text("有备注的照片会带上文字摘要，点一下能看完整内容并修改。")
+                            .font(LumiTheme.font(size: 11.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accent.opacity(0.09)))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.accent.opacity(0.24), lineWidth: 0.8))
+            }
             if model.status == .limited {
                 Button {
                     openSystemSettings()
@@ -156,7 +248,7 @@ struct PhotoTimelineView: View {
                 .font(LumiTheme.font(size: 13))
                 .frame(maxWidth: .infinity)
                 .padding(.top, 40)
-        } else if months.isEmpty {
+        } else if model.assets.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "photo.on.rectangle.angled")
                     .font(LumiTheme.font(size: 30, weight: .medium))
@@ -172,27 +264,53 @@ struct PhotoTimelineView: View {
             .padding(.vertical, 44)
             .lumiCard(corner: 22, padding: 14)
         } else {
-            ForEach(months) { month in
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(spacing: 6) {
-                        Text(month.title)
-                            .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
-                        Text("· \(month.assets.count)")
-                            .font(LumiTheme.font(size: 10, weight: .medium, design: .rounded))
-                            .foregroundStyle(LumiTheme.secondaryLabel)
+            filterBar
+            if months.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "note.text")
+                        .font(LumiTheme.font(size: 30, weight: .medium))
+                        .foregroundStyle(LumiTheme.accent)
+                    Text("还没有照片备注")
+                        .font(LumiTheme.font(size: 16, weight: .bold, design: .rounded))
+                    Text("回到「全部照片」，点开一张照片写下备注，它就会带着文字出现在这里。")
+                        .font(LumiTheme.font(size: 12.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                    Button("查看全部照片") {
+                        showsOnlyAnnotated = false
                     }
-                    LazyVGrid(columns: columns, spacing: 3) {
-                        ForEach(month.assets, id: \.localIdentifier) { asset in
-                            Button {
-                                selection = TimelinePhotoSelection(asset: asset)
-                            } label: {
-                                TimelinePhotoThumbnail(
-                                    assetID: asset.localIdentifier,
-                                    hasNote: store.photoNote(for: asset.localIdentifier) != nil
-                                )
+                    .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity)
+                .lumiCard(corner: 22, padding: 0)
+            } else {
+                ForEach(months) { month in
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 6) {
+                            Text(month.title)
+                                .font(LumiTheme.font(size: 17, weight: .bold, design: .rounded))
+                            Text("· \(month.assets.count)")
+                                .font(LumiTheme.font(size: 12, weight: .medium, design: .rounded))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                        }
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(month.assets, id: \.localIdentifier) { asset in
+                                let summary = noteSummary(for: asset.localIdentifier)
+                                Button {
+                                    selection = TimelinePhotoSelection(asset: asset)
+                                } label: {
+                                    TimelinePhotoCard(
+                                        asset: asset,
+                                        dateText: captureText(for: asset),
+                                        noteText: summary?.text,
+                                        noteSource: summary?.source
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(L10nFormat("查看照片%@", noteAccessibility(asset)))
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L10nFormat("查看照片%@", noteAccessibility(asset)))
                         }
                     }
                 }
@@ -200,10 +318,48 @@ struct PhotoTimelineView: View {
         }
     }
 
+    private var filterBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                showsOnlyAnnotated = false
+            } label: {
+                Label(L10nFormat("全部照片 %lld", model.assets.count), systemImage: "photo.on.rectangle")
+                    .font(LumiTheme.font(size: 12.5, weight: .semibold))
+                    .foregroundStyle(showsOnlyAnnotated ? LumiTheme.secondaryLabel : Color.white)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.raised.opacity(0.72) : LumiTheme.accent))
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.96))
+            Button {
+                showsOnlyAnnotated = true
+            } label: {
+                Label(L10nFormat("有备注 %lld", annotatedCount), systemImage: "note.text")
+                    .font(LumiTheme.font(size: 12.5, weight: .semibold))
+                    .foregroundStyle(showsOnlyAnnotated ? Color.white : LumiTheme.secondaryLabel)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.96))
+            .disabled(annotatedCount == 0)
+            .opacity(annotatedCount == 0 ? 0.55 : 1)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func captureText(for asset: PHAsset) -> String {
+        guard let date = asset.creationDate else { return L10n("拍摄时间未知") }
+        return LumiLogic.localizedDateTime(date, dateStyle: .medium, timeStyle: .short)
+    }
+
     private func noteAccessibility(_ asset: PHAsset) -> String {
-        let note = store.photoNote(for: asset.localIdentifier)
-        var value = asset.creationDate.map { ", " + LumiLogic.localizedDate($0) } ?? ""
-        if let note, !note.text.isEmpty { value += L10n("，有备注") }
+        var value = asset.creationDate.map { ", " + LumiLogic.localizedDateTime($0) } ?? ""
+        if let summary = noteSummary(for: asset.localIdentifier) {
+            value += L10nFormat("，备注：%@", summary.text)
+        } else {
+            value += L10n("，还没有备注")
+        }
         return value
     }
 
@@ -242,44 +398,93 @@ struct PhotoTimelineView: View {
     }
 }
 
-struct TimelinePhotoThumbnail: View {
-    let assetID: String
-    let hasNote: Bool
+struct TimelinePhotoCard: View {
+    let asset: PHAsset
+    let dateText: String
+    let noteText: String?
+    let noteSource: String?
     @State private var image: UIImage?
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .bottomTrailing) {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(LumiTheme.raised)
-                if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .clipped()
+        VStack(alignment: .leading, spacing: 0) {
+            GeometryReader { proxy in
+                ZStack(alignment: .bottomLeading) {
+                    Rectangle().fill(LumiTheme.raised)
+                    if let image {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .clipped()
+                    } else {
+                        ProgressView().controlSize(.small).tint(LumiTheme.secondaryLabel)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    if let noteText, !noteText.isEmpty {
+                        Label("有备注", systemImage: "note.text.fill")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Color.black.opacity(0.62)))
+                            .padding(8)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            .aspectRatio(1, contentMode: .fit)
+            .clipped()
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Image(systemName: "clock")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    Text(dateText)
+                        .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                    Spacer(minLength: 0)
+                    if let noteText, !noteText.isEmpty {
+                        Image(systemName: "note.text.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accent)
+                    }
+                }
+                if let noteText, !noteText.isEmpty {
+                    Text(noteText)
+                        .font(LumiTheme.font(size: 13.5, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(3)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let noteSource {
+                        Text(noteSource)
+                            .font(LumiTheme.font(size: 11.5, weight: .medium))
+                            .foregroundStyle(LumiTheme.accent)
+                            .lineLimit(1)
+                    }
                 } else {
-                    ProgressView().controlSize(.mini).tint(LumiTheme.secondaryLabel)
-                }
-                if hasNote {
-                    Image(systemName: "note.text")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 22, height: 22)
-                        .background(Circle().fill(Color.black.opacity(0.58)))
-                        .padding(4)
-                        .accessibilityHidden(true)
+                    Text("点开写一条私有备注")
+                        .font(LumiTheme.font(size: 12))
+                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                        .lineLimit(1)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-            .task(id: assetID) {
-                image = await LumiPhotoLibrary.requestImage(
-                    for: assetID,
-                    targetSize: CGSize(width: max(160, proxy.size.width * 2.2), height: max(160, proxy.size.height * 2.2))
-                )
-            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .aspectRatio(1, contentMode: .fit)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LumiTheme.card))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .task(id: asset.localIdentifier) {
+            image = await LumiPhotoLibrary.requestImage(
+                for: asset.localIdentifier,
+                targetSize: CGSize(width: 620, height: 620)
+            )
+        }
     }
 }
 
@@ -294,6 +499,7 @@ struct PhotoNoteDetailView: View {
 
     private var assetID: String { asset.localIdentifier }
     private var existingNote: LumiPhotoNote? { store.photoNote(for: assetID) }
+    private var relatedDiaryNotes: [TimelineDiaryNote] { store.photoDiaryNotes(for: assetID) }
 
     var body: some View {
         NavigationStack {
@@ -301,6 +507,9 @@ struct PhotoNoteDetailView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     photo
                     metadata
+                    if !relatedDiaryNotes.isEmpty {
+                        diaryNotesSection
+                    }
                     noteEditor
                 }
                 .padding(.horizontal, 18)
@@ -441,6 +650,39 @@ struct PhotoNoteDetailView: View {
                     .accessibilityLabel("清除备注")
                 }
             }
+        }
+        .padding(14)
+        .lumiCard(corner: 22, padding: 0)
+    }
+
+    private var diaryNotesSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("来自日子日记的照片记录", systemImage: "book.closed.fill")
+                .font(LumiTheme.font(size: 14, weight: .bold, design: .rounded))
+                .foregroundStyle(LumiTheme.accent)
+            ForEach(relatedDiaryNotes) { note in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 5) {
+                        Text(note.eventTitle)
+                            .font(LumiTheme.font(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(LumiLogic.localizedDate(note.date))
+                            .font(LumiTheme.font(size: 11))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    Text(note.text)
+                        .font(LumiTheme.font(size: 14))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.raised.opacity(0.62)))
+            }
+            Text("这些文字来自你写在某个日子里的照片日记；下面的私有备注是单独写给这张照片的。两者都会只保存在拾光里。")
+                .font(LumiTheme.font(size: 11.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .lumiCard(corner: 22, padding: 0)

@@ -25,6 +25,7 @@ final class LumiStore: ObservableObject {
     }
     @Published var now: Date = Date()
     @Published var tab: LumiTab = .today
+    @Published var daysSegment: LumiDaysSegment = .countdowns
     @Published var toast: ToastMessage?
     @Published var isHotLoading = false
     @Published var hotError = false
@@ -207,6 +208,18 @@ final class LumiStore: ObservableObject {
         guard next != tab else { return }
         if state.settings.haptics { LumiFeedback.selection() }
         tab = next
+    }
+
+    func openDays(_ segment: LumiDaysSegment) {
+        if state.settings.haptics { LumiFeedback.selection() }
+        daysSegment = segment
+        tab = .days
+    }
+
+    func setDaysSegment(_ segment: LumiDaysSegment) {
+        guard daysSegment != segment else { return }
+        if state.settings.haptics { LumiFeedback.selection() }
+        daysSegment = segment
     }
 
     func setAppearance(_ appearance: LumiAppearance) {

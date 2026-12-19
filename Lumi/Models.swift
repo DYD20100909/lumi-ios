@@ -521,22 +521,44 @@ struct DayStat: Codable, Equatable {
 }
 
 enum LumiTab: String, Codable, CaseIterable, Identifiable {
-    case today, countdowns, anniversaries, focus
+    case today, days, timeline, focus
+
+    static var allCases: [LumiTab] { [.today, .days, .timeline, .focus] }
+
     var id: String { rawValue }
     var title: String {
         switch self {
         case .today: return L10n("今天")
-        case .countdowns: return L10n("倒数日")
-        case .anniversaries: return L10n("纪念日")
+        case .days: return L10n("日子")
+        case .timeline: return L10n("时间轴")
         case .focus: return L10n("专注")
         }
     }
     var symbol: String {
         switch self {
         case .today: return "sun.max"
-        case .countdowns: return "hourglass"
-        case .anniversaries: return "heart"
+        case .days: return "calendar"
+        case .timeline: return "clock.arrow.circlepath"
         case .focus: return "timer"
+        }
+    }
+}
+
+enum LumiDaysSegment: String, CaseIterable, Identifiable {
+    case countdowns
+    case anniversaries
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .countdowns: return L10n("倒数日")
+        case .anniversaries: return L10n("纪念日")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .countdowns: return "hourglass"
+        case .anniversaries: return "heart.fill"
         }
     }
 }

@@ -5,7 +5,6 @@ struct TodayView: View {
     @State private var editorRoute: EventEditorRoute?
     @State private var showingFeaturedPicker = false
     @State private var showTools = false
-    @State private var showPhotoTimeline = false
 
     var body: some View {
         ScrollView {
@@ -45,7 +44,7 @@ struct TodayView: View {
 
                 Button {
                     LumiFeedback.tap()
-                    showPhotoTimeline = true
+                    store.select(.timeline)
                 } label: {
                     HStack(spacing: 11) {
                         Image(systemName: "photo.on.rectangle.angled")
@@ -119,13 +118,6 @@ struct TodayView: View {
         .sheet(isPresented: $showTools) {
             ToolsSheet()
                 .environmentObject(store)
-        }
-        .sheet(isPresented: $showPhotoTimeline) {
-            NavigationStack {
-                PhotoTimelineView(isSheetRoot: true)
-                    .environmentObject(store)
-            }
-            .environment(\.locale, Locale(identifier: store.language.localeIdentifier))
         }
     }
 
@@ -1041,10 +1033,10 @@ struct DaysCompactCard: View {
                 Text("日子清单")
                     .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
                 Spacer()
-                Button("倒数日") { store.select(.countdowns) }
+                Button("倒数日") { store.openDays(.countdowns) }
                     .font(LumiTheme.font(size: 11, weight: .semibold))
                 Text("·").foregroundStyle(LumiTheme.tertiaryLabel)
-                Button("纪念日") { store.select(.anniversaries) }
+                Button("纪念日") { store.openDays(.anniversaries) }
                     .font(LumiTheme.font(size: 11, weight: .semibold))
             }
             .buttonStyle(.plain)

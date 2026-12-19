@@ -61,6 +61,40 @@ struct EventCategoryChips: View {
     }
 }
 
+/// The former Countdowns and Anniversaries tabs are merged here so the bottom
+/// bar can give a dedicated slot to the system Photos timeline.
+struct DaysView: View {
+    @EnvironmentObject private var store: LumiStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("日子类型", selection: Binding(
+                get: { store.daysSegment },
+                set: { store.setDaysSegment($0) }
+            )) {
+                ForEach(LumiDaysSegment.allCases) { segment in
+                    Label(segment.title, systemImage: segment.symbol).tag(segment)
+                }
+            }
+            .pickerStyle(.segmented)
+            .tint(LumiTheme.accent)
+            .padding(.horizontal, 20)
+            .padding(.top, 6)
+            .padding(.bottom, 2)
+
+            Group {
+                switch store.daysSegment {
+                case .countdowns:
+                    CountdownsView()
+                case .anniversaries:
+                    AnniversariesView()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
 struct CountdownsView: View {
     @EnvironmentObject private var store: LumiStore
     @State private var editorRoute: EventEditorRoute?
