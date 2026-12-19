@@ -15,7 +15,6 @@ enum LumiLocalAssistant {
     ) -> String {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = text.lowercased()
-        let events = state.events
         let todos = state.todos ?? []
         let pending = todos.filter { !$0.isCompleted }
 

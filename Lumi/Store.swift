@@ -5,7 +5,7 @@ import ActivityKit
 import WidgetKit
 import UIKit
 
-enum DurationAdjustment {
+enum DurationAdjustment: Equatable {
     case focus, short, long, cycles
 }
 

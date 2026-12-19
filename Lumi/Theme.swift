@@ -8,7 +8,6 @@ enum LumiTheme {
     static let accentDefaultsKey = "LumiAccentHex"
     static let defaultAccentHex = "#DB6382"
     private static var cachedAccentHex = defaultAccentHex
-    private static var cachedAccentRGB = (r: 0.8588235294, g: 0.3882352941, b: 0.5098039216)
     private static var cachedAccentColor = Color(red: 0.8588235294, green: 0.3882352941, blue: 0.5098039216)
     private static var cachedWarmColor = Color(red: 0.888, green: 0.585, blue: 0.656)
     private static var cachedVioletColor = Color(red: 0.765, green: 0.432, blue: 0.592)
@@ -67,7 +66,6 @@ enum LumiTheme {
     /// the person actually picks a new accent.
     private static func rebuildAccentCache() {
         let value = parseHex(cachedAccentHex) ?? (0.86, 0.39, 0.51)
-        cachedAccentRGB = value
         cachedAccentColor = Color(red: value.r, green: value.g, blue: value.b)
         let warm = (
             r: min(1, value.r * 0.58 + 0.39),

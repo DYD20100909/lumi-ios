@@ -666,7 +666,7 @@ struct DayStat: Codable, Equatable {
     var sessions: Int = 0
 }
 
-enum LumiTab: String, Codable, CaseIterable, Identifiable {
+enum LumiTab: String, Codable, CaseIterable, Identifiable, Hashable {
     case today, days, timeline, tools, focus
 
     static var allCases: [LumiTab] { [.today, .days, .timeline, .tools, .focus] }

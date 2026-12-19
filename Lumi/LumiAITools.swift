@@ -499,6 +499,35 @@ extension LumiStore {
         let today = LumiLogic.dateKey(now)
         let todayStat = stats[today] ?? DayStat()
         let online = state.online
+        let hotItems: [[String: Any]] = online.hot.map { item in
+            ["title": item.title, "url": item.url, "hot": item.hot]
+        }
+        let onlinePayload: [String: Any] = [
+            "quote": online.quote?.text ?? "",
+            "quote_source": online.quote?.source ?? "",
+            "quote_author": online.quote?.author ?? "",
+            "quote_origin": online.quote?.origin ?? "",
+            "quote_fetched_at": online.quote?.fetchedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+            "hot_count": online.hot.count,
+            "hot_items": hotItems,
+            "hot_source": online.hotSource,
+            "hot_fetched_at": online.hotFetchedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+            "clock_offset_seconds": online.clockOffset,
+            "clock_synced_at": online.clockSyncedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+            "clock_source": online.clockSource ?? "",
+            "clock_uncertainty_seconds": online.clockUncertainty ?? -1,
+            "clock_round_trip_seconds": online.clockRoundTrip ?? -1,
+        ]
+        let widgetPayload: [String: Any] = [
+            "single_default_event_id": state.widgetFeaturedEventID?.uuidString ?? "",
+            "list_event_ids": (state.widgetEventIDs ?? []).map(\.uuidString),
+            "shared_container_available": LumiWidgetStore.isSharedContainerAvailable,
+        ]
+        let shifts: [String: Int] = [
+            "quote": state.quoteShift,
+            "romance": state.romanceShift,
+            "encouragement": state.encourageShift,
+        ]
         let payload: [String: Any] = [
             "now_local": LumiLogic.dateKey(now) + " " + LumiLogic.hmsString(now),
             "weekday": LumiLogic.weekday(now),
@@ -514,33 +543,10 @@ extension LumiStore {
             "featured_event_id": state.featuredEventID?.uuidString ?? "",
             "featured_title": featuredEvent?.title ?? "",
             "sticky_note": state.stickyNote ?? "",
-            "copy_shifts": [
-                "quote": state.quoteShift,
-                "romance": state.romanceShift,
-                "encouragement": state.encourageShift,
-            ],
+            "copy_shifts": shifts,
             "timer": aiTimerDictionary(),
-            "widgets": [
-                "single_default_event_id": state.widgetFeaturedEventID?.uuidString ?? "",
-                "list_event_ids": (state.widgetEventIDs ?? []).map(\.uuidString),
-                "shared_container_available": LumiWidgetStore.isSharedContainerAvailable,
-            ],
-            "online": [
-                "quote": online.quote?.text ?? "",
-                "quote_source": online.quote?.source ?? "",
-                "quote_author": online.quote?.author ?? "",
-                "quote_origin": online.quote?.origin ?? "",
-                "quote_fetched_at": online.quote?.fetchedAt.map { LumiLogic.cnDateTime($0) } ?? "",
-                "hot_count": online.hot.count,
-                "hot_items": online.hot.prefix(30).map { ["title": $0.title, "url": $0.url, "hot": $0.hot] },
-                "hot_source": online.hotSource,
-                "hot_fetched_at": online.hotFetchedAt.map { LumiLogic.cnDateTime($0) } ?? "",
-                "clock_offset_seconds": online.clockOffset,
-                "clock_synced_at": online.clockSyncedAt.map { LumiLogic.cnDateTime($0) } ?? "",
-                "clock_source": online.clockSource ?? "",
-                "clock_uncertainty_seconds": online.clockUncertainty ?? -1,
-                "clock_round_trip_seconds": online.clockRoundTrip ?? -1,
-            ],
+            "widgets": widgetPayload,
+            "online": onlinePayload,
         ]
         return aiJSONResult(ok: true, message: "拾光当前概览。完整列表请继续调用对应读取工具。", payload: payload)
     }
