@@ -44,13 +44,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.5</string>
+	<string>1.5.6</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>11</string>
+	<string>20</string>
 	<key>DTCompiler</key>
 	<string>com.apple.compilers.llvm.clang.1_0</string>
 	<key>DTPlatformBuild</key>
@@ -116,6 +116,18 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>拾光只读取你在相册里选择的照片，用来显示在日子日记和相册里；照片仍留在系统相册中，不会在应用内再复制一份。</string>
+	<string>拾光读取你的系统相册来显示照片时间轴；照片仍留在系统相册中，不会在应用内再复制一份。照片备注只保存在拾光里。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>拾光使用麦克风，把你说的话转成文字发送给小光或写进输入框；不会在应用内保存录音。</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>拾光使用系统的语音识别，把你对小光说的话转成文字。</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Daniel · Designed and developed by Daniel.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+		<string>en</string>
+	</array>
 </dict>
 </plist>

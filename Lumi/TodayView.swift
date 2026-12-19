@@ -5,6 +5,7 @@ struct TodayView: View {
     @State private var editorRoute: EventEditorRoute?
     @State private var showingFeaturedPicker = false
     @State private var showTools = false
+    @State private var showPhotoTimeline = false
 
     var body: some View {
         ScrollView {
@@ -41,6 +42,39 @@ struct TodayView: View {
                 }
                 .buttonStyle(LumiPressStyle(scale: 0.985))
                 .accessibilityLabel("打开更多小工具")
+
+                Button {
+                    LumiFeedback.tap()
+                    showPhotoTimeline = true
+                } label: {
+                    HStack(spacing: 11) {
+                        Image(systemName: "photo.on.rectangle.angled")
+                            .font(LumiTheme.font(size: 14, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("照片时间轴")
+                                .font(LumiTheme.font(size: 14, weight: .semibold))
+                            Text("按时间翻看系统相册 · 给每张照片留一句私有备注")
+                                .font(LumiTheme.font(size: 10.5))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(LumiTheme.font(size: 11, weight: .semibold))
+                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                    }
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 56)
+                    .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(LumiTheme.accent.opacity(0.075)))
+                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(LumiTheme.accent.opacity(0.22), lineWidth: 0.8))
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.985))
+                .accessibilityLabel("打开照片时间轴")
 
                 if let event = store.featuredEvent {
                     HeroCard(
@@ -86,6 +120,13 @@ struct TodayView: View {
             ToolsSheet()
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showPhotoTimeline) {
+            NavigationStack {
+                PhotoTimelineView(isSheetRoot: true)
+                    .environmentObject(store)
+            }
+            .environment(\.locale, Locale(identifier: store.language.localeIdentifier))
+        }
     }
 
     private var greeting: some View {
@@ -119,9 +160,16 @@ struct TodayView: View {
 
 struct NowCard: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let date = store.clockNow
+        TimelineView(.animation(minimumInterval: 1.0, paused: store.isSettingsPresented)) { timeline in
+            clockContent(timeline.date.addingTimeInterval(store.state.online.clockOffset))
+        }
+        .lumiCard(corner: 24, padding: 14)
+    }
+
+    private func clockContent(_ date: Date) -> some View {
         let cal = LumiLogic.calendar
         let start = cal.startOfDay(for: date)
         let end = cal.date(byAdding: .day, value: 1, to: start) ?? date
@@ -131,7 +179,7 @@ struct NowCard: View {
         let hm = String(format: "%02d:%02d", cal.component(.hour, from: date), minute)
 
         HStack(spacing: 14) {
-            AnalogClock(date: date)
+            AnalogClock(date: date, paused: store.isSettingsPresented)
                 .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -154,11 +202,14 @@ struct NowCard: View {
                         .font(LumiTheme.font(size: 30, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText())
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.32, extraBounce: 0), value: hm)
                     Text(String(format: ":%02d", second))
                         .font(LumiTheme.font(size: 15, weight: .semibold, design: .rounded))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .monospacedDigit()
-                        .contentTransition(.numericText())
+                        .frame(width: 26, alignment: .leading)
+                        .contentTransition(.numericText(countsDown: false))
+                        .animation(reduceMotion ? nil : .snappy(duration: 0.26, extraBounce: 0), value: second)
                 }
                 Text(LumiLogic.cnDate(date, includeYear: false, includeWeekday: true))
                     .font(LumiTheme.font(size: 11, weight: .medium))
@@ -208,7 +259,6 @@ struct NowCard: View {
                 }
             }
         }
-        .lumiCard(corner: 24, padding: 14)
     }
 
     private var clockNote: String {
@@ -221,42 +271,93 @@ struct NowCard: View {
 
 struct AnalogClock: View {
     let date: Date
+    var paused: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let cal = LumiLogic.calendar
-        let hour = cal.component(.hour, from: date)
-        let minute = cal.component(.minute, from: date)
-        let second = cal.component(.second, from: date)
-        ZStack {
-            Circle().fill(LumiTheme.raised.opacity(0.72))
-            Circle().strokeBorder(LumiTheme.strokeStrong, lineWidth: 1)
-            ForEach(0..<12, id: \.self) { index in
-                Capsule()
-                    .fill(LumiTheme.secondaryLabel.opacity(index % 3 == 0 ? 0.55 : 0.22))
-                    .frame(width: 1.3, height: index % 3 == 0 ? 7 : 4)
-                    .offset(y: -27)
-                    .rotationEffect(.degrees(Double(index) * 30))
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion || paused)) { timeline in
+            let shown = (reduceMotion || paused) ? date : timeline.date
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                let radius = min(size.width, size.height) / 2
+                let bounds = CGRect(x: 0, y: 0, width: size.width, height: size.height)
+                context.fill(Path(ellipseIn: bounds), with: .color(LumiTheme.raised.opacity(0.78)))
+                context.stroke(
+                    Path(ellipseIn: bounds.insetBy(dx: 0.5, dy: 0.5)),
+                    with: .color(LumiTheme.strokeStrong),
+                    lineWidth: 1
+                )
+                for index in 0..<12 {
+                    let angle = Double(index) * 30.0 * .pi / 180
+                    let outer = radius * 0.87
+                    let inner = radius * (index % 3 == 0 ? 0.73 : 0.79)
+                    var tick = Path()
+                    tick.move(to: CGPoint(x: center.x + CGFloat(sin(angle)) * inner, y: center.y - CGFloat(cos(angle)) * inner))
+                    tick.addLine(to: CGPoint(x: center.x + CGFloat(sin(angle)) * outer, y: center.y - CGFloat(cos(angle)) * outer))
+                    context.stroke(
+                        tick,
+                        with: .color(LumiTheme.secondaryLabel.opacity(index % 3 == 0 ? 0.58 : 0.24)),
+                        style: StrokeStyle(lineWidth: index % 3 == 0 ? 1.6 : 1.1, lineCap: .round)
+                    )
+                }
+                let calendar = LumiLogic.calendar
+                let secondValue = Double(calendar.component(.second, from: shown))
+                    + Double(calendar.component(.nanosecond, from: shown)) / 1_000_000_000
+                let minuteValue = Double(calendar.component(.minute, from: shown)) + secondValue / 60
+                let hourValue = Double(calendar.component(.hour, from: shown) % 12) + minuteValue / 60
+                strokeHand(
+                    in: &context,
+                    center: center,
+                    angle: hourValue * 30,
+                    length: radius * 0.46,
+                    tail: radius * 0.08,
+                    width: 2.8,
+                    color: Color.primary
+                )
+                strokeHand(
+                    in: &context,
+                    center: center,
+                    angle: minuteValue * 6,
+                    length: radius * 0.68,
+                    tail: radius * 0.1,
+                    width: 2.0,
+                    color: Color.primary.opacity(0.88)
+                )
+                if !reduceMotion {
+                    strokeHand(
+                        in: &context,
+                        center: center,
+                        angle: secondValue * 6,
+                        length: radius * 0.74,
+                        tail: radius * 0.18,
+                        width: 1.1,
+                        color: LumiTheme.accent
+                    )
+                }
+                let dot = CGRect(x: center.x - 2.3, y: center.y - 2.3, width: 4.6, height: 4.6)
+                context.fill(Path(ellipseIn: dot), with: .color(LumiTheme.accent))
             }
-            Capsule()
-                .fill(Color.primary)
-                .frame(width: 2.8, height: 16)
-                .offset(y: -8)
-                .rotationEffect(.degrees(Double(hour % 12) * 30 + Double(minute) * 0.5))
-            Capsule()
-                .fill(Color.primary.opacity(0.86))
-                .frame(width: 2, height: 23)
-                .offset(y: -11.5)
-                .rotationEffect(.degrees(Double(minute) * 6 + Double(second) * 0.1))
-            Capsule()
-                .fill(LumiTheme.accent)
-                .frame(width: 1.2, height: 26)
-                .offset(y: -13)
-                .rotationEffect(.degrees(Double(second) * 6))
-            Circle().fill(LumiTheme.accent).frame(width: 5, height: 5)
+            .drawingGroup()
         }
         .frame(width: 64, height: 64)
-        .animation(.smooth(duration: 0.25), value: second)
         .accessibilityHidden(true)
+    }
+
+    private func strokeHand(
+        in context: inout GraphicsContext,
+        center: CGPoint,
+        angle: Double,
+        length: CGFloat,
+        tail: CGFloat,
+        width: CGFloat,
+        color: Color
+    ) {
+        let radians = angle * .pi / 180
+        let direction = CGPoint(x: sin(radians), y: -cos(radians))
+        var path = Path()
+        path.move(to: CGPoint(x: center.x - direction.x * tail, y: center.y - direction.y * tail))
+        path.addLine(to: CGPoint(x: center.x + direction.x * length, y: center.y + direction.y * length))
+        context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
     }
 }
 

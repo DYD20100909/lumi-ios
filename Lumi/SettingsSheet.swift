@@ -11,7 +11,10 @@ struct SettingsSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     appearanceCard
+                    languageCard
                     feedbackCard
+                    privacyCard
+                    widgetsCard
                     dataCard
                     onlineCard
                     aboutCard
@@ -158,6 +161,80 @@ struct SettingsSheet: View {
 
     private func presetColor(_ hex: String) -> Color {
         Color(hex: hex) ?? LumiTheme.accent
+    }
+
+    private var languageCard: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            sectionLabel("语言", symbol: "globe")
+            Picker("界面语言", selection: Binding(
+                get: { store.language },
+                set: { store.setLanguage($0) }
+            )) {
+                ForEach(LumiLanguage.allCases) { language in
+                    Text(language.title).tag(language)
+                }
+            }
+            .pickerStyle(.segmented)
+            .tint(LumiTheme.accent)
+            Text("切换后立即生效，并会记住你的选择。简体中文、繁體中文与 English 覆盖界面、日期显示、弹窗与小组件。")
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .lumiCard(corner: 24, padding: 18)
+    }
+
+    private var privacyCard: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            sectionLabel("隐私与保护", symbol: "lock.shield.fill")
+            NavigationLink {
+                PasscodeSettingsView().environmentObject(store)
+            } label: {
+                HStack(spacing: 11) {
+                    Image(systemName: store.passcodeEnabled ? "lock.fill" : "lock.open.fill")
+                        .font(LumiTheme.font(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(store.passcodeEnabled ? LumiTheme.accent : LumiTheme.secondaryLabel.opacity(0.55)))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("锁屏密码")
+                            .font(LumiTheme.font(size: 14, weight: .semibold))
+                        Text(store.passcodeEnabled ? "已开启 · \(store.passcodeKind.shortTitle)" : "6 位数字或自定义密码 · 默认关闭")
+                            .font(LumiTheme.font(size: 10.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 52)
+                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.6)))
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+            NavigationLink {
+                PhotoTimelineView()
+            } label: {
+                toolRow(title: "照片时间轴与备注", subtitle: "真实系统相册时间轴，只保存私有备注文字", symbol: "photo.on.rectangle.angled")
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+        }
+        .lumiCard(corner: 24, padding: 18)
+    }
+
+    private var widgetsCard: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            sectionLabel("桌面与锁屏", symbol: "rectangle.3.group.fill")
+            NavigationLink {
+                WidgetGuideView()
+            } label: {
+                toolRow(title: "可配置的小组件", subtitle: "那一天 · 日子清单 · 专注计时 · 锁屏与灵动岛", symbol: "square.grid.2x2.fill")
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+        }
+        .lumiCard(corner: 24, padding: 18)
     }
 
     private var feedbackCard: some View {
@@ -367,7 +444,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.4.1 · 为 iOS 18 打造")
+                    Text("v1.5.6 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -377,6 +454,16 @@ struct SettingsSheet: View {
                 .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
+            Divider().overlay(LumiTheme.stroke)
+            HStack {
+                Label("设计与开发", systemImage: "heart.fill")
+                    .font(LumiTheme.font(size: 11.5, weight: .medium))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer()
+                Text("Daniel")
+                    .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(LumiTheme.accent)
+            }
         }
         .lumiCard(corner: 24, padding: 18)
     }
@@ -706,6 +793,9 @@ struct ToolsSheet: View {
                     Text("日期计算器、里程碑、照片相册和事件库都放在这里。")
                         .font(LumiTheme.font(size: 12))
                         .foregroundStyle(LumiTheme.secondaryLabel)
+                    NavigationLink { PhotoTimelineView() } label: {
+                        row("照片时间轴", "系统相册时间轴与私有照片备注", "photo.on.rectangle.angled")
+                    }.buttonStyle(LumiPressStyle(scale: 0.985))
                     NavigationLink { DateCalculatorView() } label: {
                         row("日期计算器", "算一算两个日子相隔多少天", "calendar.badge.clock")
                     }.buttonStyle(LumiPressStyle(scale: 0.985))

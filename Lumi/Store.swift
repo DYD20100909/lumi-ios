@@ -3,6 +3,7 @@ import SwiftUI
 import UserNotifications
 import ActivityKit
 import WidgetKit
+import UIKit
 
 enum DurationAdjustment {
     case focus, short, long, cycles
@@ -16,6 +17,7 @@ enum LumiToggle {
 final class LumiStore: ObservableObject {
     @Published var state: AppState {
         didSet {
+            LumiLocalization.current = state.settings.language ?? .zhHans
             LumiTheme.setAccentHex(state.settings.accentHex ?? "")
             LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
             if !isLoading { save() }
@@ -33,6 +35,10 @@ final class LumiStore: ObservableObject {
     @Published var isAISending = false
     @Published var aiKeyConfigured = false
     @Published var aiError: String?
+    @Published var passcodeEnabled = LumiPasscodeStore.isEnabled
+    @Published var passcodeKind: LumiPasscodeKind = LumiPasscodeStore.kind
+    @Published var isLocked = false
+    @Published var isSettingsPresented = false
 
     private var isLoading = false
     private var clockTimer: Timer?
@@ -59,11 +65,13 @@ final class LumiStore: ObservableObject {
         }
         LumiTheme.setAccentHex(state.settings.accentHex ?? "")
         LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
+        LumiLocalization.current = state.settings.language ?? .zhHans
         aiKeyConfigured = !LumiKeychain.apiKey().isEmpty
         if let saved = UserDefaults.standard.data(forKey: "LumiAIHistoryV1"),
            let messages = try? JSONDecoder().decode([AIMessage].self, from: saved) {
             aiMessages = Array(messages.suffix(60))
         }
+        isLocked = passcodeEnabled
         startClock()
         rescheduleEventNotifications()
     }
@@ -113,7 +121,8 @@ final class LumiStore: ObservableObject {
                 updatedAt: now,
                 events: widgetEvents,
                 focus: focus,
-                stickyNote: state.stickyNote
+                stickyNote: state.stickyNote,
+                language: (state.settings.language ?? .zhHans).rawValue
             )
         } else {
             snapshot = LumiWidgetSnapshot(
@@ -124,7 +133,8 @@ final class LumiStore: ObservableObject {
                 updatedAt: now,
                 events: widgetEvents,
                 focus: focus,
-                stickyNote: state.stickyNote
+                stickyNote: state.stickyNote,
+                language: (state.settings.language ?? .zhHans).rawValue
             )
         }
         LumiWidgetStore.save(snapshot)
@@ -152,7 +162,10 @@ final class LumiStore: ObservableObject {
 
     func tick() {
         let current = Date()
-        if !isUserScrolling, Int(current.timeIntervalSince1970) != Int(now.timeIntervalSince1970) {
+        // While Settings is covering the app, keep timers accurate without
+        // publishing a new `now` every second. That removes an avoidable
+        // SwiftUI invalidation storm from the most control-dense screen.
+        if !isUserScrolling, !isSettingsPresented, Int(current.timeIntervalSince1970) != Int(now.timeIntervalSince1970) {
             now = current
         }
         if state.timer.running, let end = state.timer.endsAt, end <= current {
@@ -165,6 +178,13 @@ final class LumiStore: ObservableObject {
         guard isUserScrolling != active else { return }
         isUserScrolling = active
         if !active { tick() }
+    }
+
+    func setSettingsPresented(_ presented: Bool) {
+        if isSettingsPresented != presented {
+            isSettingsPresented = presented
+        }
+        if !presented { tick() }
     }
 
     // MARK: - Toast + haptics
@@ -213,6 +233,74 @@ final class LumiStore: ObservableObject {
         if state.settings.sound { LumiFeedback.chime(style) }
     }
 
+    var language: LumiLanguage {
+        state.settings.language ?? .zhHans
+    }
+
+    func setLanguage(_ language: LumiLanguage) {
+        state.settings.language = language
+        LumiLocalization.current = language
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    // MARK: - Passcode
+
+    func verifyPasscode(_ raw: String) -> Bool {
+        guard LumiPasscodeStore.verify(raw) else { return false }
+        isLocked = false
+        return true
+    }
+
+    func verifyStoredPasscode(_ raw: String) -> Bool {
+        LumiPasscodeStore.verify(raw)
+    }
+
+    func enablePasscode(_ raw: String, kind: LumiPasscodeKind) -> Bool {
+        guard LumiPasscodeStore.save(raw, kind: kind) else { return false }
+        passcodeEnabled = true
+        passcodeKind = kind
+        showToast("锁屏密码已开启。", symbol: "lock.fill")
+        return true
+    }
+
+    func changePasscode(new raw: String, kind: LumiPasscodeKind) -> Bool {
+        guard LumiPasscodeStore.save(raw, kind: kind) else { return false }
+        passcodeEnabled = true
+        passcodeKind = kind
+        showToast("锁屏密码已更新。", symbol: "lock.rotation")
+        return true
+    }
+
+    func disablePasscode(current: String) -> Bool {
+        guard LumiPasscodeStore.verify(current), LumiPasscodeStore.clear() else { return false }
+        passcodeEnabled = false
+        isLocked = false
+        showToast("锁屏密码已关闭。", symbol: "lock.open.fill")
+        return true
+    }
+
+    func lockIfNeeded() {
+        if passcodeEnabled { isLocked = true }
+    }
+
+    // MARK: - Photo timeline notes
+
+    func photoNote(for assetID: String) -> LumiPhotoNote? {
+        state.photoNotes?[assetID]
+    }
+
+    func setPhotoNote(assetID: String, text: String) {
+        let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
+        var notes = state.photoNotes ?? [:]
+        if trimmed.isEmpty {
+            notes.removeValue(forKey: assetID)
+        } else {
+            notes[assetID] = LumiPhotoNote(text: trimmed, updatedAt: Date())
+        }
+        state.photoNotes = notes
+        showToast(trimmed.isEmpty ? "已清除这张照片的备注。" : "备注只保存在拾光里。", symbol: trimmed.isEmpty ? "trash.fill" : "note.text")
+    }
+
     // MARK: - DeepSeek chat
 
     func saveAPIKey(_ raw: String) {
@@ -233,18 +321,29 @@ final class LumiStore: ObservableObject {
         aiError = nil
     }
 
-    /// Read-only app context for the assistant. It contains only the user's
-    /// own Lumi records and is sent only after the user sends an AI message.
+    /// App context for the user's own on-device assistant. It is only sent
+    /// after the user explicitly sends a message or a photo to 小光.
     private func appContextSummary() -> String {
         let now = Date()
-        let eventLines = state.events.prefix(30).map { event -> String in
+        let eventLines = state.events.prefix(50).map { event -> String in
             let moment = LumiLogic.moment(for: event, at: now)
             let date = LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: false)
-            return "- [\(event.kind.title)/\(event.resolvedCategory.title)] \(event.title) · \(date) · \(event.note.prefix(40))"
+            let entries = (event.entries ?? []).prefix(8).map { entry in
+                "\(LumiLogic.cnDateTime(entry.date)) \(entry.text.prefix(80))"
+            }.joined(separator: "；")
+            return "- event_id=\(event.id.uuidString) | [\(event.kind.rawValue)/\(event.resolvedCategory.rawValue)] \(event.title) | \(date) | 原文日期=\(LumiLogic.dateKey(event.date)) \(LumiLogic.hmString(event.date)) | annual=\(event.isAnnualCountdown) | strong=\(event.strongReminder == true) | 备注=\(event.note.prefix(120)) | 日记=\(entries)"
         }.joined(separator: "\n")
         let todayKey = LumiLogic.dateKey(now)
         let todayStat = state.stats[todayKey] ?? DayStat()
-        return "当前时间：\(LumiLogic.cnDateTime(now))\n共 \(state.events.count) 个日子：\n\(eventLines)\n今日专注：\(todayStat.sessions) 次，\(todayStat.focusSeconds) 秒。\n当前首页主卡：\(featuredEvent?.title ?? "自动挑选")。"
+        let recentStats = state.stats.keys.sorted(by: >).prefix(7).map { key in
+            let row = state.stats[key] ?? DayStat()
+            return "\(key): \(row.sessions) 次 / \(row.focusSeconds) 秒"
+        }.joined(separator: "；")
+        let photoNotes = (state.photoNotes ?? [:]).sorted { $0.value.updatedAt > $1.value.updatedAt }.prefix(16).map { key, note in
+            "- 照片ID \(key)：\(note.text.prefix(100))"
+        }.joined(separator: "\n")
+        let timer = state.timer
+        return "本地当前日期时间（用于相对日期和默认年份）：\(LumiLogic.dateKey(now)) \(LumiLogic.hmString(now))；星期 \(LumiLogic.weekday(now))。\n共 \(state.events.count) 个日子：\n\(eventLines)\n今日专注：\(todayStat.sessions) 次，\(todayStat.focusSeconds) 秒。近 7 天：\(recentStats)。\n当前计时器：\(timer.mode.rawValue)，\(timer.running ? "进行中，剩余 \(Int(currentRemaining)) 秒" : "未运行")。\n当前首页主卡：\(featuredEvent?.title ?? "自动挑选")。\n今日纸条：\(state.stickyNote ?? "空")。\n界面语言：\(language.rawValue)。\n照片私有备注：\n\(photoNotes.isEmpty ? "暂无" : photoNotes)"
     }
 
     private func persistAIHistory() {
@@ -253,8 +352,9 @@ final class LumiStore: ObservableObject {
         }
     }
 
-    func sendAIMessage(_ raw: String) async {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    func sendAIMessage(_ raw: String, attachmentImage: UIImage? = nil) async {
+        let typed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = typed.isEmpty && attachmentImage != nil ? "想让你看看这张照片。" : typed
         guard !text.isEmpty, !isAISending else { return }
         let key = LumiKeychain.apiKey()
         guard !key.isEmpty else {
@@ -263,48 +363,105 @@ final class LumiStore: ObservableObject {
             return
         }
         aiError = nil
-        aiMessages.append(AIMessage(role: "user", text: text))
-        if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
-        persistAIHistory()
         isAISending = true
         defer { isAISending = false }
 
-        let systemPrompt = "你是拾光 Lumi 里的 AI 小助手「小光」。说话温柔、具体、简洁，优先用中文回答；不要编造事实，也不要给出医疗、法律或投资方面的确定性建议。下面是用户授权你在本轮读取的 App 上下文，只有用户输入才会触发发送：\n" + appContextSummary()
-        var messages: [[String: String]] = [["role": "system", "content": systemPrompt]]
-        messages += aiMessages.suffix(16).map { ["role": $0.role, "content": $0.text] }
+        var attachmentSummary: String?
+        if let attachmentImage {
+            attachmentSummary = await LumiImageAnalyzer.summarize(attachmentImage)
+        }
+        aiMessages.append(AIMessage(
+            role: "user",
+            text: text,
+            attachmentLabel: attachmentImage == nil ? nil : "照片",
+            attachmentSummary: attachmentSummary
+        ))
+        if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
+        persistAIHistory()
+
+        let languageRule: String
+        switch language {
+        case .zhHans: languageRule = "请使用简体中文回复。"
+        case .zhHant: languageRule = "請使用繁體中文回覆。"
+        case .en: languageRule = "Reply in English."
+        }
+        let systemPrompt = """
+        你是拾光 Lumi 里的应用智能助手「小光」。用户已经授权你在本轮读取并操作他们自己的 Lumi 数据。说话温柔、具体、简洁；\(languageRule) 不要编造事实，也不要给出医疗、法律或投资方面的确定性建议。
+        你可以使用提供的工具直接创建、修改倒数日/纪念日，设首页主卡、写今日纸条、计算日期和查看日子列表。用户提出要写入或修改数据时，必须调用合适的工具，并在收到工具成功结果后再告诉用户已完成；不要只口头答应。日期必须使用 YYYY-MM-DD，时间 HH:MM。没有删除工具；如果用户要求删除，请说明删除需由用户在 App 里手动完成。对于每年循环的倒数日（如新年、生日）请按上下文当前本地日期推算下一次日期，并设置 annual=true。不要主动把无关的私人信息发到回复中。
+        当前 App 数据如下（本地生成，仅供本轮用户请求使用）：
+        \(appContextSummary())
+        """
+        var apiMessages: [[String: Any]] = [["role": "system", "content": systemPrompt]]
+        for message in aiMessages.suffix(16) where message.role == "user" || message.role == "assistant" {
+            var content = message.text
+            if let summary = message.attachmentSummary, !summary.isEmpty {
+                content += "\n[用户附了一张照片。以下是 iPhone 本地 Vision 的自动分析，可能不准确，不是用户原话：\(summary)]"
+            }
+            apiMessages.append(["role": message.role, "content": content])
+        }
         guard let url = URL(string: "https://api.deepseek.com/chat/completions") else { return }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.timeoutInterval = 70
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        let body: [String: Any] = ["model": "deepseek-chat", "messages": messages, "stream": false, "temperature": 0.8]
-        guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
-        request.httpBody = payload
+        let tools = aiToolDefinitions()
+        var finalAnswer: String?
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if status == 401 {
-                aiError = "DeepSeek API Key 没有通过验证，请检查或换一个 Key。"
+            for _ in 0..<4 {
+                var request = URLRequest(url: url)
+                request.httpMethod = "POST"
+                request.timeoutInterval = 90
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+                let body: [String: Any] = [
+                    "model": "deepseek-chat",
+                    "messages": apiMessages,
+                    "stream": false,
+                    "temperature": 0.35,
+                    "tools": tools,
+                    "tool_choice": "auto",
+                ]
+                guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
+                request.httpBody = payload
+                let (data, response) = try await URLSession.shared.data(for: request)
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if status == 401 {
+                    aiError = "DeepSeek API Key 没有通过验证，请检查或换一个 Key。"
+                    return
+                }
+                if status == 402 {
+                    aiError = "DeepSeek 账户余额不足，请先到开放平台充值。"
+                    return
+                }
+                guard (200..<300).contains(status) else {
+                    aiError = "DeepSeek 暂时没有回应（\(status)），稍后再试。"
+                    return
+                }
+                guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let choices = object["choices"] as? [[String: Any]],
+                      let message = choices.first?["message"] as? [String: Any] else {
+                    aiError = "DeepSeek 返回了看不懂的格式，请再试一次。"
+                    return
+                }
+                if let toolCalls = message["tool_calls"] as? [[String: Any]], !toolCalls.isEmpty {
+                    apiMessages.append(message)
+                    for call in toolCalls {
+                        let identifier = call["id"] as? String ?? UUID().uuidString
+                        let function = call["function"] as? [String: Any] ?? [:]
+                        let name = function["name"] as? String ?? ""
+                        let arguments = function["arguments"] as? String ?? "{}"
+                        let result = performAIToolCall(name: name, argumentsJSON: arguments)
+                        apiMessages.append(["role": "tool", "tool_call_id": identifier, "content": result])
+                    }
+                    continue
+                }
+                if let content = message["content"] as? String,
+                   !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    finalAnswer = content.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                break
+            }
+            guard let finalAnswer else {
+                if aiError == nil { aiError = "小光这次没有组织好回答，请再发一次试试。" }
                 return
             }
-            if status == 402 {
-                aiError = "DeepSeek 账户余额不足，请先到开放平台充值。"
-                return
-            }
-            guard (200..<300).contains(status) else {
-                aiError = "DeepSeek 暂时没有回应（\(status)），稍后再试。"
-                return
-            }
-            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let choices = object["choices"] as? [[String: Any]],
-                  let message = choices.first?["message"] as? [String: Any],
-                  let content = message["content"] as? String,
-                  !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                aiError = "DeepSeek 返回了看不懂的格式，请再试一次。"
-                return
-            }
-            aiMessages.append(AIMessage(role: "assistant", text: content.trimmingCharacters(in: .whitespacesAndNewlines)))
+            aiMessages.append(AIMessage(role: "assistant", text: finalAnswer))
             if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
             persistAIHistory()
         } catch {
@@ -733,7 +890,7 @@ final class LumiStore: ObservableObject {
     }
 
     func startHotLoadIfNeeded() {
-        guard tab == .today, state.settings.hotEnabled, !isHotLoading, Date() >= hotNextAttempt, !hotIsFresh else { return }
+        guard !isSettingsPresented, tab == .today, state.settings.hotEnabled, !isHotLoading, Date() >= hotNextAttempt, !hotIsFresh else { return }
         isHotLoading = true
         Task { await performHotLoad(manual: false) }
     }

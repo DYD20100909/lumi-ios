@@ -13,13 +13,21 @@ struct DiaryEntry: Identifiable, Codable, Equatable {
     var photoAssetID: String? = nil
 }
 
+/// A private note that lives only inside Lumi. It is keyed by the system
+/// Photos local identifier, so the original photo is never copied or modified.
+struct LumiPhotoNote: Codable, Equatable {
+    var text: String
+    var updatedAt: Date = Date()
+}
+
 enum LumiPhotoLibrary {
     private static var cache: [String: UIImage] = [:]
+    private static let manager = PHCachingImageManager()
 
     static func requestAccessIfNeeded() async -> PHAuthorizationStatus {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        let status = PHPhotoLibrary.authorizationStatus(for: .readOnly)
         if status == .notDetermined {
-            return await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+            return await PHPhotoLibrary.requestAuthorization(for: .readOnly)
         }
         return status
     }
@@ -42,6 +50,66 @@ enum LumiPhotoLibrary {
         }
         if let result { cache[key] = result }
         return result
+    }
+
+    /// Thumbnail loading used by the system-library timeline. The returned
+    /// image is a transient UI cache; Lumi never writes it to its disk.
+    static func requestImage(
+        for identifier: String,
+        targetSize: CGSize,
+        allowNetwork: Bool = true
+    ) async -> UIImage? {
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else {
+            return nil
+        }
+        let key = identifier + "|async|" + String(Int(targetSize.width)) + "x" + String(Int(targetSize.height))
+        if let cached = cache[key] { return cached }
+        let options = PHImageRequestOptions()
+        options.isSynchronous = false
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = allowNetwork
+        final class Gate {
+            var resumed = false
+        }
+        let gate = Gate()
+        let image: UIImage? = await withCheckedContinuation { continuation in
+            manager.requestImage(
+                for: asset,
+                targetSize: targetSize,
+                contentMode: .aspectFill,
+                options: options
+            ) { result, info in
+                let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+                if degraded && !(info?[PHImageCancelledKey] as? Bool ?? false) { return }
+                guard !gate.resumed else { return }
+                gate.resumed = true
+                continuation.resume(returning: result)
+            }
+        }
+        if let image {
+            cache[key] = image
+            if cache.count > 180 { cache.removeAll(keepingCapacity: true) }
+        }
+        return image
+    }
+
+    static func requestFullImage(for identifier: String) async -> UIImage? {
+        await requestImage(
+            for: identifier,
+            targetSize: PHImageManagerMaximumSize,
+            allowNetwork: true
+        )
+    }
+
+    static func fetchImageAssets() -> [PHAsset] {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        var assets: [PHAsset] = []
+        let result = PHAsset.fetchAssets(with: options)
+        result.enumerateObjects { asset, _, _ in assets.append(asset) }
+        return assets
     }
 }
 
@@ -78,6 +146,8 @@ struct AIMessage: Identifiable, Codable, Equatable {
     var role: String
     var text: String
     var createdAt: Date = Date()
+    var attachmentLabel: String? = nil
+    var attachmentSummary: String? = nil
 }
 
 enum LumiKeychain {
@@ -120,7 +190,7 @@ enum EventKind: String, Codable, CaseIterable, Identifiable {
     case anniversary
 
     var id: String { rawValue }
-    var title: String { self == .countdown ? "倒数日" : "纪念日" }
+    var title: String { L10n(self == .countdown ? "倒数日" : "纪念日") }
     var symbol: String { self == .countdown ? "hourglass" : "heart.fill" }
 }
 
@@ -131,11 +201,11 @@ enum LumiEventCategory: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .life: return "生活"
-        case .work: return "工作"
-        case .study: return "学习"
-        case .anniversary: return "纪念日"
-        case .other: return "其他"
+        case .life: return L10n("生活")
+        case .work: return L10n("工作")
+        case .study: return L10n("学习")
+        case .anniversary: return L10n("纪念日")
+        case .other: return L10n("其他")
         }
     }
 
@@ -157,12 +227,12 @@ enum LumiColor: String, Codable, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .rose: return "蔷薇"
-        case .peach: return "蜜桃"
-        case .sage: return "鼠尾草"
-        case .ocean: return "海盐"
-        case .violet: return "紫藤"
-        case .gold: return "晨曦"
+        case .rose: return L10n("蔷薇")
+        case .peach: return L10n("蜜桃")
+        case .sage: return L10n("鼠尾草")
+        case .ocean: return L10n("海盐")
+        case .violet: return L10n("紫藤")
+        case .gold: return L10n("晨曦")
         }
     }
 
@@ -217,49 +287,49 @@ enum TimerMode: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .focus: return "专注"
-        case .short: return "短休"
-        case .long: return "长休"
+        case .focus: return L10n("专注")
+        case .short: return L10n("短休")
+        case .long: return L10n("长休")
         }
     }
 
     var kicker: String {
         switch self {
-        case .focus: return "专注时间"
-        case .short: return "短暂休息"
-        case .long: return "长休时间"
+        case .focus: return L10n("专注时间")
+        case .short: return L10n("短暂休息")
+        case .long: return L10n("长休时间")
         }
     }
 
     var startTitle: String {
         switch self {
-        case .focus: return "开始专注"
-        case .short: return "开始小憩"
-        case .long: return "开始长休"
+        case .focus: return L10n("开始专注")
+        case .short: return L10n("开始小憩")
+        case .long: return L10n("开始长休")
         }
     }
 
     var resumeTitle: String {
         switch self {
-        case .focus: return "继续专注"
-        case .short: return "继续小憩"
-        case .long: return "继续长休"
+        case .focus: return L10n("继续专注")
+        case .short: return L10n("继续小憩")
+        case .long: return L10n("继续长休")
         }
     }
 
-    var runningTitle: String { self == .focus ? "专注中" : "休息中" }
+    var runningTitle: String { L10n(self == .focus ? "专注中" : "休息中") }
     var idleTitle: String {
         switch self {
-        case .focus: return "把心安放在此刻"
-        case .short: return "让眼睛和心都歇一歇"
-        case .long: return "你值得一段不赶时间的休息"
+        case .focus: return L10n("把心安放在此刻")
+        case .short: return L10n("让眼睛和心都歇一歇")
+        case .long: return L10n("你值得一段不赶时间的休息")
         }
     }
     var note: String {
         switch self {
-        case .focus: return "把注意力，交还给此刻。"
-        case .short: return "停一下，也是一种前进。"
-        case .long: return "把时间，还给自己。"
+        case .focus: return L10n("把注意力，交还给此刻。")
+        case .short: return L10n("停一下，也是一种前进。")
+        case .long: return L10n("把时间，还给自己。")
         }
     }
     var symbol: String {
@@ -292,9 +362,9 @@ enum LumiAppearance: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .system: return "跟随系统"
-        case .light: return "浅色"
-        case .dark: return "深色"
+        case .system: return L10n("跟随系统")
+        case .light: return L10n("浅色")
+        case .dark: return L10n("深色")
         }
     }
     var symbol: String {
@@ -320,12 +390,12 @@ enum LumiFontChoice: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .system: return "系统"
-        case .rounded: return "圆润"
-        case .songti: return "宋体"
-        case .kaiti: return "楷体"
-        case .yuanti: return "圆体"
-        case .heiti: return "黑体"
+        case .system: return L10n("系统")
+        case .rounded: return L10n("圆润")
+        case .songti: return L10n("宋体")
+        case .kaiti: return L10n("楷体")
+        case .yuanti: return L10n("圆体")
+        case .heiti: return L10n("黑体")
         }
     }
 
@@ -347,10 +417,10 @@ enum LumiChimeStyle: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .soft: return "柔光"
-        case .bright: return "星芒"
-        case .crisp: return "清露"
-        case .deep: return "钟声"
+        case .soft: return L10n("柔光")
+        case .bright: return L10n("星芒")
+        case .crisp: return L10n("清露")
+        case .deep: return L10n("钟声")
         }
     }
 
@@ -377,7 +447,7 @@ enum LumiHotFeed: String, Codable, CaseIterable, Identifiable {
     case weibo, rednote
 
     var id: String { rawValue }
-    var title: String { self == .weibo ? "微博热搜" : "小红书热点" }
+    var title: String { L10n(self == .weibo ? "微博热搜" : "小红书热点") }
     var symbol: String { self == .weibo ? "flame.fill" : "book.closed.fill" }
 }
 
@@ -396,6 +466,29 @@ struct LumiSettings: Codable, Equatable {
     var fontChoice: LumiFontChoice? = nil
     var chimeStyle: LumiChimeStyle? = nil
     var hotFeed: LumiHotFeed? = nil
+    var language: LumiLanguage? = nil
+}
+
+enum LumiLanguage: String, Codable, CaseIterable, Identifiable {
+    case zhHans = "zh-Hans"
+    case zhHant = "zh-Hant"
+    case en
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .zhHans: return "简体中文"
+        case .zhHant: return "繁體中文"
+        case .en: return "English"
+        }
+    }
+    var localeIdentifier: String {
+        switch self {
+        case .zhHans: return "zh-Hans"
+        case .zhHant: return "zh-Hant"
+        case .en: return "en"
+        }
+    }
 }
 
 struct OnlineQuote: Codable, Equatable {
@@ -432,10 +525,10 @@ enum LumiTab: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .today: return "今天"
-        case .countdowns: return "倒数日"
-        case .anniversaries: return "纪念日"
-        case .focus: return "专注"
+        case .today: return L10n("今天")
+        case .countdowns: return L10n("倒数日")
+        case .anniversaries: return L10n("纪念日")
+        case .focus: return L10n("专注")
         }
     }
     var symbol: String {
@@ -459,6 +552,7 @@ struct AppState: Codable, Equatable {
     var featuredEventID: UUID? = nil
     var stickyNote: String? = nil
     var online = OnlineState()
+    var photoNotes: [String: LumiPhotoNote]? = nil
 }
 
 struct ToastMessage: Identifiable, Equatable {
@@ -631,11 +725,28 @@ enum LumiLogic {
     }
 
     static func weekday(_ date: Date) -> String {
+        if LumiLocalization.current == .en {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US")
+            formatter.dateFormat = "EEEE"
+            return formatter.string(from: date)
+        }
         let names = ["日", "一", "二", "三", "四", "五", "六"]
         return "星期" + names[calendar.component(.weekday, from: date) - 1]
     }
 
     static func cnDate(_ date: Date, includeYear: Bool = true, includeWeekday: Bool = false) -> String {
+        if LumiLocalization.current == .en {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US")
+            formatter.dateFormat = includeYear ? "MMM d, yyyy" : "MMM d"
+            var text = formatter.string(from: date)
+            if includeWeekday {
+                formatter.dateFormat = "EEEE"
+                text += " · " + formatter.string(from: date)
+            }
+            return text
+        }
         let cal = calendar
         var text = ""
         if includeYear { text += "\(cal.component(.year, from: date))年" }
@@ -653,6 +764,15 @@ enum LumiLogic {
     }
 
     static func hotCount(_ value: Int) -> String {
+        if LumiLocalization.current == .en {
+            if value >= 1_000_000 {
+                return String(format: "%.1f", Double(value) / 1_000_000).replacingOccurrences(of: ".0", with: "") + "M"
+            }
+            if value >= 1_000 {
+                return String(format: "%.1f", Double(value) / 1_000).replacingOccurrences(of: ".0", with: "") + "K"
+            }
+            return value > 0 ? String(value) : ""
+        }
         if value >= 100_000_000 { return String(format: "%.1f", Double(value) / 100_000_000).replacingOccurrences(of: ".0", with: "") + "亿" }
         if value >= 10_000 { return String(format: "%.1f", Double(value) / 10_000).replacingOccurrences(of: ".0", with: "") + "万" }
         return value > 0 ? String(value) : ""
@@ -660,11 +780,11 @@ enum LumiLogic {
 
     static func greeting(_ date: Date) -> String {
         let hour = calendar.component(.hour, from: date)
-        if hour < 5 { return "夜深了" }
-        if hour < 11 { return "早上好" }
-        if hour < 13 { return "中午好" }
-        if hour < 18 { return "下午好" }
-        return "晚上好"
+        if hour < 5 { return L10n("夜深了") }
+        if hour < 11 { return L10n("早上好") }
+        if hour < 13 { return L10n("中午好") }
+        if hour < 18 { return L10n("下午好") }
+        return L10n("晚上好")
     }
 
     static func dayOfYear(_ date: Date) -> Int {
@@ -672,16 +792,16 @@ enum LumiLogic {
     }
 
     static func quote(at date: Date, shift: Int) -> String {
-        LumiCopy.quotes[positiveMod(dayOfYear(date) + shift, LumiCopy.quotes.count)]
+        L10n(LumiCopy.quotes[positiveMod(dayOfYear(date) + shift, LumiCopy.quotes.count)])
     }
 
     static func romance(at date: Date, shift: Int) -> String {
-        LumiCopy.romances[positiveMod(dayOfYear(date) + shift, LumiCopy.romances.count)]
+        L10n(LumiCopy.romances[positiveMod(dayOfYear(date) + shift, LumiCopy.romances.count)])
     }
 
     static func encouragement(at date: Date, shift: Int) -> String {
         let bucket = Int(date.timeIntervalSince1970 / 16)
-        return LumiCopy.encouragements[positiveMod(bucket + shift, LumiCopy.encouragements.count)]
+        return L10n(LumiCopy.encouragements[positiveMod(bucket + shift, LumiCopy.encouragements.count)])
     }
 
     static func positiveMod(_ value: Int, _ length: Int) -> Int {
@@ -699,9 +819,10 @@ enum LumiLogic {
         let anniversaryYear = thisMay > now ? year - 1 : year
         let anniversaryDate = cal.date(from: DateComponents(year: anniversaryYear, month: 5, day: 20)) ?? now
 
-        var newYear = DayEvent(title: "\(nextNewYear) · 新年", kind: .countdown, date: newYearDate, color: .rose, note: "把新的愿望，写进新的一年。", isSample: true)
+        let newYearTitle = LumiLocalization.current == .en ? "New Year \(nextNewYear)" : "\(nextNewYear) · 新年"
+        var newYear = DayEvent(title: newYearTitle, kind: .countdown, date: newYearDate, color: .rose, note: L10n("把新的愿望，写进新的一年。"), isSample: true)
         newYear.annual = true
-        let meet = DayEvent(title: "与美好相遇", kind: .anniversary, date: anniversaryDate, color: .peach, note: "从这一天开始，把日子过成喜欢的样子。", isSample: true)
+        let meet = DayEvent(title: L10n("与美好相遇"), kind: .anniversary, date: anniversaryDate, color: .peach, note: L10n("从这一天开始，把日子过成喜欢的样子。"), isSample: true)
         var state = AppState()
         state.events = [newYear, meet]
         return state

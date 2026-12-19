@@ -1,9 +1,11 @@
 import SwiftUI
+import PhotosUI
 
 struct RootView: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var hostColorScheme
+    @Environment(\.scenePhase) private var scenePhase
     @Namespace private var tabNamespace
     @State private var showSettings = false
     @State private var showSplash = true
@@ -68,7 +70,17 @@ struct RootView: View {
         }
         .preferredColorScheme(store.state.settings.appearance.colorScheme)
         .tint(LumiTheme.accent)
-        .environment(\.locale, Locale(identifier: "zh-Hans"))
+        .environment(\.locale, Locale(identifier: store.language.localeIdentifier))
+        .onChange(of: showSettings) { _, presented in
+            store.setSettingsPresented(presented)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { store.lockIfNeeded() }
+        }
+        .fullScreenCover(isPresented: $store.isLocked) {
+            PasscodeLockView()
+                .environmentObject(store)
+        }
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
                 .environmentObject(store)
@@ -284,10 +296,18 @@ struct AIChatSheet: View {
     @State private var draft = ""
     @State private var keyDraft = ""
     @State private var showKeyEditor = false
+    @StateObject private var speech = LumiSpeechRecognizer()
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var attachedImage: UIImage?
+    @State private var attachedSummary: String?
+    @State private var isAnalyzingPhoto = false
+    @State private var photoError: String?
+    @State private var speechBase = ""
     @FocusState private var inputFocused: Bool
 
     private let suggestions = [
-        "帮我想一句今天可以送给自己的话",
+        "帮我创建 12 月 31 日的跨年倒数日",
+        "把「新年」的备注改得温柔一点",
         "今天适合记下一个什么样的纪念日？",
         "给我一个 5 分钟就能开始的小专注建议",
     ]
@@ -333,9 +353,9 @@ struct AIChatSheet: View {
                         .frame(width: 48, height: 48)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accent))
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("小光 · DeepSeek")
+                        Text("小光 · 拾光智能助手")
                             .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
-                        Text("一个温柔的聊天小助手，用 deepseek-chat 模型。")
+                        Text("用 deepseek-chat 模型，能读你的拾光数据，也能直接帮你记下和修改日子。")
                             .font(LumiTheme.font(size: 12))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -385,7 +405,7 @@ struct AIChatSheet: View {
                         .font(LumiTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(LumiTheme.accent)
                 }
-                Text("小光不会自动读取你的日子、专注记录或照片；只有你在聊天里输入的内容会发送给 DeepSeek。AI 的回答可能有误，请自行判断。")
+                Text("只有你主动发送消息或照片时，小光才会读取当前日子、专注记录、设置和照片备注的摘要来回答并执行操作。照片先在 iPhone 本地用 Vision 提取场景与文字，再把这段描述交给 DeepSeek；照片原图不会上传给 DeepSeek。AI 仍可能出错，重要内容请在 App 里确认。")
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
@@ -402,14 +422,14 @@ struct AIChatSheet: View {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         if store.aiMessages.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("今天想聊点什么？")
+                                Text("今天想让小光帮你做什么？")
                                     .font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
-                                Text("我不会主动读取你的私人记录。下面这些可以先试试：")
+                                Text("我能看到你授权的拾光数据，也能直接帮你创建和修改日子。下面这些可以先试试：")
                                     .font(LumiTheme.font(size: 12))
                                     .foregroundStyle(LumiTheme.secondaryLabel)
                                 ForEach(suggestions, id: \.self) { suggestion in
                                     Button {
-                                        send(suggestion)
+                                        send(suggestion, includeAttachment: false)
                                     } label: {
                                         HStack(spacing: 8) {
                                             Image(systemName: "sparkles")
@@ -465,41 +485,177 @@ struct AIChatSheet: View {
                 }
             }
 
-            HStack(alignment: .bottom, spacing: 8) {
-                TextField("和小光聊点什么…", text: $draft, axis: .vertical)
-                    .font(LumiTheme.font(size: 14))
-                    .lineLimit(1...4)
-                    .focused($inputFocused)
+            VStack(spacing: 8) {
+                if isAnalyzingPhoto {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.mini).tint(LumiTheme.accent)
+                        Text("小光正在本地理解这张照片…")
+                            .font(LumiTheme.font(size: 11.5, weight: .medium))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                } else if let attachedImage, let attachedSummary {
+                    HStack(spacing: 10) {
+                        Image(uiImage: attachedImage)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 50, height: 50)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("照片已附上", systemImage: "photo.fill")
+                                .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                                .foregroundStyle(LumiTheme.accent)
+                            Text(attachedSummary)
+                                .font(LumiTheme.font(size: 10))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
+                        Button {
+                            self.attachedImage = nil
+                            self.attachedSummary = nil
+                            pickedPhoto = nil
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(LumiTheme.font(size: 19, weight: .semibold))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                        }
+                        .buttonStyle(LumiPressStyle(scale: 0.9))
+                        .accessibilityLabel("移除照片")
+                    }
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LumiTheme.card))
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
-                Button {
-                    send(draft)
-                } label: {
-                    Image(systemName: "arrow.up")
-                        .font(LumiTheme.font(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 38, height: 38)
-                        .background(Circle().fill(LumiTheme.accent.opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isAISending ? 0.35 : 1)))
+                    .padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(LumiTheme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                    .padding(.horizontal, 14)
                 }
-                .buttonStyle(LumiPressStyle(scale: 0.9))
-                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isAISending)
-                .accessibilityLabel("发送消息")
+                if let photoError {
+                    Text(photoError)
+                        .font(LumiTheme.font(size: 11, weight: .medium))
+                        .foregroundStyle(Color.red)
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let speechError = speech.errorMessage {
+                    Text(speechError)
+                        .font(LumiTheme.font(size: 11, weight: .medium))
+                        .foregroundStyle(Color.red)
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack(alignment: .bottom, spacing: 7) {
+                    PhotosPicker(selection: $pickedPhoto, matching: .images, photoLibrary: .shared()) {
+                        Image(systemName: "photo.on.rectangle")
+                            .font(LumiTheme.font(size: 15, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accent)
+                            .frame(width: 36, height: 38)
+                            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.card))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.9))
+                    .accessibilityLabel("选择一张照片发给小光")
+
+                    TextField("和小光说点什么，或按麦克风…", text: $draft, axis: .vertical)
+                        .font(LumiTheme.font(size: 14))
+                        .lineLimit(1...4)
+                        .focused($inputFocused)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LumiTheme.card))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+
+                    Button {
+                        toggleSpeech()
+                    } label: {
+                        Image(systemName: speech.isRecording ? "waveform.circle.fill" : "mic.fill")
+                            .font(LumiTheme.font(size: 15, weight: .semibold))
+                            .foregroundStyle(speech.isRecording ? Color.white : LumiTheme.accent)
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(speech.isRecording ? LumiTheme.accent : LumiTheme.card))
+                            .overlay(Circle().strokeBorder(speech.isRecording ? Color.clear : LumiTheme.stroke, lineWidth: 0.8))
+                            .symbolEffect(.pulse, isActive: speech.isRecording)
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.9))
+                    .accessibilityLabel(speech.isRecording ? "停止语音输入" : "开始语音输入")
+
+                    Button {
+                        send(draft)
+                    } label: {
+                        Image(systemName: "arrow.up")
+                            .font(LumiTheme.font(size: 15, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(LumiTheme.accent.opacity(sendDisabled ? 0.35 : 1)))
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.9))
+                    .disabled(sendDisabled)
+                    .accessibilityLabel("发送消息")
+                }
+                .padding(.horizontal, 12)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
+            .padding(.top, 8)
             .padding(.bottom, 8)
             .background(.ultraThinMaterial)
+            .onChange(of: pickedPhoto) { _, item in
+                guard item != nil else { return }
+                Task { await preparePhoto() }
+            }
+            .onChange(of: speech.transcript) { _, value in
+                if speech.isRecording || !value.isEmpty {
+                    draft = speechBase.isEmpty ? value : speechBase + value
+                }
+            }
         }
     }
 
-    private func send(_ raw: String) {
+    private var sendDisabled: Bool {
+        let emptyText = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return (emptyText && attachedImage == nil) || store.isAISending || isAnalyzingPhoto
+    }
+
+    private func send(_ raw: String, includeAttachment: Bool = true) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !store.isAISending else { return }
+        let image = includeAttachment ? attachedImage : nil
+        guard (!text.isEmpty || image != nil), !store.isAISending, !isAnalyzingPhoto else { return }
         draft = ""
+        attachedImage = nil
+        attachedSummary = nil
+        pickedPhoto = nil
+        photoError = nil
         inputFocused = false
-        Task { await store.sendAIMessage(text) }
+        Task { await store.sendAIMessage(text, attachmentImage: image) }
+    }
+
+    private func toggleSpeech() {
+        if speech.isRecording {
+            speech.stop()
+        } else {
+            speechBase = draft
+            speech.transcript = ""
+            inputFocused = false
+            speech.toggle(locale: store.language)
+        }
+    }
+
+    private func preparePhoto() async {
+        guard let item = pickedPhoto else { return }
+        isAnalyzingPhoto = true
+        photoError = nil
+        attachedImage = nil
+        attachedSummary = nil
+        defer { isAnalyzingPhoto = false }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let original = UIImage(data: data) else {
+            photoError = "没能读取这张照片，请换一张再试。"
+            pickedPhoto = nil
+            return
+        }
+        let prepared = original.preparingThumbnail(of: CGSize(width: 1400, height: 1400)) ?? original
+        attachedImage = prepared
+        let summary = await LumiImageAnalyzer.summarize(prepared)
+        guard pickedPhoto != nil else { return }
+        attachedSummary = summary
     }
 }
 
@@ -510,20 +666,28 @@ struct AIBubble: View {
         let isUser = message.role == "user"
         HStack {
             if isUser { Spacer(minLength: 42) }
-            Text(message.text)
-                .font(LumiTheme.font(size: 14))
-                .foregroundStyle(isUser ? Color.white : Color.primary)
-                .textSelection(.enabled)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(isUser ? LumiTheme.accent : LumiTheme.card)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(isUser ? Color.clear : LumiTheme.stroke, lineWidth: 0.8)
-                )
+            VStack(alignment: isUser ? .trailing : .leading, spacing: 5) {
+                if let label = message.attachmentLabel {
+                    Label(label, systemImage: "photo.fill")
+                        .font(LumiTheme.font(size: 10.5, weight: .semibold))
+                        .foregroundStyle(isUser ? Color.white.opacity(0.82) : LumiTheme.secondaryLabel)
+                        .padding(.horizontal, 4)
+                }
+                Text(message.text)
+                    .font(LumiTheme.font(size: 14))
+                    .foregroundStyle(isUser ? Color.white : Color.primary)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(isUser ? LumiTheme.accent : LumiTheme.card)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(isUser ? Color.clear : LumiTheme.stroke, lineWidth: 0.8)
+                    )
+            }
             if !isUser { Spacer(minLength: 42) }
         }
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
