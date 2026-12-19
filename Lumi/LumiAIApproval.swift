@@ -284,10 +284,14 @@ extension LumiStore {
                 lines.append("截止日期：清除")
             } else if let raw = args["due_date"] as? String {
                 let old = match?.todo.dueDate.map { LumiLogic.dateKey($0) + " " + LumiLogic.hmString($0) } ?? "原值"
-                let time = aiApprovalText(args, "due_time")
-                lines.append("截止日期：\(old) → \(raw) \(time)")
+                let rawTime = aiApprovalText(args, "due_time")
+                let effectiveTime = rawTime.isEmpty
+                    ? (match?.todo.dueDate.map { LumiLogic.hmString($0) } ?? "09:00")
+                    : rawTime
+                lines.append("截止日期：\(old) → \(raw) \(effectiveTime)")
             } else if let raw = args["due_time"] as? String {
-                lines.append("截止时间：→ \(raw)")
+                let old = match?.todo.dueDate.map { LumiLogic.hmString($0) } ?? "09:00"
+                lines.append("截止时间：\(old) → \(raw)")
             }
             if let important = args["important"] as? Bool {
                 lines.append("重要：\(important ? "是" : "否")")

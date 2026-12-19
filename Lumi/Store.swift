@@ -44,6 +44,12 @@ final class LumiStore: ObservableObject {
     @Published var aiMode: LumiAIEngine = .local
     @Published var aiError: String?
     @Published var aiPendingApproval: AIApprovalRequest?
+    /// Automatic context categories for DeepSeek. Stored outside AppState so
+    /// changing a scope never touches the user's day data; all default on.
+    @Published var aiShareEvents = UserDefaults.standard.object(forKey: "LumiAIShareEventsV1") as? Bool ?? true
+    @Published var aiShareTodos = UserDefaults.standard.object(forKey: "LumiAIShareTodosV1") as? Bool ?? true
+    @Published var aiSharePhotoNotes = UserDefaults.standard.object(forKey: "LumiAISharePhotoNotesV1") as? Bool ?? true
+    @Published var aiShareSettings = UserDefaults.standard.object(forKey: "LumiAIShareSettingsV1") as? Bool ?? true
     @Published var passcodeEnabled = LumiPasscodeStore.isEnabled
     @Published var passcodeKind: LumiPasscodeKind = LumiPasscodeStore.kind
     @Published var faceIDEnabled = UserDefaults.standard.bool(forKey: "LumiFaceIDEnabled")
@@ -643,6 +649,7 @@ final class LumiStore: ObservableObject {
             aiMessages = []
             aiPendingApproval = nil
             UserDefaults.standard.removeObject(forKey: "LumiAIHistoryV1")
+            UserDefaults.standard.set(false, forKey: "LumiAIDataConsentV1")
         }
         if trimmed.isEmpty, aiMode == .deepSeek { setAIMode(.local) }
         let changedNote = keyChanged && !trimmed.isEmpty ? "已开始新的对话，旧聊天不会发给新的 Key。" : ""
@@ -702,36 +709,81 @@ final class LumiStore: ObservableObject {
 
     /// App context for the user's own on-device assistant. It is only sent
     /// after the user explicitly sends a message or a photo to 小光.
+    func aiContextPreview() -> String {
+        appContextSummary()
+    }
+
+    func setAIShareEvents(_ enabled: Bool) {
+        aiShareEvents = enabled
+        UserDefaults.standard.set(enabled, forKey: "LumiAIShareEventsV1")
+    }
+
+    func setAIShareTodos(_ enabled: Bool) {
+        aiShareTodos = enabled
+        UserDefaults.standard.set(enabled, forKey: "LumiAIShareTodosV1")
+    }
+
+    func setAISharePhotoNotes(_ enabled: Bool) {
+        aiSharePhotoNotes = enabled
+        UserDefaults.standard.set(enabled, forKey: "LumiAISharePhotoNotesV1")
+    }
+
+    func setAIShareSettings(_ enabled: Bool) {
+        aiShareSettings = enabled
+        UserDefaults.standard.set(enabled, forKey: "LumiAIShareSettingsV1")
+    }
+
     private func appContextSummary() -> String {
         let now = Date()
-        let eventLines = state.events.prefix(50).map { event -> String in
-            let moment = LumiLogic.moment(for: event, at: now)
-            let date = LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: false)
-            let entries = (event.entries ?? []).prefix(8).map { entry in
-                "\(LumiLogic.cnDateTime(entry.date)) \(entry.text.prefix(80))"
+        var sections: [String] = ["本地当前日期时间（用于相对日期和默认年份）：\(LumiLogic.dateKey(now)) \(LumiLogic.hmString(now))；星期 \(LumiLogic.weekday(now))。"]
+        if aiShareEvents {
+            let eventLines = state.events.prefix(50).map { event -> String in
+                let moment = LumiLogic.moment(for: event, at: now)
+                let date = LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: false)
+                let entries = (event.entries ?? []).prefix(8).map { entry in
+                    "\(LumiLogic.cnDateTime(entry.date)) \(entry.text.prefix(80))"
+                }.joined(separator: "；")
+                return "- event_id=\(event.id.uuidString) | [\(event.kind.rawValue)/\(event.resolvedCategory.rawValue)] \(event.title) | \(date) | 原文日期=\(LumiLogic.dateKey(event.date)) \(LumiLogic.hmString(event.date)) | annual=\(event.isAnnualCountdown) | strong=\(event.strongReminder == true) | 备注=\(event.note.prefix(120)) | 日记=\(entries)"
+            }.joined(separator: "\n")
+            sections.append("共 \(state.events.count) 个日子：\n\(eventLines.isEmpty ? "暂无" : eventLines)\n当前首页主卡：\(featuredEvent?.title ?? "自动挑选")。")
+        } else {
+            sections.append("事件、日记与首页主卡：用户已关闭自动附带，不要猜测这些内容。")
+        }
+        if aiShareTodos {
+            let todoLines = (state.todos ?? []).sorted { lhs, rhs in
+                if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
+                return (lhs.dueDate ?? .distantFuture) < (rhs.dueDate ?? .distantFuture)
+            }.prefix(60).map { todo in
+                "- todo_id=\(todo.id.uuidString) | \(todo.isCompleted ? "已完成" : "待完成")\(todo.priority > 0 ? "/重要" : "") | \(todo.title) | 截止=\(todo.dueDate.map { LumiLogic.dateKey($0) + " " + LumiLogic.hmString($0) } ?? "无") | 说明=\(todo.note.prefix(100))"
+            }.joined(separator: "\n")
+            sections.append("共 \((state.todos ?? []).count) 件待办：\n\(todoLines.isEmpty ? "暂无" : todoLines)")
+        } else {
+            sections.append("待办：用户已关闭自动附带。")
+        }
+        if aiShareSettings {
+            let todayKey = LumiLogic.dateKey(now)
+            let todayStat = state.stats[todayKey] ?? DayStat()
+            let recentStats = state.stats.keys.sorted(by: >).prefix(7).map { key in
+                let row = state.stats[key] ?? DayStat()
+                return "\(key): \(row.sessions) 次 / \(row.focusSeconds) 秒"
             }.joined(separator: "；")
-            return "- event_id=\(event.id.uuidString) | [\(event.kind.rawValue)/\(event.resolvedCategory.rawValue)] \(event.title) | \(date) | 原文日期=\(LumiLogic.dateKey(event.date)) \(LumiLogic.hmString(event.date)) | annual=\(event.isAnnualCountdown) | strong=\(event.strongReminder == true) | 备注=\(event.note.prefix(120)) | 日记=\(entries)"
-        }.joined(separator: "\n")
-        let todayKey = LumiLogic.dateKey(now)
-        let todayStat = state.stats[todayKey] ?? DayStat()
-        let recentStats = state.stats.keys.sorted(by: >).prefix(7).map { key in
-            let row = state.stats[key] ?? DayStat()
-            return "\(key): \(row.sessions) 次 / \(row.focusSeconds) 秒"
-        }.joined(separator: "；")
-        let photoNotes = (state.photoNotes ?? [:]).sorted { $0.value.updatedAt > $1.value.updatedAt }.prefix(16).map { key, note in
-            "- 照片ID \(key)：\(note.text.prefix(100))"
-        }.joined(separator: "\n")
-        let todoLines = (state.todos ?? []).sorted { lhs, rhs in
-            if lhs.isCompleted != rhs.isCompleted { return !lhs.isCompleted }
-            return (lhs.dueDate ?? .distantFuture) < (rhs.dueDate ?? .distantFuture)
-        }.prefix(60).map { todo in
-            "- todo_id=\(todo.id.uuidString) | \(todo.isCompleted ? "已完成" : "待完成")\(todo.priority > 0 ? "/重要" : "") | \(todo.title) | 截止=\(todo.dueDate.map { LumiLogic.dateKey($0) + " " + LumiLogic.hmString($0) } ?? "无") | 说明=\(todo.note.prefix(100))"
-        }.joined(separator: "\n")
-        let settings = state.settings
-        let settingsLine = "外观=\(settings.appearance.rawValue)，字体=\((settings.fontChoice ?? .system).rawValue)，强调色=\(settings.accentHex ?? "默认")，提示音=\((settings.chimeStyle ?? .soft).rawValue)，语言=\((settings.language ?? .zhHans).rawValue)，专注=\(settings.focusMinutes)/\(settings.shortMinutes)/\(settings.longMinutes) 分钟，轮数=\(settings.cycles)，自动下一段=\(settings.autoNext)，声音=\(settings.sound)，提醒=\(settings.notifications)，触感=\(settings.haptics)，热点=\(settings.hotEnabled)"
-        let widgetSummary = "主卡=\(featuredEvent?.title ?? "自动")；单个小组件默认=\(state.widgetFeaturedEventID?.uuidString ?? "自动")；日子清单选中=\((state.widgetEventIDs ?? []).map(\.uuidString).joined(separator: ","))；共享容器可用=\(LumiWidgetStore.isSharedContainerAvailable)；小组件通道就绪=\(LumiWidgetStore.transportReady)"
-        let timer = state.timer
-        return "本地当前日期时间（用于相对日期和默认年份）：\(LumiLogic.dateKey(now)) \(LumiLogic.hmString(now))；星期 \(LumiLogic.weekday(now))。\n共 \(state.events.count) 个日子：\n\(eventLines)\n共 \((state.todos ?? []).count) 件待办：\n\(todoLines.isEmpty ? "暂无" : todoLines)\n今日专注：\(todayStat.sessions) 次，\(todayStat.focusSeconds) 秒。近 7 天：\(recentStats)。\n当前计时器：\(timer.mode.rawValue)，\(timer.running ? "进行中，剩余 \(Int(currentRemaining)) 秒" : "未运行")。\n当前首页主卡：\(featuredEvent?.title ?? "自动挑选")。\n今日纸条：\(state.stickyNote ?? "空")。\n界面语言：\(language.rawValue)。\n设置：\(settingsLine)。\n小组件：\(widgetSummary)。\n联网摘要：热点 \(state.online.hot.count) 条，来源 \(state.online.hotSource)，诗句 \(state.online.quote?.text ?? "无")。\n照片私有备注：\n\(photoNotes.isEmpty ? "暂无" : photoNotes)"
+            let settings = state.settings
+            let settingsLine = "外观=\(settings.appearance.rawValue)，字体=\((settings.fontChoice ?? .system).rawValue)，强调色=\(settings.accentHex ?? "默认")，提示音=\((settings.chimeStyle ?? .soft).rawValue)，语言=\((settings.language ?? .zhHans).rawValue)，专注=\(settings.focusMinutes)/\(settings.shortMinutes)/\(settings.longMinutes) 分钟，轮数=\(settings.cycles)，自动下一段=\(settings.autoNext)，声音=\(settings.sound)，提醒=\(settings.notifications)，触感=\(settings.haptics)，热点=\(settings.hotEnabled)"
+            let widgetSummary = "主卡=\(featuredEvent?.title ?? "自动")；单个小组件默认=\(state.widgetFeaturedEventID?.uuidString ?? "自动")；日子清单选中=\((state.widgetEventIDs ?? []).map(\.uuidString).joined(separator: ","))；共享容器可用=\(LumiWidgetStore.isSharedContainerAvailable)；小组件通道就绪=\(LumiWidgetStore.transportReady)"
+            let timer = state.timer
+            sections.append("今日专注：\(todayStat.sessions) 次，\(todayStat.focusSeconds) 秒。近 7 天：\(recentStats)。\n当前计时器：\(timer.mode.rawValue)，\(timer.running ? "进行中，剩余 \(Int(currentRemaining)) 秒" : "未运行")。\n今日纸条：\(state.stickyNote ?? "空")。\n界面语言：\(language.rawValue)。\n设置：\(settingsLine)。\n小组件：\(widgetSummary)。\n联网摘要：热点 \(state.online.hot.count) 条，来源 \(state.online.hotSource)，诗句 \(state.online.quote?.text ?? "无")。")
+        } else {
+            sections.append("专注统计、计时器、今日纸条、设置、小组件与联网摘要：用户已关闭自动附带。")
+        }
+        if aiSharePhotoNotes {
+            let photoNotes = (state.photoNotes ?? [:]).sorted { $0.value.updatedAt > $1.value.updatedAt }.prefix(16).map { key, note in
+                "- 照片ID \(key)：\(note.text.prefix(100))"
+            }.joined(separator: "\n")
+            sections.append("照片私有备注：\n\(photoNotes.isEmpty ? "暂无" : photoNotes)")
+        } else {
+            sections.append("照片私有备注：用户已关闭自动附带。")
+        }
+        return sections.joined(separator: "\n")
     }
 
     private func persistAIHistory() {

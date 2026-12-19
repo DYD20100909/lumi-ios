@@ -719,7 +719,11 @@ extension LumiStore {
             category = picked
         }
         var event = DayEvent(title: title, kind: type, date: date, color: color)
-        event.note = String((args["note"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
+        let note = (args["note"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard note.count <= 180 else {
+            return aiJSONResult(ok: false, message: "备注最多 180 个字符；请缩短后再试，不会悄悄截断。")
+        }
+        event.note = note
         event.category = category
         event.strongReminder = args["strong_reminder"] as? Bool ?? false
         // Annual repeat is a countdown-only concept; never store a misleading
@@ -794,7 +798,10 @@ extension LumiStore {
         }
         if let raw = args["note"] as? String {
             touched = true
-            let note = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
+            let note = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard note.count <= 180 else {
+                return .failure("备注最多 180 个字符；请缩短后再试，不会悄悄截断。")
+            }
             if event.note != note {
                 changes.append("备注")
                 event.note = note
@@ -887,7 +894,10 @@ extension LumiStore {
     }
 
     private func aiSetSticky(_ args: [String: Any]) -> String {
-        let text = String((args["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(160))
+        let text = (args["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count <= 160 else {
+            return aiJSONResult(ok: false, message: "今日纸条最多 160 个字符；请缩短后再试，不会悄悄截断。")
+        }
         state.stickyNote = text
         showToast(text.isEmpty ? "已清空今日纸条。" : "今日纸条已更新。", symbol: "note.text")
         return aiJSONResult(ok: true, message: text.isEmpty ? "已清空今日纸条。" : "今日纸条已更新。")
@@ -1036,6 +1046,9 @@ extension LumiStore {
         let text = (args["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !assetID.isEmpty else { return aiJSONResult(ok: false, message: "缺少 asset_id。") }
         guard !text.isEmpty else { return aiJSONResult(ok: false, message: "备注不能为空；要删除备注请调用 delete_photo_note。") }
+        guard text.count <= 1000 else {
+            return aiJSONResult(ok: false, message: "照片备注最多 1000 个字符；请缩短后再试，不会悄悄截断。")
+        }
         setPhotoNote(assetID: assetID, text: text)
         return aiJSONResult(ok: true, message: "已保存这张照片的私有备注。", payload: ["asset_id": assetID])
     }
@@ -1084,6 +1097,9 @@ extension LumiStore {
         }
         let important = (args["important"] as? Bool) ?? false
         let note = aiTrimmed(args["note"]) ?? ""
+        guard note.count <= 500 else {
+            return aiJSONResult(ok: false, message: "待办说明最多 500 个字符；请缩短后再试，不会悄悄截断。")
+        }
         guard let created = addTodo(title: title, note: note, dueDate: due, priority: important ? 1 : 0) else {
             return aiJSONResult(ok: false, message: "待办没有保存成功，请再试一次。")
         }
@@ -1098,12 +1114,14 @@ extension LumiStore {
         var updated = match.todo
         var changed: [String] = []
         if let raw = args["title"] as? String {
-            let clean = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+            let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !clean.isEmpty else { return aiJSONResult(ok: false, message: "待办标题不能为空。") }
+            guard clean.count <= 80 else { return aiJSONResult(ok: false, message: "待办标题最多 80 个字符；请缩短后再试。") }
             if clean != updated.title { updated.title = clean; changed.append("标题") }
         }
         if let raw = args["note"] as? String {
-            let clean = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+            let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard clean.count <= 500 else { return aiJSONResult(ok: false, message: "待办说明最多 500 个字符；请缩短后再试，不会悄悄截断。") }
             if clean != updated.note { updated.note = clean; changed.append("备注") }
         }
         if (args["clear_due"] as? Bool) == true {

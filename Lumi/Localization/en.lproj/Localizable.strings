@@ -1003,3 +1003,44 @@
 "所有日子、待办、专注记录、本机照片副本、聊天记录与设置都会回到初始状态，且无法撤销。锁屏密码、面容 ID 与 DeepSeek API Key 会保留，可在各自位置关闭或清除。" = "All days, to-dos, focus history, on-device photo copies, chat history and settings return to their initial state. This cannot be undone. Your passcode, Face ID and DeepSeek API Key are kept and can be turned off or cleared separately.";
 "备份文件超过 20 MB，无法作为拾光备份读取。" = "This backup is larger than 20 MB and cannot be read as a Lumi backup.";
 "v1.5.24 · 为 iOS 18 打造" = "v1.5.24 · Made for iOS 18";
+"发送前，确认将发送的数据" = "Before sending: review what will be shared";
+
+"将自动附带的数据范围" = "Data included automatically";
+
+"你即将向 DeepSeek 发送这条消息。下面只是自动附带的 App 摘要范围，可以选择只发送必要内容。点“同意并发送”之前不会发出网络请求。" = "You are about to send this message to DeepSeek. The switches below control the app summary attached automatically—you can share only what is necessary. No network request is sent until you tap “Agree and send”.";
+
+"这些开关只控制自动附带的摘要，不会修改你的日子、待办或照片。你仍可在对话里明确请小光查看某一类数据。" = "These switches only control the automatically attached summary; they do not change your days, to-dos or photos. You can still explicitly ask Xiaoguang to look at a category in the conversation.";
+
+"日子、日记与主卡" = "Days, diary & featured day";
+
+"标题、日期、备注和最近 8 条日记摘要（最多 50 个日子）" = "Titles, dates, notes and up to 8 recent diary snippets each (up to 50 days)";
+
+"待办标题、截止日期、优先标记与说明摘要" = "To-do titles, due dates, priority and note snippets";
+
+"最多 16 条照片私有备注的文字摘要" = "Text snippets from up to 16 private photo notes";
+
+"设置、专注与联网摘要" = "Settings, focus & online summaries";
+
+"设置值、今日与近 7 天专注、计时器、纸条、小组件与热点摘要" = "Settings values, today and last-7-days focus stats, timer, sticky note, widgets and hot topics";
+
+"同意并发送" = "Agree and send";
+
+"消息最多 4000 字，已保留前 4000 字（尚未发送）。" = "Messages are limited to 4,000 characters. Kept the first 4,000 characters (nothing was sent).";
+
+"消息最多 4000 字，请缩短后再发送。" = "Messages can be up to 4,000 characters. Shorten this message and try again.";
+
+"将发送的数据" = "Data to be sent";
+
+"查看将发送给 DeepSeek 的数据" = "View data that will be sent to DeepSeek";
+
+"你输入的文字、最近的聊天上下文、日期时间，以及这张照片在本机生成的场景与文字摘要。不会上传照片原图，不会发送 DeepSeek API Key；锁屏密码和面容信息从未交给小光。" = "Your message, recent chat context, the date and time, and the local scene/text summary for an attached photo. The original photo is not uploaded and your DeepSeek API Key is never sent. Your passcode and Face ID data are never shared with Xiaoguang.";
+
+"每条消息都会发送" = "Sent with every DeepSeek message";
+
+"原图不上传；下面的本机文字摘要会随消息发送：" = "The original photo is not uploaded; the on-device text summary below is sent with this message:";
+
+"查看将发送的文本摘要" = "View the text summary to be sent";
+
+"摘要只随你主动发送的消息使用。DeepSeek 模式会联网；如果暂时不想上传，可关闭本页并切回本机模式。" = "The summary is only used with messages you choose to send. DeepSeek mode is online; if you do not want to upload now, close this sheet and switch back to Local mode.";
+
+"v1.5.25 · 为 iOS 18 打造" = "v1.5.25 · Made for iOS 18";

@@ -383,6 +383,12 @@ struct AIChatSheet: View {
     @AccessibilityFocusState private var approvalFocus: Bool
     @State private var sendTask: Task<Void, Never>?
     @State private var showClearConfirm = false
+    @AppStorage("LumiAIDataConsentV1") private var aiDataConsent = false
+    @State private var showDataScope = false
+    @State private var pendingSendText: String?
+    @State private var pendingSendImage: UIImage?
+    @State private var pendingSendClearComposer = false
+    @State private var draftNotice: String?
 
     private var suggestions: [String] {
         if store.aiMode == .local {
@@ -478,6 +484,26 @@ struct AIChatSheet: View {
             Button("取消", role: .cancel) { }
         } message: {
             Text("这会删除所有聊天消息，无法恢复。你的日子、日记与照片备注不会受影响。")
+        }
+        .sheet(isPresented: $showDataScope, onDismiss: {
+            pendingSendText = nil
+            pendingSendImage = nil
+            pendingSendClearComposer = false
+        }) {
+            AIDataScopeSheet(isForSending: pendingSendText != nil) {
+                aiDataConsent = true
+                let text = pendingSendText
+                let image = pendingSendImage
+                let clearComposer = pendingSendClearComposer
+                pendingSendText = nil
+                pendingSendImage = nil
+                pendingSendClearComposer = false
+                showDataScope = false
+                if let text {
+                    beginSend(text: text, image: image, clearComposer: clearComposer)
+                }
+            }
+            .environmentObject(store)
         }
         .onChange(of: store.aiPendingApproval?.id) { _, newValue in
             if newValue != nil {
@@ -618,6 +644,12 @@ struct AIChatSheet: View {
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
             Spacer(minLength: 4)
+            if store.aiMode == .deepSeek {
+                LumiToolbarAction(title: "范围", symbol: "slider.horizontal.3", kind: .neutral) {
+                    showDataScope = true
+                }
+                .accessibilityLabel("查看将发送给 DeepSeek 的数据")
+            }
             LumiToolbarAction(title: "清空", symbol: "trash", kind: .neutral) {
                 showClearConfirm = true
             }
@@ -768,10 +800,16 @@ struct AIChatSheet: View {
                             Label("照片已附上", systemImage: "photo.fill")
                                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
                                 .foregroundStyle(LumiTheme.accentForeground)
-                            Text(L10n("已在本机提取照片的场景与文字，发送后小光会结合理解。"))
+                            Text(L10n("原图不上传；下面的本机文字摘要会随消息发送："))
                                 .font(LumiTheme.font(size: 10))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                                 .lineLimit(2)
+                            if let attachedSummary, !attachedSummary.isEmpty {
+                                Text(attachedSummary)
+                                    .font(LumiTheme.font(size: 10))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(3)
+                            }
                         }
                         Spacer(minLength: 0)
                         Button {
@@ -805,6 +843,22 @@ struct AIChatSheet: View {
                         .foregroundStyle(Color.red)
                         .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if draftNotice != nil || draft.count > 3500 {
+                    HStack(spacing: 8) {
+                        if let draftNotice {
+                            Text(L10n(draftNotice))
+                                .font(LumiTheme.font(size: 10.5, weight: .medium))
+                                .foregroundStyle(Color.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        Text("\(draft.count)/4000")
+                            .font(LumiTheme.font(size: 10))
+                            .foregroundStyle(draft.count >= 4000 ? Color.red : LumiTheme.secondaryLabel)
+                            .monospacedDigit()
+                    }
+                    .padding(.horizontal, 16)
                 }
                 HStack(alignment: .bottom, spacing: 7) {
                     PhotosPicker(selection: $pickedPhoto, matching: .images, photoLibrary: .shared()) {
@@ -874,6 +928,14 @@ struct AIChatSheet: View {
                     draft = speechBase.isEmpty ? value : speechBase + value
                 }
             }
+            .onChange(of: draft) { _, value in
+                if value.count > 4000 {
+                    draft = String(value.prefix(4000))
+                    draftNotice = "消息最多 4000 字，已保留前 4000 字（尚未发送）。"
+                } else if draftNotice != nil {
+                    draftNotice = nil
+                }
+            }
         }
     }
 
@@ -886,11 +948,31 @@ struct AIChatSheet: View {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         let image = includeAttachment ? attachedImage : nil
         guard (!text.isEmpty || image != nil), !store.isAISending, !isAnalyzingPhoto else { return }
-        draft = ""
-        attachedImage = nil
-        attachedSummary = nil
-        pickedPhoto = nil
-        photoError = nil
+        guard text.count <= 4000 else {
+            draftNotice = "消息最多 4000 字，请缩短后再发送。"
+            return
+        }
+        if store.aiMode == .deepSeek, !aiDataConsent {
+            // The first network request must not happen until the person has
+            // seen the category switches and the context preview.
+            pendingSendText = text
+            pendingSendImage = image
+            pendingSendClearComposer = raw == draft
+            showDataScope = true
+            return
+        }
+        beginSend(text: text, image: image, clearComposer: true)
+    }
+
+    private func beginSend(text: String, image: UIImage?, clearComposer: Bool) {
+        if clearComposer {
+            draft = ""
+            attachedImage = nil
+            attachedSummary = nil
+            pickedPhoto = nil
+            photoError = nil
+        }
+        draftNotice = nil
         inputFocused = false
         sendTask?.cancel()
         sendTask = Task { await store.sendAIMessage(text, attachmentImage: image) }
@@ -930,6 +1012,116 @@ struct AIChatSheet: View {
         let summary = await LumiImageAnalyzer.summarize(prepared)
         guard pickedPhoto != nil else { return }
         attachedSummary = summary
+    }
+}
+
+/// First-send consent and always-available "what will be sent" preview for
+/// DeepSeek. The raw photo never leaves the phone; only the local Vision
+/// summary (shown in the composer) is attached to the user's own message.
+struct AIDataScopeSheet: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+    let isForSending: Bool
+    let onConfirm: () -> Void
+    @State private var showPreview = true
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(L10n(isForSending ? "发送前，确认将发送的数据" : "将自动附带的数据范围"), systemImage: "hand.raised.fill")
+                            .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                        Text(L10n(isForSending
+                             ? "你即将向 DeepSeek 发送这条消息。下面只是自动附带的 App 摘要范围，可以选择只发送必要内容。点“同意并发送”之前不会发出网络请求。"
+                             : "这些开关只控制自动附带的摘要，不会修改你的日子、待办或照片。你仍可在对话里明确请小光查看某一类数据。"))
+                            .font(LumiTheme.font(size: 12))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .lumiCard(corner: 22, padding: 16)
+
+                    VStack(spacing: 0) {
+                        scopeToggle(title: "日子、日记与主卡", detail: "标题、日期、备注和最近 8 条日记摘要（最多 50 个日子）", isOn: Binding(get: { store.aiShareEvents }, set: { store.setAIShareEvents($0) }))
+                        Divider().opacity(0.45)
+                        scopeToggle(title: "待办", detail: "待办标题、截止日期、优先标记与说明摘要", isOn: Binding(get: { store.aiShareTodos }, set: { store.setAIShareTodos($0) }))
+                        Divider().opacity(0.45)
+                        scopeToggle(title: "照片备注", detail: "最多 16 条照片私有备注的文字摘要", isOn: Binding(get: { store.aiSharePhotoNotes }, set: { store.setAISharePhotoNotes($0) }))
+                        Divider().opacity(0.45)
+                        scopeToggle(title: "设置、专注与联网摘要", detail: "设置值、今日与近 7 天专注、计时器、纸条、小组件与热点摘要", isOn: Binding(get: { store.aiShareSettings }, set: { store.setAIShareSettings($0) }))
+                    }
+                    .lumiCard(corner: 22, padding: 4)
+
+                    VStack(alignment: .leading, spacing: 5) {
+                        Label(L10n("每条消息都会发送"), systemImage: "paperplane.fill")
+                            .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                        Text(L10n("你输入的文字、最近的聊天上下文、日期时间，以及这张照片在本机生成的场景与文字摘要。不会上传照片原图，不会发送 DeepSeek API Key；锁屏密码和面容信息从未交给小光。"))
+                            .font(LumiTheme.font(size: 11.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .lumiCard(corner: 20, padding: 14)
+
+                    DisclosureGroup(isExpanded: $showPreview) {
+                        Text(store.aiContextPreview())
+                            .font(LumiTheme.font(size: 10.5))
+                            .foregroundStyle(.primary.opacity(0.86))
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.top, 8)
+                    } label: {
+                        Label(L10n("查看将发送的文本摘要"), systemImage: "doc.text.magnifyingglass")
+                            .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(LumiTheme.accentForeground)
+                    }
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LumiTheme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+
+                    Button {
+                        onConfirm()
+                    } label: {
+                        Label(L10n(isForSending ? "同意并发送" : "完成"), systemImage: isForSending ? "checkmark.shield.fill" : "checkmark")
+                    }
+                    .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
+
+                    Text(L10n("摘要只随你主动发送的消息使用。DeepSeek 模式会联网；如果暂时不想上传，可关闭本页并切回本机模式。"))
+                        .font(LumiTheme.font(size: 10.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(20)
+            }
+            .background(LumiTheme.background.ignoresSafeArea())
+            .navigationTitle("将发送的数据")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    LumiToolbarAction(title: "取消", symbol: "xmark", kind: .neutral) { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+
+    private func scopeToggle(title: String, detail: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n(title))
+                    .font(LumiTheme.font(size: 13.5, weight: .semibold))
+                Text(L10n(detail))
+                    .font(LumiTheme.font(size: 10.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .tint(LumiTheme.accentSolid)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(minHeight: 52)
     }
 }
 

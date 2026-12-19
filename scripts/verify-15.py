@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.24</string>" in plist and "<string>38</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.24"' in project and 'CURRENT_PROJECT_VERSION: "38"' in project, "project.yml version/build is final")
-check("<string>1.5.24</string>" in widget_plist and "<string>38</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.25</string>" in plist and "<string>39</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.25"' in project and 'CURRENT_PROJECT_VERSION: "39"' in project, "project.yml version/build is final")
+check("<string>1.5.25</string>" in widget_plist and "<string>39</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.24" in all_swift, "about page displays final version")
+check("v1.5.25" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -284,7 +284,7 @@ check("return elapsed >= 0 ? elapsed : nil" in widget_swift and "daysToNextAnniv
 check("if event.kind == .countdown && moment.state == .passed { return nil }" not in (APP / "Store.swift").read_text(encoding="utf-8"), "widget snapshot keeps passed countdowns so a pinned widget never loses its event")
 check("defaults.synchronize()" in widget_swift and "static var isSharedContainerAvailable: Bool" in widget_swift and "func refreshWidgets()" in all_swift and "widgetSyncStatus" in all_swift, "widget writes are flushed and the app reports the real shared-container status")
 check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
-check("Designed & developed by Daniel." in all_swift and "v1.5.24" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v1.5.25" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -377,6 +377,18 @@ check("event.annual = type == .countdown ?" in ai_tools and "只有倒数日可�
 check("speechRecognizer.supportsOnDeviceRecognition" in ai_intake and "request.requiresOnDeviceRecognition = true" in ai_intake, "P1: dictation requests on-device recognition when supported")
 check("await store.verifyClockIfNeeded()" not in root and "Network clock verification is opt-in" in root, "P1: launch no longer automatically contacts third-party clock servers")
 check("<key>UIApplicationSupportsMultipleScenes</key>" in (APP / "Info.plist").read_text(encoding="utf-8") and "\t\t<false/>\n\t\t<key>UISceneConfigurations</key>" in (APP / "Info.plist").read_text(encoding="utf-8"), "P1: multi-window scene support is disabled for the single-file state store")
+
+# --- 1.5.25: context consent / scope preview, input and AI write limits -----
+root_source = (APP / "RootView.swift").read_text(encoding="utf-8")
+approval_source = (APP / "LumiAIApproval.swift").read_text(encoding="utf-8")
+check("struct AIDataScopeSheet: View" in root_source and "查看将发送的文本摘要" in root_source and "store.aiContextPreview()" in root_source and "同意并发送" in root_source, "P1: DeepSeek first send has a consent + context preview sheet")
+check("@AppStorage(\"LumiAIDataConsentV1\")" in root_source and "if store.aiMode == .deepSeek, !aiDataConsent" in root_source and "showDataScope = true" in root_source and "beginSend(text:" in root_source, "P1: no DeepSeek request is sent before consent and the pending message only sends on confirm")
+check("if aiShareEvents {" in store and "事件、日记与首页主卡：用户已关闭自动附带" in store and "if aiShareTodos {" in store and "if aiSharePhotoNotes {" in store and "if aiShareSettings {" in store and "setAIShareEvents(" in store, "P1: automatic context has independent event, todo, photo-note and settings toggles")
+check("struct AIDataScopeSheet" in root_source and "scopeToggle(title: \"日子、日记与主卡\"" in root_source and "scopeToggle(title: \"待办\"" in root_source and "scopeToggle(title: \"照片备注\"" in root_source and "scopeToggle(title: \"设置、专注与联网摘要\"" in root_source, "P1: the scope sheet exposes all four context categories")
+check("attachedSummary" in root_source and "原图不上传；下面的本机文字摘要会随消息发送" in root_source and "if let attachedSummary, !attachedSummary.isEmpty" in root_source, "P1: the composer shows the exact local OCR/scene summary that will be sent")
+check("value.count > 4000" in root_source and "String(value.prefix(4000))" in root_source and "Text(\"\\(draft.count)/4000\")" in root_source and "guard text.count <= 4000" in root_source, "P1: message input is capped at 4,000 characters with a visible counter and no silent send")
+check("备注最多 180 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "今日纸条最多 160 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "照片备注最多 1000 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "待办说明最多 500 个字符；请缩短后再试，不会悄悄截断。" in ai_tools, "P1: AI note/sticky/photo-note/todo writes reject overlong input before confirmation")
+check("let rawTime = aiApprovalText(args, \"due_time\")" in approval_source and "let effectiveTime = rawTime.isEmpty" in approval_source and "截止时间：\\(old) → \\(raw)" in approval_source, "P1: update_todo approval shows the effective old time when only due_date is supplied")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")
