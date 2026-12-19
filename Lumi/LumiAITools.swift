@@ -507,7 +507,7 @@ extension LumiStore {
             "quote_source": online.quote?.source ?? "",
             "quote_author": online.quote?.author ?? "",
             "quote_origin": online.quote?.origin ?? "",
-            "quote_fetched_at": online.quote?.fetchedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+            "quote_fetched_at": online.quote.map { LumiLogic.cnDateTime($0.fetchedAt) } ?? "",
             "hot_count": online.hot.count,
             "hot_items": hotItems,
             "hot_source": online.hotSource,
