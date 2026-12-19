@@ -460,14 +460,14 @@ final class LumiStore: ObservableObject {
 
     func showToast(_ text: String, symbol: String = "sparkles", error: Bool = false) {
         let message = ToastMessage(text: L10n(text), symbol: symbol, isError: error)
-        withAnimation(.snappy(duration: 0.32, extraBounce: 0)) { toast = message }
+        withAnimation(LumiMotion.toastIn) { toast = message }
         toastTask?.cancel()
         if state.settings.haptics { LumiFeedback.tap() }
         UIAccessibility.post(notification: .announcement, argument: message.text)
         toastTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 3_400_000_000)
             guard !Task.isCancelled, let self, self.toast?.id == message.id else { return }
-            withAnimation(.easeOut(duration: 0.2)) { self.toast = nil }
+            withAnimation(LumiMotion.toastOut) { self.toast = nil }
         }
     }
 

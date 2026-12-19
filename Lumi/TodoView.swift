@@ -66,6 +66,7 @@ enum TodoDateText {
 struct TodoCheckButton: View {
     let completed: Bool
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -78,14 +79,14 @@ struct TodoCheckButton: View {
                     Image(systemName: "checkmark")
                         .font(LumiTheme.font(size: 12, weight: .bold))
                         .foregroundStyle(.white)
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity))
                 }
             }
             .frame(width: 28, height: 28)
             .contentShape(Circle())
         }
         .buttonStyle(LumiPressStyle(scale: 0.86))
-        .animation(.snappy(duration: 0.2, extraBounce: 0.08), value: completed)
+        .animation(reduceMotion ? nil : LumiMotion.quick, value: completed)
         .accessibilityLabel(completed ? L10n("标记为未完成") : L10n("标记为已完成"))
         .accessibilityAddTraits(completed ? .isSelected : [])
     }

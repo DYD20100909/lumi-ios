@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.27</string>" in plist and "<string>41</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.27"' in project and 'CURRENT_PROJECT_VERSION: "41"' in project, "project.yml version/build is final")
-check("<string>1.5.27</string>" in widget_plist and "<string>41</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.28</string>" in plist and "<string>42</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.28"' in project and 'CURRENT_PROJECT_VERSION: "42"' in project, "project.yml version/build is final")
+check("<string>1.5.28</string>" in widget_plist and "<string>42</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.27" in all_swift, "about page displays final version")
+check("v1.5.28" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -284,7 +284,7 @@ check("return elapsed >= 0 ? elapsed : nil" in widget_swift and "daysToNextAnniv
 check("if event.kind == .countdown && moment.state == .passed { return nil }" not in (APP / "Store.swift").read_text(encoding="utf-8"), "widget snapshot keeps passed countdowns so a pinned widget never loses its event")
 check("defaults.synchronize()" in widget_swift and "static var isSharedContainerAvailable: Bool" in widget_swift and "func refreshWidgets()" in all_swift and "widgetSyncStatus" in all_swift, "widget writes are flushed and the app reports the real shared-container status")
 check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
-check("Designed & developed by Daniel." in all_swift and "v1.5.27" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v1.5.28" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -405,6 +405,16 @@ check('"暂时没连上热点服务，点右上角刷新再试一次；也可以
 check('private func save() {\n        store.setPhotoNote(assetID: assetID, text: draft)\n        editorFocused = false\n        dismiss()\n    }' in photo_source, "saving a photo note saves then dismisses the sheet")
 check('"待办提醒"' in store and '"「%@」还有 10 分钟到截止时间。"' in store and '"「%@」到时间了。"' in store and 'for todo in datedTodos where requests.count < 58' in store, "dated unfinished to-dos schedule 10-minute and due-time local reminders")
 check('rescheduleEventNotifications()' in store[store.find('func addTodo('):store.find('func chooseFeatured(')] and 'addTodo(' in store and 'updateTodo(' in store, "adding/editing/completing/deleting a todo refreshes its reminders")
+
+# --- 1.5.28: Emil-inspired motion pass ----------------------------------------
+todo_source = (APP / "TodoView.swift").read_text(encoding="utf-8")
+check("enum LumiMotion {" in theme and "static let press = Animation.snappy(duration: 0.16, extraBounce: 0)" in theme and "static let tab = Animation.snappy(duration: 0.24, extraBounce: 0)" in theme and "static let toastOut = Animation.smooth(duration: 0.18)" in theme, "motion tokens centralize press, tab, toast and numeric timing")
+check("LumiMotion.press" in theme and "spring(response: 0.22, dampingFraction: 0.72)" not in theme and theme.count("LumiMotion.press") >= 3, "button press feedback uses 160ms zero-bounce snap feedback without overshoot")
+check("reduceMotion ? nil : LumiMotion.tab, value: store.tab" in root_source and "LumiMotion.modal, value: store.aiPendingApproval?.id" in root_source and "withAnimation(LumiMotion.quick)" in root_source, "tab indicator, approval card and key editor share consistent motion tokens")
+check("withAnimation(LumiMotion.toastIn)" in store and "withAnimation(LumiMotion.toastOut)" in store, "toasts use transition-based enter/exit motion with symmetric path")
+check("LumiMotion.numeric, value: displayDays" in today_source and "LumiMotion.numericFast, value: remaining" in all_swift and "LumiMotion.numeric, value: value" in today_source and "LumiMotion.numericFast, value: second" in today_source, "countdown, focus time and clock digits use consistent numeric transitions")
+check("@Environment(\\.accessibilityReduceMotion) private var reduceMotion" in todo_source and "reduceMotion ? .opacity : .scale(scale: 0.85).combined(with: .opacity)" in todo_source and "withAnimation(reduceMotion ? nil : LumiMotion.quick)" in root_source, "checkbox and AI message delete keep a gentler reduced-motion variant")
+check("withAnimation(reduceMotion ? nil : LumiMotion.quick) { shift += 1 }" in today_source and "guard !reduceMotion else { return }" in focus, "editorial rotation and focus celebration respect Reduce Motion")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

@@ -116,7 +116,7 @@ struct FocusTimerCard: View {
                         .tracking(-1.6)
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
-                        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: remaining)
+                        .animation(reduceMotion ? nil : LumiMotion.numericFast, value: remaining)
                     HStack(spacing: 5) {
                         if running {
                             LiveDot(color: mode.colors[0])

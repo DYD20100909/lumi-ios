@@ -229,7 +229,7 @@ struct NowCard: View {
                             .font(LumiTheme.font(size: 52, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
-                            .animation(reduceMotion ? nil : .snappy(duration: 0.32, extraBounce: 0), value: hm)
+                            .animation(reduceMotion ? nil : LumiMotion.numeric, value: hm)
                             .lineLimit(1)
                             .minimumScaleFactor(0.76)
                         Text(String(format: ":%02d", second))
@@ -241,7 +241,7 @@ struct NowCard: View {
                             .fixedSize(horizontal: true, vertical: false)
                             .frame(minWidth: 40, alignment: .leading)
                             .contentTransition(.numericText(countsDown: false))
-                            .animation(reduceMotion ? nil : .snappy(duration: 0.26, extraBounce: 0), value: second)
+                            .animation(reduceMotion ? nil : LumiMotion.numericFast, value: second)
                     }
                     Text(LumiLogic.cnDate(date, includeYear: false, includeWeekday: true))
                         .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
@@ -512,7 +512,7 @@ struct HeroCard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.72)
                         .contentTransition(.numericText(countsDown: !isElapsedAnniversary))
-                        .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: displayDays)
+                        .animation(reduceMotion ? nil : LumiMotion.numeric, value: displayDays)
                     Text("天")
                         .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
@@ -657,7 +657,7 @@ struct HeroCard: View {
                 .font(LumiTheme.font(size: 10, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: value)
+        .animation(reduceMotion ? nil : LumiMotion.numeric, value: value)
     }
 }
 
@@ -1009,7 +1009,7 @@ struct LumiEditorialBanner: View {
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer(minLength: 0)
                 Button {
-                    withAnimation(.smooth(duration: 0.3)) { shift += 1 }
+                    withAnimation(reduceMotion ? nil : LumiMotion.quick) { shift += 1 }
                     if store.state.settings.haptics { LumiFeedback.tap() }
                 } label: {
                     Image(systemName: "arrow.clockwise")

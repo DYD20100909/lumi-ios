@@ -333,7 +333,7 @@ struct FloatingTabBar: View {
             }
         }
         .padding(6)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: store.tab)
+        .animation(reduceMotion ? nil : LumiMotion.tab, value: store.tab)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -432,7 +432,7 @@ struct AIChatSheet: View {
                         if showKeyEditor, !store.aiKeyConfigured, store.aiMode == .deepSeek {
                             store.setAIMode(.local)
                         }
-                        withAnimation(.easeOut(duration: 0.18)) { showKeyEditor.toggle() }
+                        withAnimation(LumiMotion.quick) { showKeyEditor.toggle() }
                     }
                 }
             }
@@ -472,7 +472,7 @@ struct AIChatSheet: View {
                 .accessibilityAddTraits(.isModal)
             }
         }
-        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: store.aiPendingApproval?.id)
+        .animation(LumiMotion.modal, value: store.aiPendingApproval?.id)
         .confirmationDialog(
             "清空全部聊天记录？",
             isPresented: $showClearConfirm,
@@ -1127,6 +1127,7 @@ struct AIDataScopeSheet: View {
 
 struct AIBubble: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let message: AIMessage
 
     var body: some View {
@@ -1216,7 +1217,7 @@ struct AIBubble: View {
     }
 
     private func deleteMessage() {
-        withAnimation(.snappy(duration: 0.25, extraBounce: 0)) {
+        withAnimation(reduceMotion ? nil : LumiMotion.quick) {
             store.deleteAIMessage(message.id)
         }
     }

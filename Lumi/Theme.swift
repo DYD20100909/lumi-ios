@@ -2,6 +2,23 @@ import SwiftUI
 import UIKit
 import AudioToolbox
 
+// MARK: - Motion tokens
+
+/// One shared motion vocabulary, adapted from Emil Kowalski's animation
+/// principles: quick press feedback, short ease-out-style entrances for
+/// occasional surfaces, no bounce on routine controls, and longer springs
+/// reserved for rare celebration/drag gestures.
+enum LumiMotion {
+    static let press = Animation.snappy(duration: 0.16, extraBounce: 0)
+    static let quick = Animation.snappy(duration: 0.2, extraBounce: 0)
+    static let tab = Animation.snappy(duration: 0.24, extraBounce: 0)
+    static let toastIn = Animation.snappy(duration: 0.26, extraBounce: 0)
+    static let toastOut = Animation.smooth(duration: 0.18)
+    static let modal = Animation.smooth(duration: 0.28)
+    static let numeric = Animation.smooth(duration: 0.28)
+    static let numericFast = Animation.smooth(duration: 0.2)
+}
+
 // MARK: - Palette
 
 enum LumiTheme {
@@ -364,7 +381,7 @@ struct LumiPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .opacity(configuration.isPressed ? 0.86 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(LumiMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -397,7 +414,7 @@ struct LumiPrimaryButtonStyle: ButtonStyle {
             .shadow(color: shadowColor.opacity(configuration.isPressed ? 0.12 : 0.25), radius: configuration.isPressed ? 5 : 13, y: configuration.isPressed ? 2 : 6)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(LumiMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -419,7 +436,7 @@ struct LumiSecondaryButtonStyle: ButtonStyle {
             .overlay(Capsule().strokeBorder(LumiTheme.strokeStrong, lineWidth: 0.8))
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(LumiMotion.press, value: configuration.isPressed)
     }
 }
 
