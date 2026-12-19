@@ -142,7 +142,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.11 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50450373862`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.11 / build 25）。打包时 Sideloadly 显示 `<no devices detected>`、USB 中也没有 Apple 设备，因此**这一版尚未通过 Sideloadly 安装到手机**；IPA 已在 `D:\Sideloadly\Lumi-iOS-1.5.11-final.ipa` 与交付目录中，连接 iPhone 后可直接覆盖安装。1.5.10（run `50447051648`，13:10，installations.db id 14 / hash `ed1c1187…`）与 1.5.6 / 1.5.8 / 1.5.9 先前安装记录仍有效。1.5.11 为时间轴日历、内容筛选、照片/视频支持修订版。源码在 Windows 上维护，安装时如遇签名或设备相关提示，请按上面的 Mac / Sideloadly 步骤处理。
+1.5.12 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50451048679`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.12 / build 26），包含底部标签滚动位置记忆和 1.5.11 的时间轴日历 / 照片与视频。打包与检查时仍未检测到 USB 中的 iPhone，因此**这一版尚未通过 Sideloadly 安装到手机**；IPA 在 `D:\Sideloadly\Lumi-iOS-1.5.12-final.ipa` 与交付目录中，连接并解锁 iPhone 后可直接覆盖安装。1.5.11 也已编译（run `50450373862`）但同样未安装；手机上最后安装的仍是 1.5.10（run `50447051648`，13:10，DB id 14 / hash `ed1c1187…`）。源码在 Windows 上维护，安装时如遇签名或设备相关提示，请按上面的 Mac / Sideloadly 步骤处理。
 
 ---
 
