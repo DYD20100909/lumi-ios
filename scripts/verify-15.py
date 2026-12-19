@@ -157,11 +157,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.14</string>" in plist and "<string>28</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.14"' in project and 'CURRENT_PROJECT_VERSION: "28"' in project, "project.yml version/build is final")
-check("<string>1.5.14</string>" in widget_plist and "<string>28</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.15</string>" in plist and "<string>29</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.15"' in project and 'CURRENT_PROJECT_VERSION: "29"' in project, "project.yml version/build is final")
+check("<string>1.5.15</string>" in widget_plist and "<string>29</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.14" in all_swift, "about page displays final version")
+check("v1.5.15" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -208,6 +208,22 @@ ui_missing_en = sorted(k for k in ui_literal_keys if k not in en_strings)
 ui_missing_hant = sorted(k for k in ui_literal_keys if k not in zh_hant_strings)
 check(not ui_missing_en, "every plain SwiftUI literal key has an English entry" + (": " + repr(ui_missing_en[:8]) if ui_missing_en else ""))
 check(not ui_missing_hant, "every plain SwiftUI literal key has a Traditional Chinese entry" + (": " + repr(ui_missing_hant[:8]) if ui_missing_hant else ""))
+
+today_source = (APP / "TodayView.swift").read_text(encoding="utf-8")
+home = today_source.split("LazyVStack(alignment: .leading, spacing: 16) {", 1)[1].split("private var greeting", 1)[0]
+def home_pos(token: str) -> int:
+    return home.find(token)
+check(
+    home_pos("greeting") >= 0
+    and home_pos("greeting") < home_pos("NowCard()") < home_pos("featuredHero") < home_pos("quickLinks") < home_pos("CheerBanner()"),
+    "Today home order is greeting -> clock -> featured anniversary -> secondary content",
+)
+check("private var clockBackdrop" in today_source and "LumiTheme.font(size: 52" in today_source and "AnalogClock(date: date, paused: store.isSettingsPresented, size: 88)" in today_source, "NowCard uses larger digital time and an 88pt analog dial with a tinted backdrop")
+check("var size: CGFloat = 64" in today_source and ".frame(width: size, height: size)" in today_source, "AnalogClock accepts its rendered size")
+hero_block = today_source.split("private var heroBackdrop", 1)[1].split("private var eyebrow", 1)[0]
+check("SunOrb(" not in hero_block and "Circle().stroke" not in hero_block and "LinearGradient(" in hero_block, "featured HeroCard keeps only a calm gradient backdrop")
+check('quickLink(title: "更多小工具"' in today_source and 'quickLink(title: "照片时间轴"' in today_source and "private func quickLink" in today_source and "minHeight: 56" in today_source, "home shortcuts are compact 56pt two-up quick links below the hero")
+check('Text("把日子，过成")' not in today_source and "Text(LumiLogic.greeting(date))" in today_source and "NowCard()" not in today_source.split("private var greeting", 1)[1].split("private var featuredHero", 1)[0], "home greeting is compact and no longer embeds the clock")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")
