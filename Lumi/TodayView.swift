@@ -303,8 +303,9 @@ struct HeroCard: View {
                         Image(systemName: "shuffle").font(LumiTheme.font(size: 11, weight: .semibold))
                         Text("切换主卡").font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                     }
+                    .lineLimit(1)
                     .padding(.horizontal, 10)
-                    .frame(height: 28)
+                    .frame(width: 70, height: 28)
                     .background(Capsule().fill(Color.white.opacity(scheme == .dark ? 0.12 : 0.38)))
                 }
                 .buttonStyle(LumiPressStyle())

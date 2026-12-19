@@ -84,7 +84,6 @@ struct RootView: View {
                 showSplash = false
             }
         }
-        .animation(reduceMotion ? .easeOut(duration: 0.18) : .snappy(duration: 0.32, extraBounce: 0.02), value: store.toast)
     }
 
     /// `.preferredColorScheme(nil)` does not clear a sheet's previously forced

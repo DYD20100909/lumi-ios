@@ -718,9 +718,11 @@ final class LumiStore: ObservableObject {
             let result = try await OnlineService.fetchHot(feed: state.settings.hotFeed ?? .weibo)
             let filteredItems = result.items.filter { isGentleHotTitle($0.title) }
             guard !filteredItems.isEmpty else { throw OnlineServiceError.empty }
-            state.online.hot = filteredItems
-            state.online.hotFetchedAt = Date()
-            state.online.hotSource = result.source
+            var online = state.online
+            online.hot = filteredItems
+            online.hotFetchedAt = Date()
+            online.hotSource = result.source
+            state.online = online
             hotError = false
             hotNextAttempt = Date().addingTimeInterval(hotLifetime)
             if manual { showToast("今日热点已经刷新。", symbol: "flame.fill") }
