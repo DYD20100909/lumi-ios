@@ -444,7 +444,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.16 · 为 iOS 18 打造")
+                    Text("v1.5.17 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -915,13 +915,27 @@ struct FullScreenPhotoViewer: View {
 /// Native photo-viewer zooming: UIScrollView supplies anchored pinch zoom,
 /// inertial panning, rubber-banding and a zoom bounce. Double-tap zooms toward
 /// the tapped point, matching the system Photos viewer; tap again to fit.
+private final class ZoomingImageScrollView: UIScrollView {
+    /// Called after SwiftUI has assigned the real full-screen bounds. The
+    /// initial `updateUIView` can arrive while the bounds are still zero, which
+    /// previously left the zoomable image view at its intrinsic image size and
+    /// made pinch / double-tap feel broken. `layoutSubviews` is guaranteed to
+    /// fire once the screen-size frame exists.
+    var onLayout: (() -> Void)?
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        onLayout?()
+    }
+}
+
 struct ZoomablePhotoScrollView: UIViewRepresentable {
     let image: UIImage
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> UIScrollView {
-        let scrollView = UIScrollView()
+        let scrollView = ZoomingImageScrollView()
         scrollView.delegate = context.coordinator
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 6
@@ -945,6 +959,10 @@ struct ZoomablePhotoScrollView: UIViewRepresentable {
         scrollView.addGestureRecognizer(doubleTap)
 
         context.coordinator.imageView = imageView
+        scrollView.onLayout = { [weak scrollView, weak coordinator = context.coordinator] in
+            guard let scrollView, let coordinator else { return }
+            coordinator.layoutIfNeeded(scrollView)
+        }
         return scrollView
     }
 
