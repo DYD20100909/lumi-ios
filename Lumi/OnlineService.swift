@@ -189,7 +189,7 @@ enum OnlineService {
             return TimeSample(
                 offset: epoch - result.midpoint,
                 roundTrip: result.rtt,
-                uncertainty: result.rtt / 2 + 0.005,
+                uncertainty: result.rtt / 2 + 0.5,
                 source: "Cloudflare"
             )
         case .icloud, .baidu, .qq:
