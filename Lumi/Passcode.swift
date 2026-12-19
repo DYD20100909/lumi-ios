@@ -217,6 +217,7 @@ struct PasscodeLockView: View {
     @State private var errorMessage = ""
     @State private var shakes: CGFloat = 0
     @State private var didTryFaceID = false
+    @State private var showForgotReset = false
     @FocusState private var customFocused: Bool
 
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete.left"]
@@ -263,6 +264,14 @@ struct PasscodeLockView: View {
                             .padding(.top, 12)
                     }
                 }
+                Button("忘记密码？") {
+                    showForgotReset = true
+                }
+                .font(LumiTheme.font(size: 13, weight: .semibold, design: .rounded))
+                .foregroundStyle(LumiTheme.accentForeground)
+                .frame(minHeight: 44)
+                .padding(.top, 2)
+                .accessibilityHint("重置整个应用以重新进入")
                 Spacer(minLength: 12)
                 Label("只属于这台 iPhone", systemImage: "lock.shield.fill")
                     .font(LumiTheme.font(size: 10.5, weight: .medium))
@@ -278,6 +287,14 @@ struct PasscodeLockView: View {
                 attemptFaceID()
             }
             if store.passcodeKind == .custom { customFocused = true }
+        }
+        .confirmationDialog("忘记密码？", isPresented: $showForgotReset, titleVisibility: .visible) {
+            Button("重置整个应用", role: .destructive) {
+                _ = store.resetForForgottenPasscode()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("无法找回锁屏密码。重置会清除这台 iPhone 上的所有日子、待办、专注记录、照片备注、聊天记录、API Key、锁屏密码和面容 ID，然后回到初始的拾光，无法撤销。")
         }
     }
 

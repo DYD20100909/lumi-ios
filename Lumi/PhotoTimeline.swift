@@ -80,6 +80,7 @@ final class LumiPhotoTimelineModel: ObservableObject {
     private var cachedAssets: [PHAsset] = []
     private var cachedRange: Range<Int>?
     private var cachedAnnotatedOnly = false
+    private var rebuildGeneration = 0
 
     func refresh() async {
         isLoading = true
@@ -101,8 +102,21 @@ final class LumiPhotoTimelineModel: ObservableObject {
 
     /// Rebuilds the precomputed timeline once per actual data change instead
     /// of recomputing notes for every photo on every SwiftUI body evaluation.
-    func rebuild(from state: AppState) {
-        snapshot = LumiTimelineBuilder.make(assets: assets, state: state)
+    /// Building date strings and accessibility labels for every photo in a
+    /// large system library can take long enough to stall the main thread (and
+    /// even trip the foreground watchdog) when the Timeline tab is opened.
+    /// Keep that pure text work off the main actor and only publish the newest
+    /// generation, so scrolling and tab switches stay responsive.
+    func rebuild(from state: AppState) async {
+        rebuildGeneration &+= 1
+        let generation = rebuildGeneration
+        let assets = self.assets
+        let language = LumiLocalization.current
+        let next = await Task.detached(priority: .userInitiated) {
+            LumiTimelineBuilder.make(assets: assets, state: state, language: language)
+        }.value
+        guard !Task.isCancelled, generation == rebuildGeneration else { return }
+        snapshot = next
     }
 
     /// Prefetch only a small window around the cells that are actually on
@@ -142,7 +156,7 @@ final class LumiPhotoTimelineModel: ObservableObject {
 }
 
 private enum LumiTimelineBuilder {
-    static func make(assets: [PHAsset], state: AppState) -> LumiTimelineSnapshot {
+    static func make(assets: [PHAsset], state: AppState, language: LumiLanguage) -> LumiTimelineSnapshot {
         var diaryByAsset: [String: [TimelineDiaryNote]] = [:]
         var diaryDays: [String: [TimelineCalendarDiaryItem]] = [:]
         var diaryCount = 0
@@ -178,11 +192,11 @@ private enum LumiTimelineBuilder {
         let ownNotes = state.photoNotes ?? [:]
         let calendar = LumiLogic.calendar
         let dateFormatter = DateFormatter()
-        dateFormatter.locale = Locale(identifier: LumiLocalization.current.localeIdentifier)
+        dateFormatter.locale = Locale(identifier: language.localeIdentifier)
         dateFormatter.dateStyle = .medium
         dateFormatter.timeStyle = .short
         let monthFormatter: DateFormatter?
-        if LumiLocalization.current == .en {
+        if language == .en {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US")
             formatter.dateFormat = "MMMM yyyy"
@@ -223,7 +237,8 @@ private enum LumiTimelineBuilder {
             let id = asset.localIdentifier
             allIndex[id] = index
             let date = asset.creationDate ?? Date()
-            let dateText = asset.creationDate.map { dateFormatter.string(from: $0) } ?? L10n("拍摄时间未知")
+            let dateText = asset.creationDate.map { dateFormatter.string(from: $0) }
+                ?? LumiLocalization.string("拍摄时间未知", language: language)
             let own = ownNotes[id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let diary = diaryByAsset[id] ?? []
             var summary: TimelineNoteSummary?
@@ -233,19 +248,19 @@ private enum LumiTimelineBuilder {
                 if !own.isEmpty {
                     text = own
                     source = diary.isEmpty
-                        ? L10n("照片备注")
-                        : L10nFormat("照片备注 · 另有 %lld 条来自日子的日记", diary.count)
+                        ? LumiLocalization.string("照片备注", language: language)
+                        : LumiLocalization.format("照片备注 · 另有 %lld 条来自日子的日记", language: language, diary.count)
                 } else {
                     text = diary.first?.text ?? ""
-                    source = L10nFormat("日子日记 · %@", diary.first?.eventTitle ?? "")
+                    source = LumiLocalization.format("日子日记 · %@", language: language, diary.first?.eventTitle ?? "")
                 }
                 summary = TimelineNoteSummary(text: text, source: source, diaryCount: diary.count)
             }
             var accessible = asset.creationDate.map { ", " + dateFormatter.string(from: $0) } ?? ""
             if let summary {
-                accessible += L10nFormat("，备注：%@", summary.text)
+                accessible += LumiLocalization.format("，备注：%@", language: language, summary.text)
             } else {
-                accessible += L10n("，还没有备注")
+                accessible += LumiLocalization.string("，还没有备注", language: language)
             }
             let item = TimelinePhotoItem(
                 asset: asset,
@@ -377,12 +392,12 @@ struct PhotoTimelineView: View {
         }
         .task {
             await model.refresh()
-            model.rebuild(from: store.state)
+            await model.rebuild(from: store.state)
             didLoadTimeline = true
         }
         .refreshable {
             await model.refresh()
-            model.rebuild(from: store.state)
+            await model.rebuild(from: store.state)
             didLoadTimeline = true
         }
         .onChange(of: store.state) { oldState, newState in
@@ -394,11 +409,11 @@ struct PhotoTimelineView: View {
             guard oldState.events != newState.events
                 || oldState.photoNotes != newState.photoNotes
                 || oldState.settings.language != newState.settings.language else { return }
-            model.rebuild(from: newState)
+            Task { await model.rebuild(from: newState) }
         }
         .onChange(of: tabActive) { _, active in
             if active {
-                model.rebuild(from: store.state)
+                Task { await model.rebuild(from: store.state) }
             } else {
                 model.resetPrefetch()
             }
@@ -613,7 +628,7 @@ struct PhotoTimelineView: View {
             Button("已经允许了，重新检查") {
                 Task {
                     await model.refresh()
-                    model.rebuild(from: store.state)
+                    await model.rebuild(from: store.state)
                     didLoadTimeline = true
                 }
             }

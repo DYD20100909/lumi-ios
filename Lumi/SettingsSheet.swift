@@ -394,8 +394,8 @@ struct SettingsSheet: View {
 
     private var dataCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionLabel("数据与备份", symbol: "externaldrive.fill")
-            Text("你的日子、待办、专注记录和设置只保存在这台 iPhone 上。导出一份备份，可以把这段拾光好好留住。")
+            sectionLabel("数据与 iCloud 备份", symbol: "externaldrive.fill")
+            Text("默认只保存在本机。点「导出 / iCloud 备份」，在系统分享面板选「存储到文件」→「iCloud Drive」，就能把备份存进你的 Apple ID 云端；换机后用「导入备份」从 iCloud Drive 取回。拾光不会索要你的 Apple ID 密码。")
                 .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
@@ -408,7 +408,7 @@ struct SettingsSheet: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "square.and.arrow.up")
-                    Text("导出备份")
+                    Text("导出 / iCloud 备份")
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(LumiTheme.font(size: 11, weight: .semibold))
@@ -555,7 +555,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v1.5.30 · 为 iOS 18 打造")
+            Text("v1.5.31 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

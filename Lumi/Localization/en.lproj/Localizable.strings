@@ -1056,4 +1056,22 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v1.5.30 · 为 iOS 18 打造" = "v1.5.30 · Made for iOS 18";
+"v1.5.31 · 为 iOS 18 打造" = "v1.5.31 · Made for iOS 18";
+
+"忘记密码？" = "Forgot passcode?";
+
+"重置整个应用以重新进入" = "Reset the entire app to get back in";
+
+"重置整个应用" = "Reset entire app";
+
+"无法找回锁屏密码。重置会清除这台 iPhone 上的所有日子、待办、专注记录、照片备注、聊天记录、API Key、锁屏密码和面容 ID，然后回到初始的拾光，无法撤销。" = "Your passcode can't be recovered. Resetting erases all days, to-dos, focus history, photo notes, chats, API key, passcode and Face ID from this iPhone, then returns Lumi to a fresh start. This can't be undone.";
+
+"无法清除锁屏密码，请稍后再试。" = "Couldn't clear the lock-screen passcode. Please try again.";
+
+"已重置拾光，可以重新开始了。" = "Lumi has been reset. You can start fresh now.";
+
+"数据与 iCloud 备份" = "Data & iCloud backup";
+
+"默认只保存在本机。点「导出 / iCloud 备份」，在系统分享面板选「存储到文件」→「iCloud Drive」，就能把备份存进你的 Apple ID 云端；换机后用「导入备份」从 iCloud Drive 取回。拾光不会索要你的 Apple ID 密码。" = "Saved on this iPhone by default. Tap “Export / iCloud Backup”, choose “Save to Files” → “iCloud Drive” in the iOS share sheet, and your backup goes to your Apple ID cloud. On a new phone, use “Import Backup” to pick it from iCloud Drive. Lumi never asks for your Apple ID password.";
+
+"导出 / iCloud 备份" = "Export / iCloud Backup";

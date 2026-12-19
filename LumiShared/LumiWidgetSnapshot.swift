@@ -185,9 +185,8 @@ enum LumiWidgetStore {
         guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
               let attributes = item as? [String: Any],
               let group = attributes[kSecAttrAccessGroup as String] as? String,
-              let team = group.split(separator: ".").first,
-              !team.isEmpty else { return nil }
-        return String(team)
+              !group.isEmpty else { return nil }
+        return group
     }
 
     /// Use the group iOS already selected for this signed target (Sideloadly's

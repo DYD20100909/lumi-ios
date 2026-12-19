@@ -297,7 +297,10 @@ struct AnalogClock: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: reduceMotion || paused)) { timeline in
+        // A small decorative clock does not need 24 full Canvas redraws per
+        // second. Matching the once-per-second text clock keeps the opening
+        // Home screen quiet and leaves the frame budget to scrolling.
+        TimelineView(.animation(minimumInterval: 1.0, paused: reduceMotion || paused)) { timeline in
             let shown = (reduceMotion || paused) ? date : timeline.date
             Canvas { context, size in
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)

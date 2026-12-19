@@ -125,7 +125,19 @@ enum LumiPhotoLibrary {
         if let cached = thumbnailCache.object(forKey: key as NSString) { return cached }
         let options = requestOptions(allowNetwork: allowNetwork)
         final class Gate {
-            var resumed = false
+            private let lock = NSLock()
+            private var resumed = false
+
+            /// PhotoKit may deliver a degraded and a final image from different
+            /// queues. Claiming the continuation under a lock makes sure it is
+            /// resumed exactly once even when those callbacks overlap.
+            func claim() -> Bool {
+                lock.lock()
+                defer { lock.unlock() }
+                if resumed { return false }
+                resumed = true
+                return true
+            }
         }
         let gate = Gate()
         let image: UIImage? = await withCheckedContinuation { continuation in
@@ -137,8 +149,7 @@ enum LumiPhotoLibrary {
             ) { result, info in
                 let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
                 if degraded && !(info?[PHImageCancelledKey] as? Bool ?? false) { return }
-                guard !gate.resumed else { return }
-                gate.resumed = true
+                guard gate.claim() else { return }
                 continuation.resume(returning: result)
             }
         }

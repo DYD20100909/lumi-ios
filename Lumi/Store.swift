@@ -1482,7 +1482,8 @@ final class LumiStore: ObservableObject {
         if state.settings.haptics { LumiFeedback.selection() }
     }
 
-    func resetAll() {
+    @discardableResult
+    func resetAll() -> Bool {
         let previousState = state
         state = Self.preparedState(LumiLogic.sampleState(), forceRebase: false)
         tab = .today
@@ -1493,7 +1494,7 @@ final class LumiStore: ObservableObject {
         guard save(creatingBackup: false) else {
             state = previousState
             showToast("重置没有写入本机，原数据仍然保留。", symbol: "exclamationmark.triangle.fill", error: true)
-            return
+            return false
         }
         let manager = FileManager.default
         try? manager.removeItem(at: backupURL)
@@ -1516,6 +1517,47 @@ final class LumiStore: ObservableObject {
         endLiveActivity()
         rescheduleEventNotifications()
         showToast("已恢复为最初的拾光。", symbol: "arrow.counterclockwise")
+        return true
+    }
+
+    /// Used by the lock screen's "Forgot passcode?" flow. Only a one-way hash
+    /// of a passcode is stored, so a forgotten passcode cannot be recovered.
+    /// The privacy-safe way back in is to erase everything and start over.
+    @discardableResult
+    func resetForForgottenPasscode() -> Bool {
+        guard resetAll() else { return false }
+        guard LumiPasscodeStore.clear() else {
+            showToast("无法清除锁屏密码，请稍后再试。", symbol: "exclamationmark.triangle.fill", error: true)
+            return false
+        }
+        passcodeEnabled = false
+        passcodeKind = .sixDigits
+        faceIDEnabled = false
+        isLocked = false
+        LumiKeychain.setAPIKey("")
+        aiKeyConfigured = false
+        aiMode = .local
+        aiMessages = []
+        aiPendingApproval = nil
+        aiError = nil
+        let defaults = UserDefaults.standard
+        for key in [
+            "LumiFaceIDEnabled", "LumiAIModeV1", "LumiAIHistoryV1",
+            "LumiAIDataConsentV1", "LumiAIShareEventsV1", "LumiAIShareTodosV1",
+            "LumiAISharePhotoNotesV1", "LumiAIShareSettingsV1",
+            "LumiTabScrollOffsetsV1", LumiTheme.accentDefaultsKey,
+            LumiTheme.fontDefaultsKey, Self.eventZoneDefaultsKey,
+        ] {
+            defaults.removeObject(forKey: key)
+        }
+        aiShareEvents = true
+        aiShareTodos = true
+        aiSharePhotoNotes = true
+        aiShareSettings = true
+        LumiTheme.setAccentHex("")
+        LumiTheme.setFontChoice(.system)
+        showToast("已重置拾光，可以重新开始了。", symbol: "arrow.counterclockwise")
+        return true
     }
 
     // MARK: - Notifications

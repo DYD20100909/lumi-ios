@@ -14,6 +14,18 @@ enum LumiLocalization {
     }
 
     static var bundle: Bundle { bundle(for: current) }
+
+    /// Thread-safe localization for work that runs off the main actor (such
+    /// as building the photo timeline). The caller captures `language` on the
+    /// main actor instead of racing on the mutable `current` value.
+    static func string(_ key: String, language: LumiLanguage) -> String {
+        NSLocalizedString(key, tableName: nil, bundle: bundle(for: language), value: key, comment: "")
+    }
+
+    static func format(_ key: String, language: LumiLanguage, _ arguments: CVarArg...) -> String {
+        let format = string(key, language: language)
+        return String(format: format, locale: Locale(identifier: language.localeIdentifier), arguments: arguments)
+    }
 }
 
 func L10n(_ key: String) -> String {
