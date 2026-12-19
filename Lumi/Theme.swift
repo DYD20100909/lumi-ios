@@ -44,6 +44,10 @@ enum LumiTheme {
 
     static func setAccentHex(_ hex: String) {
         let value = hex.isEmpty ? defaultAccentHex : hex
+        // state.didSet calls this on every tiny change (timer finish, todo
+        // checkbox, toasts). Skip rebuilding the whole semantic palette and
+        // writing defaults when the accent did not actually change.
+        guard value != cachedAccentHex else { return }
         cachedAccentHex = value
         UserDefaults.standard.set(value, forKey: accentDefaultsKey)
         rebuildAccentCache()
@@ -139,6 +143,7 @@ enum LumiTheme {
     private static var cachedFontNames: [LumiFontChoice: String] = [:]
 
     static func setFontChoice(_ choice: LumiFontChoice) {
+        guard choice != cachedFontChoice else { return }
         cachedFontChoice = choice
         UserDefaults.standard.set(choice.rawValue, forKey: fontDefaultsKey)
     }

@@ -120,21 +120,23 @@ struct TodayView: View {
 
 private struct TodayGreeting: View {
     @EnvironmentObject private var store: LumiStore
-    @EnvironmentObject private var clock: LumiClock
 
     var body: some View {
-        let date = clock.now.addingTimeInterval(store.state.online.clockOffset)
-        VStack(alignment: .leading, spacing: 4) {
-            Text(LumiLogic.greeting(date))
-                .font(LumiTheme.font(size: 28, weight: .bold, design: .rounded))
-                .tracking(-0.65)
-                .foregroundStyle(.primary)
-            HStack(spacing: 5) {
-                LiveDot()
-                Text(LumiLogic.cnDate(date, includeYear: true, includeWeekday: true))
-                    .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
-                    .tracking(0.15)
-                    .foregroundStyle(LumiTheme.secondaryLabel)
+        // Greeting only needs minute-level freshness, not the live seconds feed.
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let date = context.date.addingTimeInterval(store.state.online.clockOffset)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(LumiLogic.greeting(date))
+                    .font(LumiTheme.font(size: 28, weight: .bold, design: .rounded))
+                    .tracking(-0.65)
+                    .foregroundStyle(.primary)
+                HStack(spacing: 5) {
+                    LiveDot()
+                    Text(LumiLogic.cnDate(date, includeYear: true, includeWeekday: true))
+                        .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
+                        .tracking(0.15)
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -439,12 +441,20 @@ struct AnalogClock: View {
 
 struct CheerBanner: View {
     @EnvironmentObject private var store: LumiStore
-    @EnvironmentObject private var clock: LumiClock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let text = store.cheer(at: clock.now.addingTimeInterval(store.state.online.clockOffset))
-        HStack(spacing: 9) {
+        // The encouragement changes every 16 seconds, not every second. A
+        // dedicated periodic timeline keeps this row from re-evaluating with
+        // the live seconds clock while still rotating on the original cadence.
+        TimelineView(.periodic(from: .now, by: 16)) { context in
+            content(at: context.date.addingTimeInterval(store.state.online.clockOffset))
+        }
+    }
+
+    private func content(at date: Date) -> some View {
+        let text = store.cheer(at: date)
+        return HStack(spacing: 9) {
             Image(systemName: "sparkles")
                 .font(LumiTheme.font(size: 14, weight: .semibold))
                 .foregroundStyle(LumiTheme.accentForeground)

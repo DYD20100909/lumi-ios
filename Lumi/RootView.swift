@@ -199,7 +199,6 @@ struct RootView: View {
 
 struct TopBar: View {
     @EnvironmentObject private var store: LumiStore
-    @EnvironmentObject private var clock: LumiClock
     @Environment(\.colorScheme) private var hostColorScheme
     @Binding var showSettings: Bool
     @State private var showAIChat = false
@@ -219,24 +218,8 @@ struct TopBar: View {
             Spacer(minLength: 6)
 
             if store.state.timer.running {
-                Button {
-                    store.select(.focus)
-                } label: {
-                    HStack(spacing: 5) {
-                        LiveDot(color: store.state.timer.mode.colors[0])
-                        Text(LumiLogic.clockString(store.currentRemaining(at: clock.now)))
-                            .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(store.state.timer.mode.colors[0])
-                    .padding(.horizontal, 10)
-                    .frame(height: 36)
-                    .background(Capsule().fill(store.state.timer.mode.colors[0].opacity(0.12)))
-                    .overlay(Capsule().strokeBorder(store.state.timer.mode.colors[0].opacity(0.20), lineWidth: 0.8))
-                }
-                .buttonStyle(LumiPressStyle())
-                .accessibilityLabel("计时进行中，点击回到专注")
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                TopBarTimerBadge()
+                    .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
 
             Button {
@@ -307,6 +290,35 @@ struct TopBar: View {
         case .light: return .light
         case .system: return hostColorScheme
         }
+    }
+}
+
+/// Isolates the once-per-second clock subscription to the tiny timer badge.
+/// TopBar itself no longer re-evaluates every second while no focus timer is
+/// running, which keeps button hit-testing and the top navigation stable.
+private struct TopBarTimerBadge: View {
+    @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
+
+    var body: some View {
+        let color = store.state.timer.mode.colors[0]
+        Button {
+            store.select(.focus)
+        } label: {
+            HStack(spacing: 5) {
+                LiveDot(color: color)
+                Text(LumiLogic.clockString(store.currentRemaining(at: clock.now)))
+                    .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            }
+            .foregroundStyle(color)
+            .padding(.horizontal, 10)
+            .frame(height: 36)
+            .background(Capsule().fill(color.opacity(0.12)))
+            .overlay(Capsule().strokeBorder(color.opacity(0.20), lineWidth: 0.8))
+        }
+        .buttonStyle(LumiPressStyle())
+        .accessibilityLabel("计时进行中，点击回到专注")
     }
 }
 

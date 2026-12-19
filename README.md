@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.2（build 57）
+> 版本：2.3（build 58）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,14 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.3（build 58）· 点击延迟与帧预算第二轮复审
+
+- **解除「每秒重算整页」的隐藏链路**：TopBar 原来持有 `@EnvironmentObject clock`，即使专注计时没运行也会因 `LumiClock` 每秒变化重新求值；现在拆出只供运行中计时器使用的 `TopBarTimerBadge`，TopBar 本身不再订阅时钟。`TodayGreeting` 改 `TimelineView(.periodic(by: 60))`，`CheerBanner` 改 16 秒 periodic（与文案切换节奏一致）。订阅每秒时钟的 leaf 从 9 个降到 7 个，首页三个贵组件不再每秒连带重算。
+- **避免每次状态变化重刷颜色 / 字体**：`LumiTheme.setAccentHex` / `setFontChoice` 增加同值 early return，不再在每次 todo、toast、timer 状态变化时重建整组语义色并重复写 UserDefaults。
+- **交互 / 动效复审**：按 Apple Design 的 response、interruptibility、reduced motion、frame budget 四项复核所有按钮与展开收起；按压即时反馈仍是 160ms 零 bounce `LumiMotion.press`，tab / numeric / toast / modal 令牌未变。Clock 60 fps 仍在启动 splash 后启动；时间轴后台构建、PhotoKit 并发闸门、NSCache 上限、触感预热也继续保留。按钮点击路径上移除了可避免的布局与对象失效工作，没有改写原本正确的模态、数字过渡和 Reduce Motion 语义。
+
+**验证（2.3）**：`verify-15.py` **390 checks / 0 errors**（en 1036 / zh-Hant 1036 keys）；GitHub Actions / IPA 回执待构建后回填；App 与 Widget 均 **2.3 / build 58**。
+
 ### 2.2（build 57）· 每日一句、逾期 5 分钟提醒与未办数量
 
 - **每日一句**：设置 →「触感与反馈」新增独立开关（默认开，受「消息提醒」总开关与系统通知权限约束）。每天 **08:30** 推送一条来自本地 `LumiCopy.quotes` 的文案，按 **周一到周日 7 条 repeating weekday 通知** 轮换；无需每天打开 App，也不依赖网络。文案根据下一触发日 + 用户 `quoteShift` 选择。
@@ -31,7 +39,7 @@
 - **通知预算重排**：每天文案占 7 个槽位、事件仍最多 42 条；所有待办提醒（提前 / 到点 / 逾期）在 requests 总数 63 以内（+1 专注计时 = 64 上限）。若 Apple 日历同步开启，提前 10 分钟与到点提醒由 Apple 日历负责，拾光的本地待办只保留逾期汇总；关闭同步时恢复本地提前 / 到点提醒。本地通知的备注摘要、重要待办 `.timeSensitive` 和触感预热保持 2.1 的改动。
 - 自定义重置（忘记密码）会同时关闭日历同步、移除 Lumi 专属日历中的待办事件，并把每日一句恢复默认开；普通设置「重置所有数据」保留日历同步开关并自动重算。
 
-**验证（2.2）**：`verify-15.py` **388 checks / 0 errors**（en 1036 / zh-Hant 1036 keys）；GitHub Actions / IPA 记录见交付文件与构建回执；App 与 Widget 均 **2.2 / build 57**。
+**验证（2.2）**：`verify-15.py` **388 checks / 0 errors**（en 1036 / zh-Hant 1036 keys）；GitHub Actions run `50506912765`（commit `05624ce` → 远程 `b7f136c7`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.2 / build 57**；IPA 3,797,892 bytes，SHA-256 `1B0FA23E63FE16768E9FE54745DCA1C82EF67E7EBE90AB4C5865E0D920995A28`。已通过 Sideloadly 覆盖安装到真机（2.2 / build 57）。每日一句/逾期通知的实际送达时间与 Apple 日历首次权限弹窗仍待用户真机确认。
 
 ### 2.1（build 56）· Apple 日历待办同步、提醒与触感收尾
 
