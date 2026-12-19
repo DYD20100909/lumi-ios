@@ -30,7 +30,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.lumi.moments
         PRODUCT_NAME: Lumi
         MARKETING_VERSION: "1.5.28"
-        CURRENT_PROJECT_VERSION: "42"
+        CURRENT_PROJECT_VERSION: "43"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Lumi/Info.plist
         CODE_SIGN_ENTITLEMENTS: Lumi/Lumi.entitlements
@@ -64,7 +64,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.lumi.moments.widgets
         PRODUCT_NAME: LumiWidgets
         MARKETING_VERSION: "1.5.28"
-        CURRENT_PROJECT_VERSION: "42"
+        CURRENT_PROJECT_VERSION: "43"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: LumiWidgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: LumiWidgets/LumiWidgets.entitlements

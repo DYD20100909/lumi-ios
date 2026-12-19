@@ -1037,7 +1037,7 @@ struct ToolsListView: View {
                 }.buttonStyle(LumiPressStyle(scale: 0.985))
             }
             .padding(20)
-            .padding(.bottom, 96)
+                .padding(.bottom, 16)
         }
         .lumiScrollMemory(scrollKey)
         .background(LumiTheme.background.ignoresSafeArea())
@@ -1073,6 +1073,13 @@ struct ToolsTabView: View {
             ToolsListView(showsHeading: false, scrollKey: "tools")
                 .navigationTitle("小工具")
                 .navigationBarTitleDisplayMode(.inline)
+        }
+        // The floating tab bar overlays the tab's content. Reserve its height
+        // as a real bottom safe-area inset so pushed pages (Event Library,
+        // Milestones, Date Calculator, Album...) can scroll their last row
+        // and scroll indicator fully above the bar.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: 84).allowsHitTesting(false)
         }
     }
 }
