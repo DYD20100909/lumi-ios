@@ -7,18 +7,17 @@ struct SettingsSheet: View {
     @State private var confirmReset = false
     @State private var exportShare: ExportShareItem?
 
+    private enum Section: Int, CaseIterable {
+        case appearance, language, feedback, privacy, widgets, data, online, about
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
-                    appearanceCard
-                    languageCard
-                    feedbackCard
-                    privacyCard
-                    widgetsCard
-                    dataCard
-                    onlineCard
-                    aboutCard
+                    ForEach(Section.allCases, id: \.self) { section in
+                        sectionView(section)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
@@ -45,6 +44,23 @@ struct SettingsSheet: View {
         }
         .sheet(item: $exportShare) { item in
             LumiExportActivityView(url: item.url)
+        }
+    }
+
+    /// Build each card inside ForEach so LazyVStack can instantiate only the
+    /// cards that are actually on screen. Directly listing eight computed
+    /// properties in the stack evaluated every card's body (including the old
+    /// export encoding) on every Settings body pass.
+    @ViewBuilder private func sectionView(_ section: Section) -> some View {
+        switch section {
+        case .appearance: appearanceCard
+        case .language: languageCard
+        case .feedback: feedbackCard
+        case .privacy: privacyCard
+        case .widgets: widgetsCard
+        case .data: dataCard
+        case .online: onlineCard
+        case .about: aboutCard
         }
     }
 
@@ -459,7 +475,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.19 · 为 iOS 18 打造")
+                    Text("v1.5.20 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

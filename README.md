@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：1.5.19（设置页滚动卡帧修复，build 33）
+> 版本：1.5.20（设置页卡片真正惰性构建，build 34）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,7 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+- **1.5.20 设置页懒加载再进一步**：Settings 的八张卡以前直接列在 `LazyVStack` 里（`appearanceCard; languageCard; ...`），这些 computed property 在父 body 构造时就会全部求值，`LazyVStack` 的懒加载帮不上。现在改成 `ForEach(Section.allCases) { sectionView($0) }` + `@ViewBuilder` switch，卡片只在真正进入屏幕时才求值，减少打开与滚动时的主线程开销。静态回归加入 Section/ForEach 契约检查。
 - **1.5.19 设置页滚动卡帧修复**：`dataCard` 以前在 body 里 `if let url = store.exportFileURL()`，每次设置页 body 求值都会同步 JSON pretty-print + sorted keys 整份状态并写临时文件（LazyVStack 未滚到也会构造卡片闭包），状态大时卡主线程。现在导出改为点击「导出备份」时才生成，生成后弹系统 `UIActivityViewController` 分享；临时文件 JSON 用紧凑编码。另一个卡帧源是 `LumiInterfaceStyleBridge.updateUIViewController` 每次 SwiftUI 更新都强制 `top.view.layoutIfNeeded()`：现在 `setStyle` 只在 style 真变化时设置 override，并去掉同步强布局。
 - **1.5.18 桌面小组件：在 App 里直接选要显示的日子**：设置 →「选择小组件显示的日子」新增独立选日页。「那一天」可设一个默认日子（横向小胶囊，不选则自动选最近未过的倒数日 / 纪念日）；「日子清单」可多选最多 5 个（中号显示前 3 个，大号前 5 个），选择会写入 AppState 与 App Group snapshot，widget provider 直接按选择的顺序显示；桌面长按单个组件 →「编辑小组件」的每实例配置仍然生效并优先于 App 默认值。App 启动时 `LumiStore` 会主动刷新一次 Widget snapshot（避免更新后未改数据时组件仍显示占位）。WidgetGuide 也有入口。
 - **1.5.17 照片双指捏合 / 双击放大修复**：`ZoomablePhotoScrollView` 原来只在 SwiftUI 的 `updateUIView` 里设置图片框和 `contentSize`；全屏 cover 首次布局时 bounds 可能还是 zero，之后 bounds 到位却没有再触发 `updateUIView`，导致 `UIImageView` 仍按原图像素尺寸摆放、UIScrollView 的缩放基本失效。新增 `ZoomingImageScrollView` 子类，在 UIKit 的 `layoutSubviews` 里拿到真实全屏尺寸后再把 zoom view 的 frame / contentSize / 居中 inset 配好；`updateUIView` 与布局回调共用同一套幂等初始化。`viewForZooming`、6× 最大缩放、双击 2.6× / 再双击归位、惯性拖动与边缘回弹保持不变。静态回归增加 UIKit 布局生命周期断言。
