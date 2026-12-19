@@ -932,7 +932,7 @@ struct AIChatSheet: View {
                 if value.count > 4000 {
                     draft = String(value.prefix(4000))
                     draftNotice = "消息最多 4000 字，已保留前 4000 字（尚未发送）。"
-                } else if draftNotice != nil {
+                } else if draftNotice != nil, value.count < 3900 {
                     draftNotice = nil
                 }
             }
