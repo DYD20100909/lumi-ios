@@ -25,9 +25,9 @@ enum LumiPhotoLibrary {
     private static let manager = PHCachingImageManager()
 
     static func requestAccessIfNeeded() async -> PHAuthorizationStatus {
-        let status = PHPhotoLibrary.authorizationStatus(for: .readOnly)
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         if status == .notDetermined {
-            return await PHPhotoLibrary.requestAuthorization(for: .readOnly)
+            return await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         }
         return status
     }

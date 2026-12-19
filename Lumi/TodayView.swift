@@ -178,7 +178,7 @@ struct NowCard: View {
         let minute = cal.component(.minute, from: date)
         let hm = String(format: "%02d:%02d", cal.component(.hour, from: date), minute)
 
-        HStack(spacing: 14) {
+        return HStack(spacing: 14) {
             AnalogClock(date: date, paused: store.isSettingsPresented)
                 .frame(width: 64, height: 64)
             VStack(alignment: .leading, spacing: 4) {
@@ -262,10 +262,10 @@ struct NowCard: View {
     }
 
     private var clockNote: String {
-        guard store.state.online.clockSyncedAt != nil else { return "联网可校准此刻" }
+        guard store.state.online.clockSyncedAt != nil else { return L10n("联网可校准此刻") }
         let offset = store.state.online.clockOffset
         let sign = offset >= 0 ? "+" : "−"
-        return "本机时钟偏差 " + sign + String(format: "%.2f", abs(offset)) + " 秒"
+        return L10nFormat("本机时钟偏差 %@ 秒", sign + String(format: "%.2f", abs(offset)))
     }
 }
 
@@ -569,19 +569,19 @@ struct HeroCard: View {
     private var eyebrow: String {
         if event.kind == .anniversary {
             switch moment.state {
-            case .anniversaryToday: return "今天，值得好好纪念"
-            case .anniversaryNotStarted: return "一个尚未开始的故事"
-            default: return moment.years > 0 ? "下一场纪念 · \(moment.years) 周年" : "下一场纪念"
+            case .anniversaryToday: return L10n("今天，值得好好纪念")
+            case .anniversaryNotStarted: return L10n("一个尚未开始的故事")
+            default: return moment.years > 0 ? L10nFormat("下一场纪念 · %lld 周年", moment.years) : L10n("下一场纪念")
             }
         }
-        return moment.state == .passed ? "已经抵达的日子" : "下一件值得期待的事"
+        return L10n(moment.state == .passed ? "已经抵达的日子" : "下一件值得期待的事")
     }
 
     private var prefix: String {
         switch moment.state {
-        case .passed: return moment.days > 0 ? "已过" : "已抵达"
-        case .anniversaryToday: return "今天"
-        default: return moment.days > 0 ? "还有" : "就在眼前"
+        case .passed: return L10n(moment.days > 0 ? "已过" : "已抵达")
+        case .anniversaryToday: return L10n("今天")
+        default: return L10n(moment.days > 0 ? "还有" : "就在眼前")
         }
     }
 
@@ -591,7 +591,7 @@ struct HeroCard: View {
 
     private var dateText: String {
         if moment.state == .anniversaryToday {
-            return "始于 " + LumiLogic.cnDate(event.date, includeYear: true)
+            return L10nFormat("始于 %@", LumiLogic.cnDate(event.date, includeYear: true))
         }
         return LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: true)
     }

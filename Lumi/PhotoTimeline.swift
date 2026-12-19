@@ -16,7 +16,7 @@ struct TimelinePhotoMonth: Identifiable {
 @MainActor
 final class LumiPhotoTimelineModel: ObservableObject {
     @Published var assets: [PHAsset] = []
-    @Published var status: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readOnly)
+    @Published var status: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @Published var isLoading = false
 
     func refresh() async {
