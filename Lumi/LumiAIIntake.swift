@@ -60,6 +60,11 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.taskHint = .dictation
+        // Prefer on-device dictation when the installed recognizer supports
+        // it, so speech does not silently leave the phone.
+        if speechRecognizer.supportsOnDeviceRecognition {
+            request.requiresOnDeviceRecognition = true
+        }
         self.request = request
         do {
             let session = AVAudioSession.sharedInstance()

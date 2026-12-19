@@ -418,13 +418,21 @@ extension LumiStore {
 
     /// Resolve a day by UUID first and fall back to an exact title match.
     func aiResolveEvent(_ args: [String: Any]) -> (index: Int, event: DayEvent)? {
-        if let raw = args["event_id"] as? String, let id = UUID(uuidString: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
-           let index = state.events.firstIndex(where: { $0.id == id }) {
+        // A stale event_id must fail instead of silently falling through to a
+        // different same-titled day. Title lookup is only allowed when no ID
+        // field was supplied, and only when the match is unique.
+        if let rawID = args["event_id"] as? String {
+            let cleaned = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty, let id = UUID(uuidString: cleaned),
+                  let index = state.events.firstIndex(where: { $0.id == id }) else { return nil }
             return (index, state.events[index])
         }
-        if let title = aiTrimmed(args["or_title"]), !title.isEmpty,
-           let index = state.events.firstIndex(where: { $0.title.localizedCaseInsensitiveCompare(title) == .orderedSame }) {
-            return (index, state.events[index])
+        if let title = aiTrimmed(args["or_title"]), !title.isEmpty {
+            let matches = state.events.enumerated().filter {
+                $0.element.title.localizedCaseInsensitiveCompare(title) == .orderedSame
+            }
+            guard matches.count == 1, let match = matches.first else { return nil }
+            return (match.offset, match.element)
         }
         return nil
     }
@@ -714,7 +722,9 @@ extension LumiStore {
         event.note = String((args["note"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
         event.category = category
         event.strongReminder = args["strong_reminder"] as? Bool ?? false
-        event.annual = args["annual"] as? Bool ?? false
+        // Annual repeat is a countdown-only concept; never store a misleading
+        // annual=true on an anniversary.
+        event.annual = type == .countdown ? (args["annual"] as? Bool ?? false) : false
         event.customColorHex = customHex
         saveEvent(event, isNew: true)
         guard let created = state.events.last else {
@@ -837,10 +847,17 @@ extension LumiStore {
         }
         if let value = args["annual"] as? Bool {
             touched = true
+            guard !(value && event.kind == .anniversary) else {
+                return .failure("只有倒数日可以每年重复；纪念日不需要这个开关。")
+            }
             if (event.annual ?? false) != value {
                 changes.append("每年重复")
                 event.annual = value
             }
+        }
+        if event.kind == .anniversary, event.annual == true {
+            event.annual = false
+            if !changes.contains("每年重复") { changes.append("每年重复") }
         }
         guard touched else { return .failure("没有提供要修改的字段。") }
         return .success(event, changes)
@@ -1363,21 +1380,34 @@ extension LumiStore {
     // MARK: - Date helpers
 
     private func aiParseDayOnly(_ value: String) -> Date? {
-        let parts = value.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
+        let rawParts = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard rawParts.count == 3, rawParts[0].count == 4, rawParts[1].count == 2, rawParts[2].count == 2,
+              rawParts.allSatisfy({ part in part.allSatisfy({ $0.isASCII && $0.isNumber }) }),
+              let year = Int(rawParts[0]), let month = Int(rawParts[1]), let day = Int(rawParts[2]) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        guard let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return nil }
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else { return nil }
         let check = calendar.dateComponents([.year, .month, .day], from: date)
-        guard check.year == parts[0], check.month == parts[1], check.day == parts[2] else { return nil }
+        guard check.year == year, check.month == month, check.day == day else { return nil }
         return date
     }
 
     private func aiParseDate(_ dateValue: String, time timeValue: String) -> Date? {
         guard let day = aiParseDayOnly(dateValue) else { return nil }
-        let timeParts = timeValue.split(separator: ":").compactMap { Int($0) }
-        let hour = timeParts.count >= 1 ? timeParts[0] : 0
-        let minute = timeParts.count >= 2 ? timeParts[1] : 0
+        let trimmedTime = timeValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hour: Int
+        let minute: Int
+        if trimmedTime.isEmpty {
+            hour = 0
+            minute = 0
+        } else {
+            let parts = trimmedTime.split(separator: ":", omittingEmptySubsequences: false)
+            guard parts.count == 2, parts[0].count == 2, parts[1].count == 2,
+                  parts.allSatisfy({ part in part.allSatisfy({ $0.isASCII && $0.isNumber }) }),
+                  let parsedHour = Int(parts[0]), let parsedMinute = Int(parts[1]) else { return nil }
+            hour = parsedHour
+            minute = parsedMinute
+        }
         guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }
         let calendar = LumiLogic.calendar
         var components = calendar.dateComponents([.year, .month, .day], from: day)

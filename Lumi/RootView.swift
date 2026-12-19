@@ -153,7 +153,8 @@ struct RootView: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.28)) {
                 showSplash = false
             }
-            await store.verifyClockIfNeeded()
+            // Network clock verification is opt-in via the "联网校时" button;
+            // launching the app no longer contacts third-party time services.
         }
     }
 

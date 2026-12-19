@@ -368,6 +368,16 @@ check("state.settings.language = language\n        LumiLocalization.current = la
 check("let total = timer.totalDuration > 0 ? timer.totalDuration : LumiLogic.duration(for: mode, settings: store.state.settings)" in focus, "P1: paused focus card uses the round's saved total after settings duration changes")
 check("@State private var loadingKey = \"\"" in theme and "guard !Task.isCancelled, loadingKey == key else { return }" in theme, "P1: recycled async image tasks cannot publish an old photo into a new row")
 
+# --- 1.5.24 second pass: AI safety, speech and privacy -----------------------
+ai_tools = (APP / "LumiAITools.swift").read_text(encoding="utf-8")
+ai_intake = (APP / "LumiAIIntake.swift").read_text(encoding="utf-8")
+check("if let rawID = args[\"event_id\"] as? String" in ai_tools and "guard matches.count == 1" in ai_tools and "let matches = state.events.enumerated().filter" in ai_tools, "P1: AI event lookup rejects stale IDs and ambiguous same-titled days")
+check("rawParts.allSatisfy({ part in part.allSatisfy({ $0.isASCII && $0.isNumber }) })" in ai_tools and "parts.count == 2, parts[0].count == 2, parts[1].count == 2" in ai_tools and "let parts = value.split(separator: \"-\").compactMap" not in ai_tools, "P1: AI date/time parser accepts only strict YYYY-MM-DD and HH:MM")
+check("event.annual = type == .countdown ?" in ai_tools and "只有倒数日可以每年重复" in ai_tools and "if event.kind == .anniversary, event.annual == true" in ai_tools, "P1: AI event writes never leave annual=true on anniversaries")
+check("speechRecognizer.supportsOnDeviceRecognition" in ai_intake and "request.requiresOnDeviceRecognition = true" in ai_intake, "P1: dictation requests on-device recognition when supported")
+check("await store.verifyClockIfNeeded()" not in root and "Network clock verification is opt-in" in root, "P1: launch no longer automatically contacts third-party clock servers")
+check("<key>UIApplicationSupportsMultipleScenes</key>" in (APP / "Info.plist").read_text(encoding="utf-8") and "\t\t<false/>\n\t\t<key>UISceneConfigurations</key>" in (APP / "Info.plist").read_text(encoding="utf-8"), "P1: multi-window scene support is disabled for the single-file state store")
+
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")
 if errors:
