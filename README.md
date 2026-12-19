@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.3（build 58）
+> 版本：2.4（build 59）
 
 ## 已实现的 iOS 功能
 
@@ -24,13 +24,22 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.4（build 59）· 备份导入卡死 / 导不进去修复
+
+- 用户反馈「导入备份会很卡，导入不出去，导入不进去」。原 `handleBackupImport` 在文件选择回调的主线程上直接 `Data(contentsOf:)` 读文件、`JSONDecoder` 解析完整 AppState + Base64 照片 + AI 历史，并对照片备注做 PhotoKit 校验。照片多 / iCloud Drive 尚未下载时主线程长时间阻塞，轻则卡帧重则看门狗重启。
+- `SettingsSheet` 现在：选择文件后立刻显示「正在读取备份…」和 ProgressView；用 `Task.detached(priority: .userInitiated)` + `NSFileCoordinator.coordinate(readingItemAt:)` 读取（iCloud 项先 `startDownloadingUbiquitousItem`）；再在后台用 `LumiStore.decodeBackup` 解码 / 校验；只在主线程拿回确认弹窗。`decodeBackup`、`isValidImportedState`、`removeUnavailableSystemPhotos` 都改为 `nonisolated static`，可安全从后台调用。完整包和旧版 raw AppState JSON 都支持。
+- 重活期间禁用导入按钮，避免重复触发；读完 / 解码失败仍提示原错误，并新增 `NSLog`（仅计数 / 阶段，不含备份内容）如 `LumiBackup: read X bytes`、`decoded package=… photos=… skippedNotes=…`，下一次真机复现可直接抓设备日志确认卡在哪一步。
+- 文件读入 / 解码仍用 `mappedIfSafe`，备份上限 200 MB、照片名安全校验、找不到系统照片的照片备注跳过等规则不变。
+
+**验证（2.4）**：`verify-15.py` **391 checks / 0 errors**（en 1037 / zh-Hant 1037 keys）；GitHub Actions / IPA 回执待构建后回填；App 与 Widget 均 **2.4 / build 59**。
+
 ### 2.3（build 58）· 点击延迟与帧预算第二轮复审
 
 - **解除「每秒重算整页」的隐藏链路**：TopBar 原来持有 `@EnvironmentObject clock`，即使专注计时没运行也会因 `LumiClock` 每秒变化重新求值；现在拆出只供运行中计时器使用的 `TopBarTimerBadge`，TopBar 本身不再订阅时钟。`TodayGreeting` 改 `TimelineView(.periodic(by: 60))`，`CheerBanner` 改 16 秒 periodic（与文案切换节奏一致）。订阅每秒时钟的 leaf 从 9 个降到 7 个，首页三个贵组件不再每秒连带重算。
 - **避免每次状态变化重刷颜色 / 字体**：`LumiTheme.setAccentHex` / `setFontChoice` 增加同值 early return，不再在每次 todo、toast、timer 状态变化时重建整组语义色并重复写 UserDefaults。
 - **交互 / 动效复审**：按 Apple Design 的 response、interruptibility、reduced motion、frame budget 四项复核所有按钮与展开收起；按压即时反馈仍是 160ms 零 bounce `LumiMotion.press`，tab / numeric / toast / modal 令牌未变。Clock 60 fps 仍在启动 splash 后启动；时间轴后台构建、PhotoKit 并发闸门、NSCache 上限、触感预热也继续保留。按钮点击路径上移除了可避免的布局与对象失效工作，没有改写原本正确的模态、数字过渡和 Reduce Motion 语义。
 
-**验证（2.3）**：`verify-15.py` **390 checks / 0 errors**（en 1036 / zh-Hant 1036 keys）；GitHub Actions / IPA 回执待构建后回填；App 与 Widget 均 **2.3 / build 58**。
+**验证（2.3）**：`verify-15.py` **390 checks / 0 errors**（en 1036 / zh-Hant 1036 keys）；GitHub Actions run `50507651655`（commit `7aaebf0` → 远程 `961bbf7d`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.3 / build 58**；IPA 3,801,180 bytes，SHA-256 `AE77D37C91B92190C9E6E21A3759A0F379DE84817BB9C3273BC6900ED1690749`。已通过 Sideloadly 覆盖安装到真机（2.3 / build 58）。
 
 ### 2.2（build 57）· 每日一句、逾期 5 分钟提醒与未办数量
 

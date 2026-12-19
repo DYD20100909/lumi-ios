@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>2.3</string>" in plist and "<string>58</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "2.3"' in project and 'CURRENT_PROJECT_VERSION: "58"' in project, "project.yml version/build is final")
-check("<string>2.3</string>" in widget_plist and "<string>58</string>" in widget_plist, "widget version/build matches app")
+check("<string>2.4</string>" in plist and "<string>59</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "2.4"' in project and 'CURRENT_PROJECT_VERSION: "59"' in project, "project.yml version/build is final")
+check("<string>2.4</string>" in widget_plist and "<string>59</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v2.3" in all_swift, "about page displays final version")
+check("v2.4" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -301,9 +301,10 @@ check("TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion
 check("数据与 iCloud 备份" in all_swift and "导出完整数据包" in all_swift and "完整数据包包含" in all_swift and "系统分享面板" in all_swift, "full-backup UI explains the working iCloud Drive path and local-photo inclusion")
 check("LumiBackupPackage" in all_swift and "formatName = \"lumi-ios-full-backup\"" in all_swift and "var photos: [String: Data]" in all_swift and "var ai: LumiBackupAISidecar?" in all_swift, "full backup envelope carries AppState, local photos and AI chat sidecar")
 check("LumiPhotoStore.allPhotos()" in all_swift and "LumiPhotoStore.writeImported(named: name, data: data)" in all_swift and "removeUnavailableSystemPhotos" in all_swift and "existingAssetIDs" in all_swift, "full backup exports local photo files and filters orphaned system-photo notes on import")
+check("nonisolated static func decodeBackup(_ data: Data) -> LumiBackupImport?" in all_swift and "private func readBackupFile(at url: URL) async -> Data?" in all_swift and "NSFileCoordinator().coordinate(readingItemAt: url" in all_swift and "Task.detached(priority: .userInitiated)" in all_swift and "isReadingBackup" in all_swift and "正在读取备份…" in all_swift, "backup files are read/decoded off the main actor with security scope and a file coordinator so slow iCloud reads cannot freeze the picker")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v2.3" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v2.4" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 

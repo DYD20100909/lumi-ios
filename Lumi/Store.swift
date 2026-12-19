@@ -218,11 +218,12 @@ final class LumiStore: ObservableObject {
     /// Decodes either the 1.5.33 full package (state + local photos + AI chat)
     /// or a legacy raw-AppState JSON. The actual replacement happens only
     /// after the view's explicit confirmation.
-    func decodeBackup(_ data: Data) -> LumiBackupImport? {
+    nonisolated static func decodeBackup(_ data: Data) -> LumiBackupImport? {
         guard data.count <= LumiBackupPackage.maximumFileBytes else { return nil }
         var importedState: AppState
         var photos: [String: Data] = [:]
         var ai: LumiBackupAISidecar?
+        var wasPackage = false
         if let package = try? JSONDecoder().decode(LumiBackupPackage.self, from: data) {
             guard package.format == LumiBackupPackage.formatName,
                   package.version == LumiBackupPackage.currentVersion,
@@ -234,15 +235,21 @@ final class LumiStore: ObservableObject {
             importedState = package.state
             photos = package.photos
             ai = package.ai
+            wasPackage = true
         } else if let legacy = try? JSONDecoder().decode(AppState.self, from: data) {
             importedState = legacy
         } else {
+            NSLog("LumiBackup: JSON did not decode as package or legacy state")
             return nil
         }
-        guard Self.isValidImportedState(importedState) else { return nil }
+        guard Self.isValidImportedState(importedState) else {
+            NSLog("LumiBackup: state validation rejected the backup")
+            return nil
+        }
         if let messages = ai?.messages, messages.count > 500 { return nil }
         var skippedPhotoNotes = 0
         Self.removeUnavailableSystemPhotos(from: &importedState, skippedPhotoNotes: &skippedPhotoNotes)
+        NSLog("LumiBackup: decoded package=%d photos=%ld skippedNotes=%ld", wasPackage ? 1 : 0, photos.count, skippedPhotoNotes)
         return LumiBackupImport(
             state: importedState,
             photos: photos,
@@ -256,7 +263,7 @@ final class LumiStore: ObservableObject {
     /// deleted) silently drop those orphaned notes instead of restoring
     /// invisible entries. A diary entry with prose keeps its text: only its
     /// dangling photo attachment is detached.
-    private static func removeUnavailableSystemPhotos(from state: inout AppState, skippedPhotoNotes: inout Int) {
+    nonisolated private static func removeUnavailableSystemPhotos(from state: inout AppState, skippedPhotoNotes: inout Int) {
         var identifiers = Set((state.photoNotes ?? [:]).keys)
         for event in state.events {
             for entry in event.entries ?? [] {
@@ -292,7 +299,7 @@ final class LumiStore: ObservableObject {
     /// views that assume positive timer ranges, unique IDs and non-negative
     /// statistics. This is deliberately conservative: ambiguous data is not
     /// silently "repaired" and written back over the person's backup.
-    private static func isValidImportedState(_ imported: AppState) -> Bool {
+    nonisolated private static func isValidImportedState(_ imported: AppState) -> Bool {
         func validDate(_ date: Date) -> Bool {
             let value = date.timeIntervalSince1970
             return value.isFinite && value >= -2_208_988_800 && value <= 10_413_792_000

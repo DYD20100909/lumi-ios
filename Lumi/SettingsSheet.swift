@@ -13,6 +13,7 @@ struct SettingsSheet: View {
     @State private var confirmReset = false
     @State private var exportShare: ExportShareItem?
     @State private var showBackupImporter = false
+    @State private var isReadingBackup = false
     @State private var pendingImport: PendingStateImport?
 
     private enum Section: Int, CaseIterable {
@@ -84,26 +85,63 @@ struct SettingsSheet: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                size > LumiBackupPackage.maximumFileBytes {
                 let megabytes = LumiBackupPackage.maximumFileBytes / (1024 * 1024)
                 store.showToast(L10nFormat("备份文件超过 %lld MB，无法作为拾光备份读取。", megabytes), symbol: "exclamationmark.triangle.fill", error: true)
                 return
             }
-            guard let data = try? Data(contentsOf: url) else {
-                store.showToast("没能读取这份备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
-                return
+            isReadingBackup = true
+            Task {
+                let data = await readBackupFile(at: url)
+                isReadingBackup = false
+                guard let data else {
+                    store.showToast("没能读取这份备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
+                    return
+                }
+                guard data.count <= LumiBackupPackage.maximumFileBytes else {
+                    let megabytes = LumiBackupPackage.maximumFileBytes / (1024 * 1024)
+                    store.showToast(L10nFormat("备份文件超过 %lld MB，无法作为拾光备份读取。", megabytes), symbol: "exclamationmark.triangle.fill", error: true)
+                    return
+                }
+                NSLog("LumiBackup: read %ld bytes", data.count)
+                // 5 MB of photos plus base64 can take long enough to drop
+                // frames. Read/resolve the file provider and decode the full
+                // package off the main actor; only publish the confirmation
+                // sheet back on the main actor.
+                let imported = await Task.detached(priority: .userInitiated) {
+                    LumiStore.decodeBackup(data)
+                }.value
+                guard let imported else {
+                    store.showToast("这个文件不是拾光导出的有效备份。", symbol: "exclamationmark.triangle.fill", error: true)
+                    return
+                }
+                pendingImport = PendingStateImport(backup: imported)
             }
-            guard let imported = store.decodeBackup(data) else {
-                store.showToast("这个文件不是拾光导出的有效备份。", symbol: "exclamationmark.triangle.fill", error: true)
-                return
-            }
-            pendingImport = PendingStateImport(backup: imported)
         case .failure:
             store.showToast("没能打开备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
         }
+    }
+
+    /// File-provider URLs (especially iCloud Drive) must be opened through a
+    /// security scope and a file coordinator. Reading/downloading a backup can
+    /// take seconds, so the whole operation runs off the main actor instead of
+    /// freezing the picker for the watchdog to kill.
+    private func readBackupFile(at url: URL) async -> Data? {
+        await Task.detached(priority: .userInitiated) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey]),
+               values.isUbiquitousItem == true {
+                try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+            }
+            var data: Data?
+            var coordinatorError: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinatorError) { availableURL in
+                data = try? Data(contentsOf: availableURL, options: .mappedIfSafe)
+            }
+            return data ?? (try? Data(contentsOf: url, options: .mappedIfSafe))
+        }.value
     }
 
     /// Build each card inside ForEach so LazyVStack can instantiate only the
@@ -447,11 +485,17 @@ struct SettingsSheet: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "square.and.arrow.down")
-                    Text("导入备份")
+                    Text(isReadingBackup ? L10n("正在读取备份…") : L10n("导入备份"))
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(LumiTheme.font(size: 11, weight: .semibold))
-                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                    if isReadingBackup {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(LumiTheme.accent)
+                    } else {
+                        Image(systemName: "chevron.right")
+                            .font(LumiTheme.font(size: 11, weight: .semibold))
+                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                    }
                 }
                 .font(LumiTheme.font(size: 14, weight: .semibold))
                 .foregroundStyle(.primary)
@@ -460,6 +504,7 @@ struct SettingsSheet: View {
                 .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.72)))
             }
             .buttonStyle(LumiPressStyle(scale: 0.985))
+            .disabled(isReadingBackup)
             Text("完整数据包包含：全部日子与日记、待办、专注记录、照片备注、设置、AI 对话，以及拾光保存在本机的照片副本。系统相册的原图不会打包；导入时如果找不到某条照片备注对应的系统照片，会自动跳过那条备注。锁屏密码、面容 ID 和 DeepSeek API Key 不包含在备份里。")
                 .font(LumiTheme.font(size: 10.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
@@ -613,7 +658,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v2.3 · 为 iOS 18 打造")
+            Text("v2.4 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
