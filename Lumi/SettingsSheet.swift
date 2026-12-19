@@ -16,7 +16,7 @@ struct SettingsSheet: View {
     @State private var pendingImport: PendingStateImport?
 
     private enum Section: Int, CaseIterable {
-        case appearance, language, feedback, privacy, widgets, data, online, about
+        case appearance, language, feedback, privacy, widgets, data, calendar, online, about
     }
 
     var body: some View {
@@ -118,6 +118,7 @@ struct SettingsSheet: View {
         case .privacy: privacyCard
         case .widgets: widgetsCard
         case .data: dataCard
+        case .calendar: calendarCard
         case .online: onlineCard
         case .about: aboutCard
         }
@@ -494,6 +495,43 @@ struct SettingsSheet: View {
         .lumiCard(corner: 24, padding: 18)
     }
 
+    /// Optional mirror into the system Calendar. The calendar and its alerts
+    /// are created only after the person turns this on and grants access.
+    private var calendarCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("Apple 日历", symbol: "calendar.badge.clock")
+            Toggle(isOn: Binding(
+                get: { store.todoCalendarEnabled },
+                set: { store.setTodoCalendarSyncEnabled($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("把待办写入 Apple 日历")
+                        .font(LumiTheme.font(size: 14, weight: .medium))
+                    Text("有截止时间且未完成的待办会写入独立日历「拾光 Lumi · 待办」，并由 Apple 日历在提前 10 分钟和到点时提醒。完成、删除或清空截止时间后会自动移除；不会改动你的其他日程。")
+                        .font(LumiTheme.font(size: 10.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(LumiTheme.accent)
+            if store.todoCalendarEnabled {
+                Label("已开启 · 打开 iPhone「日历」即可看到", systemImage: "calendar.badge.checkmark")
+                    .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                    .foregroundStyle(LumiTheme.accentForeground)
+            } else {
+                Text("首次开启会请求日历权限，只管理「拾光 Lumi · 待办」这一个日历。")
+                    .font(LumiTheme.font(size: 10.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("开启后，待办的提醒由 Apple 日历负责，拾光不再重复发同一条待办的本地通知；其他日子的提醒不受影响。")
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .lumiCard(corner: 24, padding: 18)
+    }
+
     private func toolRow(title: String, subtitle: String, symbol: String) -> some View {
         HStack(spacing: 11) {
             Image(systemName: symbol)
@@ -556,7 +594,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v1.5.35 · 为 iOS 18 打造")
+            Text("v2.1 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

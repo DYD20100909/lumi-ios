@@ -53,6 +53,8 @@ final class LumiStore: ObservableObject {
     @Published var passcodeEnabled = LumiPasscodeStore.isEnabled
     @Published var passcodeKind: LumiPasscodeKind = LumiPasscodeStore.kind
     @Published var faceIDEnabled = UserDefaults.standard.bool(forKey: "LumiFaceIDEnabled")
+    /// Optional Apple Calendar mirror for dated, unfinished to-dos.
+    @Published var todoCalendarEnabled = UserDefaults.standard.bool(forKey: "LumiTodoCalendarSyncEnabledV1")
     @Published var isLocked = false
     /// A one-time message shown after the app recovers from a corrupt or
     /// unreadable state.json. The original file is preserved beside it.
@@ -67,6 +69,8 @@ final class LumiStore: ObservableObject {
     private var aiApprovalContinuation: CheckedContinuation<Bool, Never>?
     private var clockTimer: Timer?
     private var pendingSaveTask: Task<Void, Never>?
+    private var todoCalendarSyncTask: Task<Void, Never>?
+    private var todoCalendarSyncGeneration = 0
     private var notificationTask: Task<Void, Never>?
     private var eventNotificationGeneration = 0
     private var toastTask: Task<Void, Never>?
@@ -142,6 +146,8 @@ final class LumiStore: ObservableObject {
         // until the user edits some app data.
         syncWidgetSnapshot()
         if languageWasUnset { save() }
+        if state.settings.haptics { LumiFeedback.prepare() }
+        if todoCalendarEnabled { scheduleTodoCalendarSync() }
     }
 
     /// First-launch language from the system preference list. Traditional
@@ -383,6 +389,7 @@ final class LumiStore: ObservableObject {
             }
         }
         rescheduleEventNotifications()
+        scheduleTodoCalendarSync()
         if imported.skippedPhotoNotes > 0 {
             showToast(L10nFormat("已从备份恢复，并跳过了 %lld 条找不到对应照片的照片备注。", imported.skippedPhotoNotes), symbol: "arrow.down.doc.fill")
         } else {
@@ -1200,6 +1207,7 @@ final class LumiStore: ObservableObject {
         state.todos = list
         if state.settings.haptics { LumiFeedback.success(enabled: true) }
         rescheduleEventNotifications()
+        scheduleTodoCalendarSync()
         return todo
     }
 
@@ -1217,6 +1225,7 @@ final class LumiStore: ObservableObject {
         state.todos = list
         if state.settings.haptics { LumiFeedback.selection() }
         rescheduleEventNotifications()
+        scheduleTodoCalendarSync()
     }
 
     func setTodoCompleted(_ id: UUID, completed: Bool) {
@@ -1231,6 +1240,7 @@ final class LumiStore: ObservableObject {
         }
         if completed { showToast("完成一件小事，也很好。", symbol: "checkmark.circle.fill") }
         rescheduleEventNotifications()
+        scheduleTodoCalendarSync()
     }
 
     func toggleTodo(_ id: UUID) {
@@ -1244,7 +1254,67 @@ final class LumiStore: ObservableObject {
         list.removeAll { $0.id == id }
         state.todos = list
         rescheduleEventNotifications()
+        scheduleTodoCalendarSync()
         showToast("这件待办已移除。", symbol: "trash.fill")
+    }
+
+    /// Called only from the Settings toggle. Turning the feature on asks for
+    /// full EventKit access and then mirrors every dated, unfinished to-do.
+    /// Turning it off removes only events in Lumi's dedicated calendar.
+    func setTodoCalendarSyncEnabled(_ enabled: Bool) {
+        guard enabled != todoCalendarEnabled else { return }
+        if enabled {
+            Task { [weak self] in
+                guard let self else { return }
+                let granted = await LumiTodoCalendarSync.requestAccess()
+                guard granted else {
+                    self.todoCalendarEnabled = false
+                    UserDefaults.standard.set(false, forKey: "LumiTodoCalendarSyncEnabledV1")
+                    self.showToast("没有获得 Apple 日历权限，待办不会写入。请到系统设置 → 隐私与安全性 → 日历里允许拾光。", symbol: "exclamationmark.triangle.fill", error: true)
+                    return
+                }
+                self.todoCalendarEnabled = true
+                UserDefaults.standard.set(true, forKey: "LumiTodoCalendarSyncEnabledV1")
+                if let outcome = LumiTodoCalendarSync.sync(todos: self.state.todos ?? []) {
+                    self.rescheduleEventNotifications()
+                    self.showToast(L10nFormat("已开启待办同步：%lld 条写入 Apple 日历「%@」。", outcome.synced, LumiTodoCalendarSync.calendarTitle), symbol: "calendar.badge.checkmark")
+                } else {
+                    self.todoCalendarEnabled = false
+                    UserDefaults.standard.set(false, forKey: "LumiTodoCalendarSyncEnabledV1")
+                    self.rescheduleEventNotifications()
+                    self.showToast("这次没能写入 Apple 日历，待办同步没有开启。请稍后再试。", symbol: "exclamationmark.triangle.fill", error: true)
+                }
+            }
+        } else {
+            todoCalendarEnabled = false
+            UserDefaults.standard.set(false, forKey: "LumiTodoCalendarSyncEnabledV1")
+            todoCalendarSyncGeneration += 1
+            todoCalendarSyncTask?.cancel()
+            if LumiTodoCalendarSync.removeAll() {
+                rescheduleEventNotifications()
+                showToast("已关闭待办同步，拾光写入 Apple 日历的待办已移除。", symbol: "calendar")
+            } else {
+                rescheduleEventNotifications()
+                showToast("已关闭待办同步。没能访问 Apple 日历，旧待办事件可能还在，请在系统日历里删除。", symbol: "exclamationmark.triangle.fill", error: true)
+            }
+        }
+    }
+
+    /// Coalesce a burst of todo edits into one EventKit pass. Only changes to
+    /// todos call this, so the clock ticking never touches the calendar.
+    private func scheduleTodoCalendarSync() {
+        guard todoCalendarEnabled else { return }
+        todoCalendarSyncGeneration += 1
+        let generation = todoCalendarSyncGeneration
+        todoCalendarSyncTask?.cancel()
+        todoCalendarSyncTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard let self, !Task.isCancelled,
+                  self.todoCalendarEnabled,
+                  generation == self.todoCalendarSyncGeneration,
+                  LumiTodoCalendarSync.hasFullAccess else { return }
+            _ = LumiTodoCalendarSync.sync(todos: self.state.todos ?? [])
+        }
     }
 
     func chooseFeatured(_ event: DayEvent?) {
@@ -1556,7 +1626,9 @@ final class LumiStore: ObservableObject {
         switch key {
         case .autoNext: state.settings.autoNext.toggle()
         case .sound: state.settings.sound.toggle()
-        case .haptics: state.settings.haptics.toggle()
+        case .haptics:
+            state.settings.haptics.toggle()
+            if state.settings.haptics { LumiFeedback.prepare() }
         case .notifications:
             let enabled = !state.settings.notifications
             state.settings.notifications = enabled
@@ -1617,6 +1689,7 @@ final class LumiStore: ObservableObject {
         cancelTimerNotification()
         endLiveActivity()
         rescheduleEventNotifications()
+        scheduleTodoCalendarSync()
         showToast("已恢复为最初的拾光。", symbol: "arrow.counterclockwise")
         return true
     }
@@ -1776,17 +1849,34 @@ final class LumiStore: ObservableObject {
             // Dated, unfinished to-dos get a 10-minute warning (when still in
             // the future) and a due-time reminder. Completed or cleared to-dos
             // lose their pending requests on the next reschedule.
-            let datedTodos = todos.filter { !$0.isCompleted && $0.dueDate != nil }
+            // When the Apple Calendar mirror is on, Calendar owns the 10-minute
+            // warning and due-time alert (including the richer title/notes we
+            // write there). Keep Lumi's own pending todo notifications empty so
+            // the same reminder never arrives twice.
+            let calendarHandlesTodoReminders = todoCalendarEnabled && LumiTodoCalendarSync.hasFullAccess
+            let datedTodos = calendarHandlesTodoReminders ? [] : todos.filter { !$0.isCompleted && $0.dueDate != nil }
                 .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
             for todo in datedTodos where requests.count < 58 {
                 guard let due = todo.dueDate else { continue }
                 let reminderTitle = L10n("待办提醒")
+                let important = todo.priority > 0
+                let compactNote = String(
+                    todo.note
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .replacingOccurrences(of: "\n", with: " ")
+                        .prefix(90)
+                )
+                let subtitle = important
+                    ? (compactNote.isEmpty ? L10n("重要") : L10n("重要") + " · " + compactNote)
+                    : compactNote
                 let soonDate = due.addingTimeInterval(-600)
                 if soonDate > now.addingTimeInterval(45), requests.count < 58 {
                     let content = UNMutableNotificationContent()
                     content.title = reminderTitle
+                    content.subtitle = subtitle
                     content.body = L10nFormat("「%@」还有 10 分钟到截止时间。", todo.title)
                     content.sound = .default
+                    if important { content.interruptionLevel = .timeSensitive }
                     let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: soonDate)
                     requests.append(UNNotificationRequest(
                         identifier: "\(todoPrefix)\(todo.id.uuidString).soon",
@@ -1797,8 +1887,10 @@ final class LumiStore: ObservableObject {
                 if due > now.addingTimeInterval(45), requests.count < 58 {
                     let content = UNMutableNotificationContent()
                     content.title = reminderTitle
+                    content.subtitle = subtitle
                     content.body = L10nFormat("「%@」到时间了。", todo.title)
                     content.sound = .default
+                    if important { content.interruptionLevel = .timeSensitive }
                     let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: due)
                     requests.append(UNNotificationRequest(
                         identifier: "\(todoPrefix)\(todo.id.uuidString).due",

@@ -525,19 +525,37 @@ struct LumiIconButton: View {
 // MARK: - Feedback
 
 enum LumiFeedback {
+    // Reuse the generators and pre-warm the Taptic Engine. Creating a fresh
+    // generator for every tap made the vibration arrive a beat later than the
+    // visual press; priming after launch/foreground and before each impact
+    // keeps touch feedback rhythmically locked to the UI.
+    private static let impactGenerator = UIImpactFeedbackGenerator(style: .light)
+    private static let selectionGenerator = UISelectionFeedbackGenerator()
+    private static let notificationGenerator = UINotificationFeedbackGenerator()
+
+    static func prepare() {
+        impactGenerator.prepare()
+        selectionGenerator.prepare()
+        notificationGenerator.prepare()
+    }
+
     static func tap() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        impactGenerator.prepare()
+        impactGenerator.impactOccurred(intensity: 0.82)
     }
     static func selection() {
-        UISelectionFeedbackGenerator().selectionChanged()
+        selectionGenerator.prepare()
+        selectionGenerator.selectionChanged()
     }
     static func success(enabled: Bool) {
         guard enabled else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        notificationGenerator.prepare()
+        notificationGenerator.notificationOccurred(.success)
     }
     static func warning(enabled: Bool) {
         guard enabled else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        notificationGenerator.prepare()
+        notificationGenerator.notificationOccurred(.warning)
     }
     static func chime(_ style: LumiChimeStyle = .soft) {
         AudioServicesPlaySystemSound(style.systemSoundID)

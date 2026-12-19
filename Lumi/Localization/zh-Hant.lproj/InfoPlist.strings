@@ -2,3 +2,5 @@
 "NSMicrophoneUsageDescription" = "拾光使用麥克風，把你說的話轉成文字傳送給小光或寫進輸入框；不會在應用內儲存錄音。";
 "NSFaceIDUsageDescription" = "拾光使用面容 ID 解鎖你的鎖屏密碼；面容資訊由你的裝置安全隔區處理，拾光不會讀取或上傳。";
 "NSSpeechRecognitionUsageDescription" = "拾光使用系統的語音辨識，把你對小光說的話轉成文字。";
+"NSCalendarsFullAccessUsageDescription" = "拾光把有截止時間的待辦寫入你指定的「拾光 Lumi · 待办」Apple 日曆，並設定提前 10 分鐘與到點的提醒；不會修改你的其他行程。";
+"NSCalendarsUsageDescription" = "拾光把有截止時間的待辦寫入你指定的「拾光 Lumi · 待办」Apple 日曆，並設定提前 10 分鐘與到點的提醒；不會修改你的其他行程。";

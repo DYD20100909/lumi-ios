@@ -129,6 +129,7 @@ struct RootView: View {
                 store.lockIfNeeded()
             case .active:
                 hideForPrivacy = false
+                if store.state.settings.haptics { LumiFeedback.prepare() }
             @unknown default:
                 break
             }

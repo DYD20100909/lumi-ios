@@ -2,3 +2,5 @@
 "NSMicrophoneUsageDescription" = "Lumi uses the microphone to turn your speech into text for Xiaoguang or the composer. Audio is not saved in the app.";
 "NSFaceIDUsageDescription" = "Lumi uses Face ID to unlock your passcode. Face data is handled by your device's Secure Enclave and is never read or uploaded by Lumi.";
 "NSSpeechRecognitionUsageDescription" = "Lumi uses the system's speech recognition to turn what you say to Xiaoguang into text.";
+"NSCalendarsFullAccessUsageDescription" = "Lumi writes to-dos with a due time into the “拾光 Lumi · 待办” Apple Calendar calendar and sets alerts 10 minutes before and at the due time. It never changes your other calendars.";
+"NSCalendarsUsageDescription" = "Lumi writes to-dos with a due time into the “拾光 Lumi · 待办” Apple Calendar calendar and sets alerts 10 minutes before and at the due time. It never changes your other calendars.";

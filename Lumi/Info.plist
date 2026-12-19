@@ -44,13 +44,13 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.5.35</string>
+	<string>2.1</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>55</string>
+	<string>56</string>
 	<key>DTCompiler</key>
 	<string>com.apple.compilers.llvm.clang.1_0</string>
 	<key>DTPlatformBuild</key>
@@ -121,6 +121,10 @@
 	<string>拾光使用麦克风，把你说的话转成文字发送给小光或写进输入框；不会在应用内保存录音。</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>拾光使用面容 ID 解锁你的锁屏密码；面容信息由你的设备安全隔区处理，拾光不会读取或上传。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>拾光把有截止时间的待办写入你指定的「拾光 Lumi · 待办」Apple 日历，并设置提前 10 分钟和到点的提醒；不会修改你的其他日程。</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>拾光把有截止时间的待办写入你指定的「拾光 Lumi · 待办」Apple 日历，并设置提前 10 分钟和到点的提醒；不会修改你的其他日程。</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>拾光使用系统的语音识别，把你对小光说的话转成文字。</string>
 	<key>NSHumanReadableCopyright</key>

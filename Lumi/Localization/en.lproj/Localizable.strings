@@ -1056,7 +1056,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v1.5.35 · 为 iOS 18 打造" = "v1.5.35 · Made for iOS 18";
+"v2.1 · 为 iOS 18 打造" = "v2.1 · Made for iOS 18";
 
 "忘记密码？" = "Forgot passcode?";
 
@@ -1085,6 +1085,18 @@
 "完整数据包包含：全部日子与日记、待办、专注记录、照片备注、设置、AI 对话，以及拾光保存在本机的照片副本。系统相册的原图不会打包；导入时如果找不到某条照片备注对应的系统照片，会自动跳过那条备注。锁屏密码、面容 ID 和 DeepSeek API Key 不包含在备份里。" = "A full package includes all days and diary entries, to-dos, focus history, photo notes, settings, AI chats and Lumi's local photo copies. System Photos originals are not included; on import, a photo note is skipped automatically if its system photo can't be found. Passcode, Face ID and the DeepSeek API key are not included.";
 
 "导出完整数据包" = "Export full package";
+
+"Apple 日历" = "Apple Calendar";
+"把待办写入 Apple 日历" = "Write to-dos to Apple Calendar";
+"有截止时间且未完成的待办会写入独立日历「拾光 Lumi · 待办」，并由 Apple 日历在提前 10 分钟和到点时提醒。完成、删除或清空截止时间后会自动移除；不会改动你的其他日程。" = "Dated, unfinished to-dos are written to the dedicated “拾光 Lumi · 待办” calendar, and Apple Calendar alerts you 10 minutes before and at the due time. Completing, deleting, or clearing a due date removes the event; your other calendars are never changed.";
+"已开启 · 打开 iPhone「日历」即可看到" = "On · Open Calendar on your iPhone to see them";
+"首次开启会请求日历权限，只管理「拾光 Lumi · 待办」这一个日历。" = "Turning this on asks for Calendar access and only manages the “拾光 Lumi · 待办” calendar.";
+"开启后，待办的提醒由 Apple 日历负责，拾光不再重复发同一条待办的本地通知；其他日子的提醒不受影响。" = "While this is on, Apple Calendar handles to-do reminders, so Lumi doesn't send a second local notification for the same to-do. Day reminders are unaffected.";
+"没有获得 Apple 日历权限，待办不会写入。请到系统设置 → 隐私与安全性 → 日历里允许拾光。" = "Apple Calendar access wasn't granted, so to-dos weren't written. Go to Settings → Privacy & Security → Calendars and allow Lumi.";
+"已开启待办同步：%lld 条写入 Apple 日历「%@」。" = "To-do sync is on: %lld to-do(s) written to the Apple Calendar calendar “%@”.";
+"这次没能写入 Apple 日历，待办同步没有开启。请稍后再试。" = "Couldn't write to Apple Calendar this time, so to-do sync wasn't turned on. Please try again.";
+"已关闭待办同步，拾光写入 Apple 日历的待办已移除。" = "To-do sync is off. The to-dos Lumi added to Apple Calendar have been removed.";
+"已关闭待办同步。没能访问 Apple 日历，旧待办事件可能还在，请在系统日历里删除。" = "To-do sync is off. Apple Calendar couldn't be accessed, so old to-do events may remain; please delete them in the system Calendar app.";
 
 "小号显示第 1 个，中号显示前 3 个，大号显示前 5 个。每块组件可单独设置第 1～5 个日子：第 1 个必选，第 2～5 个都能选「不显示」。只选一个日子时，中号和大号会自动放大成焦点排版。" = "The Small widget shows Day 1, Medium shows the first 3, and Large shows the first 5. Each widget can set Days 1–5 separately: Day 1 is required, and Days 2–5 offer a “Don’t show” option. With only one day selected, Medium and Large automatically switch to a larger focal layout.";
 
