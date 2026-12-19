@@ -652,7 +652,7 @@ struct HotTopicsCard: View {
                 Text("想把今天的热点放进来吗？")
                     .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
                     .tracking(-0.4)
-                Text("默认关闭，不会主动联网。开启后每 30 分钟从 60s API 读取一次微博热搜，并过滤明显的负面词；只发送通用请求，不携带你的日子或专注记录。可随时在设置里关闭。")
+                Text("默认关闭，不会主动联网。开启后每 30 分钟从 60s API 读取一次微博热搜或小红书热点，并过滤明显的负面词；只发送通用请求，不携带你的日子或专注记录。可随时在设置里关闭。")
                     .font(LumiTheme.font(size: 12))
                     .lineSpacing(2)
                     .foregroundStyle(LumiTheme.secondaryLabel)
@@ -689,7 +689,7 @@ struct HotTopicsContent: View {
                             .font(LumiTheme.font(size: 9.5))
                             .foregroundStyle(LumiTheme.tertiaryLabel)
                     }
-                    Text("此刻，大家在关心什么")
+                    Text((store.state.settings.hotFeed ?? .weibo) == .rednote ? "小红书上的热门话题" : "此刻，大家都在关心什么")
                         .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
                         .tracking(-0.4)
                 }
@@ -714,6 +714,29 @@ struct HotTopicsContent: View {
                 .buttonStyle(LumiPressStyle())
                 .disabled(store.isHotLoading)
                 .accessibilityLabel("刷新今日热点")
+            }
+
+            HStack(spacing: 8) {
+                ForEach(LumiHotFeed.allCases) { feed in
+                    let selected = (store.state.settings.hotFeed ?? .weibo) == feed
+                    Button {
+                        store.setHotFeed(feed)
+                        if store.state.settings.haptics { LumiFeedback.selection() }
+                    } label: {
+                        Label(feed.title, systemImage: feed.symbol)
+                            .font(LumiTheme.font(size: 11, weight: .semibold))
+                            .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
+                            .padding(.horizontal, 10)
+                            .frame(height: 30)
+                            .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.8)))
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.94))
+                    .accessibilityLabel("切换热点来源：\(feed.title)\(selected ? "，已选中" : "")")
+                }
+                Spacer(minLength: 0)
+                Text("仅热点标题，点开看原帖")
+                    .font(LumiTheme.font(size: 9.5))
+                    .foregroundStyle(LumiTheme.tertiaryLabel)
             }
 
             if hot.isEmpty {

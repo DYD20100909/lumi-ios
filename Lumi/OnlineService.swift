@@ -103,9 +103,10 @@ enum OnlineService {
         throw lastError ?? OnlineServiceError.unavailable
     }
 
-    static func fetchHot() async throws -> (items: [HotItem], source: String) {
+    static func fetchHot(feed: LumiHotFeed = .weibo) async throws -> (items: [HotItem], source: String) {
         var lastError: Error?
-        for source in hotSources {
+        let sources = feed == .weibo ? hotSources : ["https://60s.crystelf.top/v2/rednote"]
+        for source in sources {
             do {
                 let stamp = Int(Date().timeIntervalSince1970 * 1000)
                 guard let url = URL(string: "\(source)?_=\(stamp)") else { throw OnlineServiceError.unavailable }
@@ -119,14 +120,13 @@ enum OnlineService {
                     guard let title = (row["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
                           !title.isEmpty else { continue }
                     let rawLink = (row["link"] as? String) ?? (row["url"] as? String) ?? ""
-                    let link = validWeiboLink(rawLink)
-                    let rawHot = row["hot_value"] ?? row["hot"] ?? row["num"] ?? 0
-                    let h = (rawHot as? NSNumber)?.intValue ?? Int("\(rawHot)") ?? 0
+                    let link = feed == .weibo ? validWeiboLink(rawLink) : validRednoteLink(rawLink)
+                    let h = hotNumber(row["hot_value"] ?? row["hot"] ?? row["num"] ?? row["score"] ?? 0)
                     items.append(HotItem(title: String(title.prefix(120)), url: link, hot: max(0, h)))
                     if items.count >= 12 { break }
                 }
                 if items.isEmpty { throw OnlineServiceError.empty }
-                return (items, "微博热搜 · 60s API")
+                return (items, feed == .weibo ? "微博热搜 · 60s API" : "小红书热点 · 60s API")
             } catch {
                 lastError = error
             }
@@ -140,5 +140,28 @@ enum OnlineService {
               let host = url.host?.lowercased(),
               host == "s.weibo.com" || host.hasSuffix(".weibo.com") else { return "" }
         return url.absoluteString
+    }
+
+    private static func validRednoteLink(_ raw: String) -> String {
+        guard let url = URL(string: raw),
+              url.scheme?.lowercased() == "https",
+              let host = url.host?.lowercased(),
+              host == "xiaohongshu.com" || host.hasSuffix(".xiaohongshu.com") else { return "" }
+        return url.absoluteString
+    }
+
+    private static func hotNumber(_ value: Any) -> Int {
+        if let number = value as? NSNumber { return number.intValue }
+        let text = "\(value)".trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var multiplier = 1.0
+        var numberPart = text
+        if numberPart.hasSuffix("w") || numberPart.hasSuffix("万") {
+            multiplier = 10_000
+            numberPart.removeLast()
+        } else if numberPart.hasSuffix("k") {
+            multiplier = 1_000
+            numberPart.removeLast()
+        }
+        return Int((Double(numberPart.filter { "0123456789.".contains($0) }) ?? 0) * multiplier)
     }
 }

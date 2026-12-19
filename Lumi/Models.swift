@@ -333,6 +333,14 @@ enum LumiChimeStyle: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum LumiHotFeed: String, Codable, CaseIterable, Identifiable {
+    case weibo, rednote
+
+    var id: String { rawValue }
+    var title: String { self == .weibo ? "微博热搜" : "小红书热点" }
+    var symbol: String { self == .weibo ? "flame.fill" : "book.closed.fill" }
+}
+
 struct LumiSettings: Codable, Equatable {
     var focusMinutes: Int = 25
     var shortMinutes: Int = 5
@@ -347,6 +355,7 @@ struct LumiSettings: Codable, Equatable {
     var accentHex: String? = nil
     var fontChoice: LumiFontChoice? = nil
     var chimeStyle: LumiChimeStyle? = nil
+    var hotFeed: LumiHotFeed? = nil
 }
 
 struct OnlineQuote: Codable, Equatable {

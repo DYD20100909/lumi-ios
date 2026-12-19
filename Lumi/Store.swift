@@ -614,6 +614,19 @@ final class LumiStore: ObservableObject {
         await performHotLoad(manual: manual)
     }
 
+    func setHotFeed(_ feed: LumiHotFeed) {
+        guard (state.settings.hotFeed ?? .weibo) != feed else { return }
+        state.settings.hotFeed = feed
+        state.online.hot = []
+        state.online.hotFetchedAt = nil
+        state.online.hotSource = ""
+        hotNextAttempt = .distantPast
+        hotError = false
+        if state.settings.hotEnabled {
+            Task { await refreshHot(manual: true) }
+        }
+    }
+
     func setHotEnabled(_ enabled: Bool) {
         state.settings.hotEnabled = enabled
         hotNextAttempt = .distantPast
@@ -634,7 +647,7 @@ final class LumiStore: ObservableObject {
 
     private func performHotLoad(manual: Bool) async {
         do {
-            let result = try await OnlineService.fetchHot()
+            let result = try await OnlineService.fetchHot(feed: state.settings.hotFeed ?? .weibo)
             let filteredItems = result.items.filter { isGentleHotTitle($0.title) }
             guard !filteredItems.isEmpty else { throw OnlineServiceError.empty }
             state.online.hot = filteredItems
