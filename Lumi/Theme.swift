@@ -358,18 +358,20 @@ struct LumiInterfaceStyleBridge: UIViewControllerRepresentable {
 
 struct LumiPressStyle: ButtonStyle {
     var scale: CGFloat = 0.96
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? scale : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .opacity(configuration.isPressed ? 0.86 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
 struct LumiPrimaryButtonStyle: ButtonStyle {
     var fullWidth: Bool = false
     var destructive: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         let colors: [Color] = destructive
@@ -393,14 +395,15 @@ struct LumiPrimaryButtonStyle: ButtonStyle {
             )
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
             .shadow(color: shadowColor.opacity(configuration.isPressed ? 0.12 : 0.25), radius: configuration.isPressed ? 5 : 13, y: configuration.isPressed ? 2 : 6)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 
 struct LumiSecondaryButtonStyle: ButtonStyle {
     var fullWidth: Bool = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -414,9 +417,9 @@ struct LumiSecondaryButtonStyle: ButtonStyle {
                     .fill(LumiTheme.card)
             )
             .overlay(Capsule().strokeBorder(LumiTheme.strokeStrong, lineWidth: 0.8))
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.82 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 

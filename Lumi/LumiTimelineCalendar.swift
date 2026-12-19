@@ -364,7 +364,8 @@ struct TimelineCalendarDayCell: View {
             var colors: [Color] = []
             if !data.events.isEmpty { colors.append(.pink) }
             if !data.diaries.isEmpty { colors.append(.blue) }
-            if !data.photos.isEmpty || !data.videos.isEmpty { colors.append(.teal) }
+            if !data.photos.isEmpty { colors.append(.teal) }
+            if !data.videos.isEmpty { colors.append(.purple) }
             if !data.annotatedMedia.isEmpty { colors.append(.orange) }
             if data.hasFocus { colors.append(.green) }
             return colors

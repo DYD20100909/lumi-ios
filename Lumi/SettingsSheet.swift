@@ -675,7 +675,7 @@ struct MilestonesView: View {
         let calendar = LumiLogic.calendar
         for event in store.state.events where event.kind == .anniversary {
             let elapsed = LumiLogic.moment(for: event, at: store.now).elapsedDays
-            guard elapsed >= 0, let next = candidateDays.first(where: { $0 > elapsed }) else { continue }
+            guard elapsed >= 0, let next = candidateDays.first(where: { $0 >= elapsed }) else { continue }
             if let date = calendar.date(byAdding: .day, value: next, to: calendar.startOfDay(for: event.date)) {
                 let daysUntil = calendar.dateComponents([.day], from: calendar.startOfDay(for: store.now), to: calendar.startOfDay(for: date)).day ?? 0
                 result.append(MilestoneRow(title: event.title, day: next, date: date, daysUntil: daysUntil))
@@ -1121,12 +1121,14 @@ struct FullScreenPhotoViewer: View {
                 Image(systemName: "xmark")
                     .font(LumiTheme.font(size: 15, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: 42, height: 42)
+                    .frame(width: 44, height: 44)
                     .background(Circle().fill(Color.black.opacity(0.5)))
                     .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8))
             }
             .padding(18)
+            .contentShape(Circle())
             .accessibilityLabel("关闭照片")
+            .accessibilityHint("回到上一页")
         }
         .statusBarHidden(true)
     }
@@ -1166,6 +1168,10 @@ struct ZoomablePhotoScrollView: UIViewRepresentable {
         scrollView.contentInsetAdjustmentBehavior = .never
         scrollView.decelerationRate = .fast
         scrollView.backgroundColor = .clear
+        scrollView.isAccessibilityElement = true
+        scrollView.accessibilityLabel = L10n("照片")
+        scrollView.accessibilityTraits = .image
+        scrollView.accessibilityValue = L10nFormat("缩放 %lld%%", 100)
 
         let imageView = UIImageView(image: image)
         imageView.contentMode = .scaleAspectFit
@@ -1179,6 +1185,12 @@ struct ZoomablePhotoScrollView: UIViewRepresentable {
         scrollView.addGestureRecognizer(doubleTap)
 
         context.coordinator.imageView = imageView
+        context.coordinator.scrollView = scrollView
+        scrollView.accessibilityCustomActions = [
+            UIAccessibilityCustomAction(name: L10n("放大"), target: context.coordinator, selector: #selector(Coordinator.accessibilityZoomIn)),
+            UIAccessibilityCustomAction(name: L10n("缩小"), target: context.coordinator, selector: #selector(Coordinator.accessibilityZoomOut)),
+            UIAccessibilityCustomAction(name: L10n("还原"), target: context.coordinator, selector: #selector(Coordinator.accessibilityZoomReset)),
+        ]
         scrollView.onLayout = { [weak scrollView, weak coordinator = context.coordinator] in
             guard let scrollView, let coordinator else { return }
             coordinator.layoutIfNeeded(scrollView)
@@ -1193,12 +1205,32 @@ struct ZoomablePhotoScrollView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UIScrollViewDelegate {
         weak var imageView: UIImageView?
+        weak var scrollView: UIScrollView?
         private var lastSize: CGSize = .zero
 
         func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
 
         func scrollViewDidZoom(_ scrollView: UIScrollView) {
             center(scrollView)
+            scrollView.accessibilityValue = L10nFormat("缩放 %lld%%", Int((scrollView.zoomScale * 100).rounded()))
+        }
+
+        @objc func accessibilityZoomIn(_ action: UIAccessibilityCustomAction) -> Bool {
+            guard let scrollView else { return false }
+            scrollView.setZoomScale(min(scrollView.maximumZoomScale, max(1, scrollView.zoomScale) * 1.5), animated: true)
+            return true
+        }
+
+        @objc func accessibilityZoomOut(_ action: UIAccessibilityCustomAction) -> Bool {
+            guard let scrollView else { return false }
+            scrollView.setZoomScale(max(1, scrollView.zoomScale / 1.5), animated: true)
+            return true
+        }
+
+        @objc func accessibilityZoomReset(_ action: UIAccessibilityCustomAction) -> Bool {
+            guard let scrollView else { return false }
+            scrollView.setZoomScale(1, animated: true)
+            return true
         }
 
         func layoutIfNeeded(_ scrollView: UIScrollView) {

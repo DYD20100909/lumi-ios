@@ -313,6 +313,11 @@ check("entry.layout == .note, !entry.event.note.isEmpty" in widget_swift and "en
 check(".environment(\\.colorScheme, isAccessory ? hostColorScheme : .light)" in widget_swift and ".environment(\\.colorScheme, .light)" in widget_swift, "light-backed widgets use dark text in dark mode instead of dynamic white labels")
 check("static var accentForeground: Color" in all_swift and "private static var cachedAccentForegroundColor" in all_swift, "accent foreground has a cached adaptive variant")
 check("eventCardDetailButton" not in all_swift and ".onTapGesture { detailOpen = true }" not in (APP / "PlanViews.swift").read_text(encoding="utf-8") and 'Image(systemName: "doc.text.magnifyingglass")' in all_swift, "event card details have a dedicated accessible button instead of a nested tap gesture")
+check("configuration.isPressed && !reduceMotion" in all_swift and "configuration.isPressed ? 0.86 : 1" in all_swift, "button styles drop scale/spring under Reduce Motion but keep press colour feedback")
+check("pendingPhoto = nil\n        pendingPhotoData = nil\n        pendingAssetID = nil" in all_swift, "picking a new diary photo clears the previous pending attachment first")
+check("accessibilityCustomActions" in all_swift and "@objc func accessibilityZoomIn" in all_swift and "accessibilityZoomReset" in all_swift and ".frame(width: 44, height: 44)" in all_swift, "the fullscreen photo viewer offers VoiceOver zoom actions and a 44pt close target")
+check("candidateDays.first(where: { $0 >= elapsed })" in all_swift, "milestones keep the current day as today instead of skipping to the next candidate")
+check("if !data.photos.isEmpty { colors.append(.teal) }" in all_swift and "if !data.videos.isEmpty { colors.append(.purple) }" in all_swift, "calendar video markers use the same colour in all and video filters")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

@@ -994,6 +994,9 @@ struct EventEditorSheet: View {
         guard let item = selectedPhoto else { return }
         isPhotoLoading = true
         diaryError = nil
+        pendingPhoto = nil
+        pendingPhotoData = nil
+        pendingAssetID = nil
         defer { isPhotoLoading = false }
         _ = await LumiPhotoLibrary.requestAccessIfNeeded()
         guard let assetID = item.itemIdentifier else {

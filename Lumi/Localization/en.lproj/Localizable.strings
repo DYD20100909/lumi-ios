@@ -978,3 +978,8 @@
 "正在准备麦克风…" = "Preparing microphone…";
 
 "查看「%@」详情" = "View “%@” details";
+"放大" = "Zoom in";
+"缩小" = "Zoom out";
+"还原" = "Reset zoom";
+"缩放 %lld%%" = "Zoom %lld%%";
+"回到上一页" = "Back to the previous screen";
