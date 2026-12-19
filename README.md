@@ -28,7 +28,7 @@
 
 - **AI 不再接受编造的相册 ID**：新增 `LumiPhotoLibrary.assetExists`，以 `PHAsset.fetchAssets(withLocalIdentifiers:)` 检查本机系统相册；`add_diary_entry`、`update_diary_entry` 的 `photo_asset_id` 以及 `set_photo_note` 的 `asset_id` 若在系统相册中找不到，在确认前直接返回错误。删除备注/旧引用仍允许，不要求资产还在。
 - **DeepSeek API Key 钥匙串保护收紧**：写入由 `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` 改为 `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`（仅设备解锁时可读、仅本机、不进备份）；下一次保存 Key 或覆盖安装后更新属性。
-- **验证**：`verify-15.py` **350 checks / 0 errors**（en 998 / zh-Hant 998 keys）；GitHub Actions run `50486052588`（commit `e31b812`）**BUILD SUCCEEDED**；App 与 Widget 均 **1.5.26 / build 40**，IPA 3,678,689 bytes，SHA-256 `BA3B26C724FB1AB16155705B253059E740C32B850C1E524FD9593AEB97EFA0FF`。仍未检测到 iPhone，1.5.26 尚未真机安装。
+- **验证与安装**：`verify-15.py` **350 checks / 0 errors**（en 998 / zh-Hant 998 keys）；GitHub Actions run `50486052588`（commit `e31b812`）**BUILD SUCCEEDED**；App 与 Widget 均 **1.5.26 / build 40**，IPA 3,678,689 bytes，SHA-256 `BA3B26C724FB1AB16155705B253059E740C32B850C1E524FD9593AEB97EFA0FF`。已于 2026-12-19 20:26 通过 Sideloadly 安装到真机「天天开心（iOS 18.7.12）」，DB id 18 / version 1.5.26 / failures 0 / known_ttl 7 天；App 内逐项验收仍待用户确认。
 - **剩余**：1,018 条审计未全部关闭。本轮仅补 0450 与 0468；审批卡全量三语/全文审核、update_settings 合并事务、对比度/动态字体/热区、数据加密等仍未完成。
 
 ### 1.5.25（build 39）· DeepSeek 发送前同意、上下文范围与 AI 写入长度校验
@@ -199,7 +199,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.26 源码已在 GitHub Actions macOS 15 / Xcode 16 编译通过（run `50486052588`，BUILD SUCCEEDED；App 与 Widget 均 1.5.26 / build 40；`verify-15.py` 350 checks / 0 errors）。1.5.25（run `50485774161`，347 checks）和 1.5.24（run `50485055324`，339 checks）也已编译。1.5.23（run `50467070161`，297 checks）曾编译并已通过 Sideloadly 安装到真机（DB id 17 / 版本 1.5.23 / failures 0）；**1.5.24–1.5.26 均尚未覆盖安装**（构建时电脑未检测到 iPhone），连接手机后用 `D:\Sideloadly\Lumi-unsigned.ipa`（已换成 1.5.26）重新签名即可。此前 1.5.21（id 16）、1.5.20（id 15）等历史保留在交付报告。
+1.5.26 源码已在 GitHub Actions macOS 15 / Xcode 16 编译通过（run `50486052588`，BUILD SUCCEEDED；App 与 Widget 均 1.5.26 / build 40；`verify-15.py` 350 checks / 0 errors）。1.5.25（run `50485774161`，347 checks）和 1.5.24（run `50485055324`，339 checks）也已编译。**1.5.26 已于 2026-12-19 20:26 通过 Sideloadly 覆盖安装到真机：DB id 18 / ipa_id 16 / version 1.5.26 / failures 0 / known_ttl 7 天**。此前 1.5.23（id 17）、1.5.21（id 16）、1.5.20（id 15）等历史保留在交付报告。免费签名 7 天到期后需重新签名。
 
 ---
 
