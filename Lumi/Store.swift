@@ -77,21 +77,69 @@ final class LumiStore: ObservableObject {
     }
 
     private func syncWidgetSnapshot() {
-        let snapshot: LumiWidgetSnapshot
+        let now = Date()
+        let accent = state.settings.accentHex ?? LumiTheme.defaultAccentHex
+        let widgetEvents = state.events
+            .compactMap { event -> LumiWidgetEvent? in
+                let moment = LumiLogic.moment(for: event, at: now)
+                if event.kind == .countdown && moment.state == .passed { return nil }
+                return LumiWidgetEvent(
+                    id: event.id.uuidString,
+                    title: event.title,
+                    targetDate: moment.targetDate,
+                    kind: event.kind.rawValue,
+                    colorHex: widgetColorHex(for: event.color),
+                    note: event.note
+                )
+            }
+            .sorted { $0.targetDate < $1.targetDate }
+        let todayStat = state.stats[LumiLogic.dateKey(now)] ?? DayStat()
+        let focus = LumiWidgetFocusState(
+            running: state.timer.running,
+            modeTitle: state.timer.mode.title,
+            endsAt: state.timer.running ? now.addingTimeInterval(max(0, currentRemaining)) : nil,
+            remainingSeconds: Int(max(0, currentRemaining).rounded()),
+            todaySessions: todayStat.sessions,
+            todayFocusMinutes: todayStat.focusSeconds / 60
+        )
+        var snapshot: LumiWidgetSnapshot
         if let event = featuredEvent {
-            let moment = LumiLogic.moment(for: event, at: Date())
+            let moment = LumiLogic.moment(for: event, at: now)
             snapshot = LumiWidgetSnapshot(
                 title: event.title,
                 targetDate: moment.targetDate,
                 isAnniversary: event.kind == .anniversary,
-                accentHex: state.settings.accentHex ?? LumiTheme.defaultAccentHex,
-                updatedAt: Date()
+                accentHex: accent,
+                updatedAt: now,
+                events: widgetEvents,
+                focus: focus,
+                stickyNote: state.stickyNote
             )
         } else {
-            snapshot = .fallback
+            snapshot = LumiWidgetSnapshot(
+                title: "拾光 Lumi",
+                targetDate: now,
+                isAnniversary: false,
+                accentHex: accent,
+                updatedAt: now,
+                events: widgetEvents,
+                focus: focus,
+                stickyNote: state.stickyNote
+            )
         }
         LumiWidgetStore.save(snapshot)
         WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    private func widgetColorHex(for color: LumiColor) -> String {
+        switch color {
+        case .rose: return "#DB6382"
+        case .peach: return "#E38F54"
+        case .sage: return "#5E9980"
+        case .ocean: return "#5C8FC4"
+        case .violet: return "#8F78CF"
+        case .gold: return "#C49645"
+        }
     }
 
     private func startClock() {

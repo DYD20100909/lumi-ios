@@ -1,18 +1,97 @@
 import Foundation
 
+/// A compact, read-only copy of one user day that the widget extension can
+/// render without opening (or needing access to) the app's private database.
+struct LumiWidgetEvent: Codable, Identifiable, Equatable, Hashable {
+    let id: String
+    var title: String
+    var targetDate: Date
+    var kind: String
+    var colorHex: String
+    var note: String
+
+    var isAnniversary: Bool { kind == "anniversary" }
+}
+
+struct LumiWidgetFocusState: Codable, Equatable {
+    var running: Bool
+    var modeTitle: String
+    var endsAt: Date?
+    var remainingSeconds: Int
+    var todaySessions: Int
+    var todayFocusMinutes: Int
+
+    static let idle = LumiWidgetFocusState(
+        running: false,
+        modeTitle: "专注",
+        endsAt: nil,
+        remainingSeconds: 25 * 60,
+        todaySessions: 0,
+        todayFocusMinutes: 0
+    )
+}
+
 struct LumiWidgetSnapshot: Codable, Equatable {
     var title: String
     var targetDate: Date
     var isAnniversary: Bool
     var accentHex: String
     var updatedAt: Date
+    var events: [LumiWidgetEvent]?
+    var focus: LumiWidgetFocusState?
+    var stickyNote: String?
+    var language: String?
+
+    init(
+        title: String,
+        targetDate: Date,
+        isAnniversary: Bool,
+        accentHex: String,
+        updatedAt: Date,
+        events: [LumiWidgetEvent]? = nil,
+        focus: LumiWidgetFocusState? = nil,
+        stickyNote: String? = nil,
+        language: String? = nil
+    ) {
+        self.title = title
+        self.targetDate = targetDate
+        self.isAnniversary = isAnniversary
+        self.accentHex = accentHex
+        self.updatedAt = updatedAt
+        self.events = events
+        self.focus = focus
+        self.stickyNote = stickyNote
+        self.language = language
+    }
+
+    var allEvents: [LumiWidgetEvent] {
+        let saved = events ?? []
+        if !saved.isEmpty { return saved }
+        return [
+            LumiWidgetEvent(
+                id: "fallback-primary",
+                title: title,
+                targetDate: targetDate,
+                kind: isAnniversary ? "anniversary" : "countdown",
+                colorHex: accentHex,
+                note: ""
+            )
+        ]
+    }
+
+    var primaryEvent: LumiWidgetEvent {
+        if let first = events?.first { return first }
+        return allEvents[0]
+    }
 
     static let fallback = LumiWidgetSnapshot(
         title: "拾光 Lumi",
         targetDate: Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date(),
         isAnniversary: false,
         accentHex: "#DB6382",
-        updatedAt: Date()
+        updatedAt: Date(),
+        events: [],
+        focus: .idle
     )
 }
 
