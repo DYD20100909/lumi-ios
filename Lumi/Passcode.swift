@@ -59,8 +59,14 @@ enum LumiPasscodeStore {
 
     private static let service = "com.lumi.moments.passcode"
     private static let account = "primary"
+    private static let configuredFlagKey = "LumiPasscodeConfiguredV1"
 
-    static var isEnabled: Bool { load() != nil }
+    static var isEnabled: Bool {
+        if UserDefaults.standard.bool(forKey: configuredFlagKey) { return true }
+        guard load() != nil else { return false }
+        UserDefaults.standard.set(true, forKey: configuredFlagKey)
+        return true
+    }
     static var kind: LumiPasscodeKind {
         LumiPasscodeKind(rawValue: load()?.kind ?? "") ?? .sixDigits
     }
@@ -82,38 +88,69 @@ enum LumiPasscodeStore {
         return nil
     }
 
+    private static func normalize(_ raw: String, kind: LumiPasscodeKind) -> String {
+        kind == .sixDigits ? raw : raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     @discardableResult
     static func save(_ raw: String, kind: LumiPasscodeKind) -> Bool {
         if validate(raw, kind: kind) != nil { return false }
         let salt = UUID().uuidString
-        let digest = digest(raw, salt: salt)
+        let digest = digest(normalize(raw, kind: kind), salt: salt)
         let record = Record(salt: salt, hash: digest, kind: kind.rawValue)
         guard let data = try? JSONEncoder().encode(record) else { return false }
-        _ = deleteItem()
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword as String,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
+        ]
+        let changes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
         ]
-        return SecItemAdd(query as CFDictionary, nil) == errSecSuccess
+        // Update in place first. The old record remains intact if either
+        // SecItemUpdate or the Add fallback fails; never delete protection
+        // before knowing the new record is safely stored.
+        let updated = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
+        if updated == errSecSuccess {
+            UserDefaults.standard.set(true, forKey: configuredFlagKey)
+            return true
+        }
+        guard updated == errSecItemNotFound else { return false }
+        var add = query
+        add.merge(changes) { _, new in new }
+        let added = SecItemAdd(add as CFDictionary, nil)
+        if added == errSecSuccess {
+            UserDefaults.standard.set(true, forKey: configuredFlagKey)
+            return true
+        }
+        return false
     }
 
     static func verify(_ raw: String) -> Bool {
-        guard let record = load(), let data = digest(raw, salt: record.salt).data(using: .utf8),
-              let expected = record.hash.data(using: .utf8) else { return false }
-        // Constant-time comparison avoids leaking the digest timing.
-        guard data.count == expected.count else { return false }
-        var difference: UInt8 = 0
-        for (left, right) in zip(data, expected) { difference |= left ^ right }
-        return difference == 0
+        guard let record = load(), let expected = record.hash.data(using: .utf8) else { return false }
+        let kind = LumiPasscodeKind(rawValue: record.kind) ?? .sixDigits
+        // Prefer the normalised value. Comparing the raw value too keeps
+        // legacy records created before whitespace normalisation unlockable.
+        var candidates: [String] = [normalize(raw, kind: kind)]
+        if raw != candidates[0] { candidates.append(raw) }
+        for candidate in candidates {
+            guard let data = digest(candidate, salt: record.salt).data(using: .utf8),
+                  data.count == expected.count else { continue }
+            // Constant-time comparison avoids leaking the digest timing.
+            var difference: UInt8 = 0
+            for (left, right) in zip(data, expected) { difference |= left ^ right }
+            if difference == 0 { return true }
+        }
+        return false
     }
 
     @discardableResult
     static func clear() -> Bool {
         let status = deleteItem()
-        return status == errSecSuccess || status == errSecItemNotFound
+        let cleared = status == errSecSuccess || status == errSecItemNotFound
+        if cleared { UserDefaults.standard.set(false, forKey: configuredFlagKey) }
+        return cleared
     }
 
     private static func load() -> Record? {
@@ -257,7 +294,7 @@ struct PasscodeLockView: View {
         } label: {
             Label(L10nFormat("使用%@解锁", LumiBiometric.label), systemImage: LumiBiometric.icon)
                 .font(LumiTheme.font(size: 13.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
                 .background(Capsule().fill(LumiTheme.accent.opacity(0.10)))
@@ -270,7 +307,7 @@ struct PasscodeLockView: View {
         HStack(spacing: 9) {
             Image(systemName: "lock.fill")
                 .font(LumiTheme.font(size: 13, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             SecureField("输入密码", text: $input)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -424,7 +461,7 @@ struct PasscodeSettingsView: View {
                 if !message.isEmpty {
                     Label(message, systemImage: isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
                         .font(LumiTheme.font(size: 12, weight: .medium))
-                        .foregroundStyle(isError ? Color.red : LumiTheme.accent)
+                        .foregroundStyle(isError ? Color.red : LumiTheme.accentForeground)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 

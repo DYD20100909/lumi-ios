@@ -353,6 +353,18 @@ struct EventCardView: View {
 
                 Spacer()
 
+                Button {
+                    detailOpen = true
+                } label: {
+                    Image(systemName: "doc.text.magnifyingglass")
+                        .font(LumiTheme.font(size: 13, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .frame(width: 34, height: 30)
+                        .background(Circle().fill(LumiTheme.card.opacity(0.62)))
+                }
+                .buttonStyle(LumiPressStyle())
+                .accessibilityLabel(L10nFormat("查看「%@」详情", event.title))
+
                 Button(action: onEdit) {
                     Image(systemName: "square.and.pencil")
                         .font(LumiTheme.font(size: 13, weight: .semibold))
@@ -407,8 +419,6 @@ struct EventCardView: View {
             footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .onTapGesture { detailOpen = true }
         .lumiTintedCard([event.primaryColor, event.secondaryColor], corner: 26, padding: 18)
         .sheet(isPresented: $detailOpen) {
             EventDetailSheet(eventID: event.id).environmentObject(store)
@@ -596,7 +606,7 @@ struct EventEditorSheet: View {
         case .create(let kind):
             _title = State(initialValue: "")
             _kind = State(initialValue: kind)
-            let base = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+            let base = LumiLogic.calendar.date(byAdding: .day, value: 1, to: Date()) ?? Date()
             _date = State(initialValue: kind == .countdown ? base : Date())
             _color = State(initialValue: .rose)
             _usesCustomColor = State(initialValue: false)
@@ -612,6 +622,14 @@ struct EventEditorSheet: View {
     private var isNew: Bool {
         if case .create = route { return true }
         return false
+    }
+
+    /// Files owned by this draft before editing. They are removed only after a
+    /// successful save and only if no remaining diary entry references them.
+    /// This makes Cancel non-destructive for legacy photo copies.
+    private var originalPhotoFileNames: Set<String> {
+        guard case .edit(let event) = route else { return [] }
+        return Set((event.entries ?? []).compactMap(\.photoFileName))
     }
 
     var body: some View {
@@ -696,13 +714,14 @@ struct EventEditorSheet: View {
                         HStack(spacing: 8) {
                             Image(systemName: "calendar")
                                 .font(LumiTheme.font(size: 14, weight: .semibold))
-                                .foregroundStyle(LumiTheme.accent)
+                                .foregroundStyle(LumiTheme.accentForeground)
                             Text("日期与时间")
                                 .font(LumiTheme.font(size: 14, weight: .medium))
                             Spacer(minLength: 4)
                             DatePicker("", selection: $date, displayedComponents: [.date, .hourAndMinute])
                                 .labelsHidden()
                                 .tint(LumiTheme.accent)
+                                .accessibilityLabel("日期与时间")
                         }
                     }
                     .padding(16)
@@ -761,7 +780,7 @@ struct EventEditorSheet: View {
                                     customColor = color.primary
                                 }
                                 .font(LumiTheme.font(size: 12, weight: .semibold))
-                                .foregroundStyle(LumiTheme.accent)
+                                .foregroundStyle(LumiTheme.accentForeground)
                             }
                         }
                         Text(usesCustomColor ? L10n("已选：自定义颜色") : L10nFormat("已选：%@", color.name))
@@ -852,7 +871,7 @@ struct EventEditorSheet: View {
                             PhotosPicker(selection: $selectedPhoto, matching: .any(of: [.images, .videos])) {
                                 Label(L10n(isPhotoLoading ? "读取中…" : "选择照片或视频"), systemImage: "photo.on.rectangle.angled")
                                     .font(LumiTheme.font(size: 12, weight: .semibold))
-                                    .foregroundStyle(LumiTheme.accent)
+                                    .foregroundStyle(LumiTheme.accentForeground)
                                     .padding(.horizontal, 12)
                                     .frame(minHeight: 36)
                                     .background(Capsule().fill(LumiTheme.accent.opacity(0.12)))
@@ -956,7 +975,6 @@ struct EventEditorSheet: View {
             }
             Spacer(minLength: 0)
             Button(role: .destructive) {
-                if let name = entry.photoFileName { LumiPhotoStore.remove(named: name) }
                 entries.removeAll { $0.id == entry.id }
                 if store.state.settings.haptics { LumiFeedback.selection() }
             } label: {
@@ -1046,6 +1064,12 @@ struct EventEditorSheet: View {
             event.customColorHex = customHex
         }
         store.saveEvent(event, isNew: isNew)
+        let referenced = Set(store.state.events.flatMap { event in
+            (event.entries ?? []).compactMap(\.photoFileName)
+        })
+        for name in originalPhotoFileNames.subtracting(referenced) {
+            LumiPhotoStore.remove(named: name)
+        }
         dismiss()
     }
 }
@@ -1120,7 +1144,7 @@ struct FeaturedPickerSheet: View {
                 Spacer(minLength: 6)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(LumiTheme.font(size: 20, weight: .semibold))
-                    .foregroundStyle(selected ? LumiTheme.accent : LumiTheme.tertiaryLabel)
+                    .foregroundStyle(selected ? LumiTheme.accentForeground : LumiTheme.tertiaryLabel)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)

@@ -664,7 +664,7 @@ extension LumiStore {
               let to = aiParseDayOnly(args["to_date"] as? String ?? "") else {
             return aiJSONResult(ok: false, message: "日期格式不对，请使用 YYYY-MM-DD。")
         }
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         let days = calendar.dateComponents([.day], from: from, to: to).day ?? 0
         let inclusive = abs(days) + 1
         let direction = days > 0 ? "晚" : (days < 0 ? "早" : "同一天")
@@ -847,14 +847,12 @@ extension LumiStore {
     }
 
     private func aiDeleteEvent(_ args: [String: Any]) -> String {
-        guard let raw = args["event_id"] as? String,
-              let id = UUID(uuidString: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
-              let event = state.events.first(where: { $0.id == id }) else {
+        guard let event = aiResolveEvent(args)?.event else {
             return aiJSONResult(ok: false, message: "没有找到要删除的日子。请先用 list_events 取得准确的 event_id。")
         }
         let title = event.title
         let entryCount = event.entries?.count ?? 0
-        deleteEvent(id)
+        deleteEvent(event.id)
         return aiJSONResult(ok: true, message: "已删除日子「\(title)」及其 \(entryCount) 条日记。")
     }
 
@@ -1310,9 +1308,10 @@ extension LumiStore {
     }
 
     private func aiSetFocusStat(_ args: [String: Any]) -> String {
-        guard let date = aiTrimmed(args["date"]), aiParseDayOnly(date) != nil else {
+        guard let rawDate = aiTrimmed(args["date"]), let parsed = aiParseDayOnly(rawDate) else {
             return aiJSONResult(ok: false, message: "日期格式不对，请使用 YYYY-MM-DD。")
         }
+        let date = LumiLogic.dateKey(parsed)
         let sessions = args["sessions"] == nil ? nil : aiIntValue(args["sessions"])
         let minutes = args["focus_minutes"] == nil ? nil : aiIntValue(args["focus_minutes"])
         guard sessions != nil || minutes != nil else {
@@ -1339,9 +1338,10 @@ extension LumiStore {
     }
 
     private func aiDeleteFocusStat(_ args: [String: Any]) -> String {
-        guard let date = aiTrimmed(args["date"]), aiParseDayOnly(date) != nil else {
+        guard let rawDate = aiTrimmed(args["date"]), let parsed = aiParseDayOnly(rawDate) else {
             return aiJSONResult(ok: false, message: "日期格式不对，请使用 YYYY-MM-DD。")
         }
+        let date = LumiLogic.dateKey(parsed)
         guard state.stats[date] != nil else {
             return aiJSONResult(ok: true, message: "这一天本来没有专注记录。")
         }
@@ -1374,7 +1374,7 @@ extension LumiStore {
         let hour = timeParts.count >= 1 ? timeParts[0] : 0
         let minute = timeParts.count >= 2 ? timeParts[1] : 0
         guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         var components = calendar.dateComponents([.year, .month, .day], from: day)
         components.hour = hour
         components.minute = minute

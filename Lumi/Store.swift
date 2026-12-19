@@ -48,6 +48,9 @@ final class LumiStore: ObservableObject {
     @Published var passcodeKind: LumiPasscodeKind = LumiPasscodeStore.kind
     @Published var faceIDEnabled = UserDefaults.standard.bool(forKey: "LumiFaceIDEnabled")
     @Published var isLocked = false
+    /// A one-time message shown after the app recovers from a corrupt or
+    /// unreadable state.json. The original file is preserved beside it.
+    @Published var recoveryNotice: String?
     /// Presentation state lives on the isolated clock object. Publishing it on
     /// LumiStore used to invalidate every screen in the middle of the Settings
     /// sheet's presentation animation, which is exactly when dropped frames
@@ -62,6 +65,9 @@ final class LumiStore: ObservableObject {
     private var hotNextAttempt = Date.distantPast
     private var isUserScrolling = false
     private let fileURL: URL
+    private let backupURL: URL
+    private let preImportURL: URL
+    private static let eventZoneDefaultsKey = "LumiEventDateStampTimeZoneV1"
     private let timerNotificationID = "lumi.timer.finished"
     private let hotLifetime: TimeInterval = 30 * 60
 
@@ -71,12 +77,30 @@ final class LumiStore: ObservableObject {
         let directory = base.appendingPathComponent("Lumi", isDirectory: true)
         try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
         fileURL = directory.appendingPathComponent("state.json")
+        backupURL = directory.appendingPathComponent("state.backup.json")
+        preImportURL = directory.appendingPathComponent("state.before-import.json")
 
-        if let data = try? Data(contentsOf: fileURL),
-           let stored = try? JSONDecoder().decode(AppState.self, from: data) {
-            state = stored
+        let currentData = try? Data(contentsOf: fileURL)
+        if let currentData, let stored = try? JSONDecoder().decode(AppState.self, from: currentData) {
+            state = Self.preparedState(stored, forceRebase: false)
+        } else if currentData != nil {
+            // Never overwrite an unreadable file with sample data. Preserve
+            // the exact bytes for inspection, recover the last good backup
+            // when possible, and only then start using a fresh file.
+            let preserved = Self.preserveCorruptState(currentData!, in: directory)
+            let backupData = try? Data(contentsOf: backupURL)
+            if let backupData, let backup = try? JSONDecoder().decode(AppState.self, from: backupData) {
+                try? manager.removeItem(at: fileURL)
+                state = Self.preparedState(backup, forceRebase: true)
+                recoveryNotice = L10nFormat("数据文件无法读取，已从最近备份恢复。原文件已另存为 %@。", preserved.lastPathComponent)
+            } else {
+                try? manager.removeItem(at: fileURL)
+                state = Self.preparedState(LumiLogic.sampleState(), forceRebase: false)
+                recoveryNotice = L10nFormat("数据文件无法读取，原文件已另存为 %@。已启动新的拾光数据，原文件仍保留在本机。", preserved.lastPathComponent)
+            }
+            save()
         } else {
-            state = LumiLogic.sampleState()
+            state = Self.preparedState(LumiLogic.sampleState(), forceRebase: false)
             save()
         }
         LumiTheme.setAccentHex(state.settings.accentHex ?? "")
@@ -106,6 +130,71 @@ final class LumiStore: ObservableObject {
 
     // MARK: - Persistence
 
+    private static func preserveCorruptState(_ data: Data, in directory: URL) -> URL {
+        let stamp = Int(Date().timeIntervalSince1970)
+        let url = directory.appendingPathComponent("state.corrupt-\(stamp).json")
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        return url
+    }
+
+    /// Adds missing wall-clock stamps (legacy data) and, when the phone's
+    /// time zone changed since the last launch, rebuilds each event's Date
+    /// from its saved year/month/day/hour/minute so the calendar day doesn't
+    /// drift. This does not touch timestamps of stories or photos.
+    private static func preparedState(_ input: AppState, forceRebase: Bool) -> AppState {
+        var state = input
+        let zone = TimeZone.current.identifier
+        let previousZone = UserDefaults.standard.string(forKey: eventZoneDefaultsKey)
+        let zoneChanged = forceRebase || (previousZone != nil && previousZone != zone)
+        for index in state.events.indices {
+            if let stamp = state.events[index].dateStamp {
+                if zoneChanged, let rebuilt = stamp.resolved() {
+                    state.events[index].date = rebuilt
+                }
+            } else {
+                state.events[index].dateStamp = LumiDateStamp(date: state.events[index].date)
+            }
+        }
+        UserDefaults.standard.set(zone, forKey: eventZoneDefaultsKey)
+        return state
+    }
+
+    /// Called when the app returns to the foreground in case the user changed
+    /// time zone while Lumi was suspended.
+    func rebaseEventDatesForTimeZoneChange() {
+        let zone = TimeZone.current.identifier
+        guard UserDefaults.standard.string(forKey: Self.eventZoneDefaultsKey) != zone else { return }
+        UserDefaults.standard.set(zone, forKey: Self.eventZoneDefaultsKey)
+        var events = state.events
+        for index in events.indices {
+            if let stamp = events[index].dateStamp, let rebuilt = stamp.resolved() {
+                events[index].date = rebuilt
+            } else if events[index].dateStamp == nil {
+                events[index].dateStamp = LumiDateStamp(date: events[index].date)
+            }
+        }
+        state.events = events
+    }
+
+    /// Decodes a JSON export made by Settings → Export backup. The actual
+    /// replacement happens only after the view's explicit confirmation.
+    func decodeBackup(_ data: Data) -> AppState? {
+        try? JSONDecoder().decode(AppState.self, from: data)
+    }
+
+    /// Replace the current data with a confirmed backup. A rollback copy of
+    /// the state before import is kept beside state.json. Passcode, Face ID,
+    /// API key and chat history live outside AppState and are not affected.
+    func applyImportedState(_ imported: AppState) {
+        if let current = try? JSONEncoder().encode(state) {
+            try? current.write(to: preImportURL, options: [.atomic, .completeFileProtection])
+        }
+        state = Self.preparedState(imported, forceRebase: true)
+        tab = .today
+        rescheduleEventNotifications()
+        showToast("已从备份恢复。导入前的状态已留在本机作为回滚副本。", symbol: "arrow.down.doc.fill")
+    }
+
     /// Writing the complete AppState, widget snapshot and widget timeline is
     /// comparatively expensive. Rapid-stepper taps and quick toggles used to
     /// do all of that synchronously on every single change. Coalesce a burst
@@ -129,8 +218,22 @@ final class LumiStore: ObservableObject {
     private func save() {
         pendingSaveTask?.cancel()
         pendingSaveTask = nil
-        guard let data = try? JSONEncoder().encode(state) else { return }
-        try? data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+        guard let data = try? JSONEncoder().encode(state) else {
+            recoveryNotice = L10n("当前修改暂时无法写入本机，请先导出备份后再试。")
+            return
+        }
+        // Keep the previous successful state as a real fallback before
+        // replacing the current file. On the first launch there is nothing
+        // to back up yet.
+        if FileManager.default.fileExists(atPath: fileURL.path) {
+            try? FileManager.default.removeItem(at: backupURL)
+            try? FileManager.default.copyItem(at: fileURL, to: backupURL)
+        }
+        do {
+            try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+        } catch {
+            recoveryNotice = L10n("当前修改未能保存，请检查 iPhone 存储空间后再试。")
+        }
         syncWidgetSnapshot()
     }
 
@@ -147,7 +250,8 @@ final class LumiStore: ObservableObject {
                     kind: event.kind.rawValue,
                     colorHex: event.colorHex,
                     note: event.note,
-                    startDate: event.date
+                    startDate: event.date,
+                    annual: event.isAnnualCountdown
                 )
             }
             .sorted { lhs, rhs in
@@ -261,6 +365,7 @@ final class LumiStore: ObservableObject {
         withAnimation(.snappy(duration: 0.32, extraBounce: 0)) { toast = message }
         toastTask?.cancel()
         if state.settings.haptics { LumiFeedback.tap() }
+        UIAccessibility.post(notification: .announcement, argument: message.text)
         toastTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 3_400_000_000)
             guard !Task.isCancelled, let self, self.toast?.id == message.id else { return }
@@ -430,7 +535,11 @@ final class LumiStore: ObservableObject {
 
     func saveAPIKey(_ raw: String) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        LumiKeychain.setAPIKey(trimmed)
+        guard LumiKeychain.setAPIKey(trimmed) else {
+            aiError = L10n("没能把 API Key 保存到本机钥匙串，原来的 Key 没有改变。")
+            showToast("API Key 没有保存成功，请稍后再试。", symbol: "key.slash", error: true)
+            return
+        }
         aiKeyConfigured = !trimmed.isEmpty
         aiError = nil
         if trimmed.isEmpty, aiMode == .deepSeek { setAIMode(.local) }
@@ -636,6 +745,7 @@ final class LumiStore: ObservableObject {
         var finalAnswer: String?
         do {
             for _ in 0..<4 {
+                guard !Task.isCancelled else { return }
                 var request = URLRequest(url: url)
                 request.httpMethod = "POST"
                 request.timeoutInterval = 90
@@ -652,6 +762,7 @@ final class LumiStore: ObservableObject {
                 guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
                 request.httpBody = payload
                 let (data, response) = try await URLSession.shared.data(for: request)
+                guard !Task.isCancelled else { return }
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 401 {
                     aiError = L10n("DeepSeek API Key 没有通过验证，请检查或换一个 Key。")
@@ -679,7 +790,21 @@ final class LumiStore: ObservableObject {
                         let name = function["name"] as? String ?? ""
                         let arguments = function["arguments"] as? String ?? "{}"
                         let result = await runAIToolCall(name: name, argumentsJSON: arguments)
+                        if aiToolRequiresConfirmation(name), let done = Self.aiSuccessfulResultMessage(result) {
+                            // A write must be visible in history before the
+                            // next network request. If that request fails or
+                            // the app closes, a retry will see what already
+                            // happened instead of repeating a create/delete.
+                            aiMessages.append(AIMessage(
+                                role: "assistant",
+                                text: "已执行：\(done)",
+                                engine: .deepSeek
+                            ))
+                            if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
+                            persistAIHistory()
+                        }
                         apiMessages.append(["role": "tool", "tool_call_id": identifier, "content": result])
+                        if Task.isCancelled { return }
                     }
                     continue
                 }
@@ -697,8 +822,18 @@ final class LumiStore: ObservableObject {
             if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
             persistAIHistory()
         } catch {
+            if Task.isCancelled { return }
             aiError = L10n("这次没连上 DeepSeek，请检查网络后再试。")
         }
+    }
+
+    private static func aiSuccessfulResultMessage(_ raw: String) -> String? {
+        guard let data = raw.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (object["ok"] as? Bool) == true,
+              let message = object["message"] as? String,
+              !message.isEmpty else { return nil }
+        return message
     }
 
     func cycleAppearance() {
@@ -714,6 +849,7 @@ final class LumiStore: ObservableObject {
         event.title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
         event.note = String(event.note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
         event.isSample = false
+        event.dateStamp = LumiDateStamp(date: event.date)
         if isNew {
             event.id = UUID()
             event.createdAt = Date()
@@ -736,6 +872,8 @@ final class LumiStore: ObservableObject {
         }
         state.events.removeAll { $0.id == id }
         if state.featuredEventID == id { state.featuredEventID = nil }
+        if state.widgetFeaturedEventID == id { state.widgetFeaturedEventID = nil }
+        state.widgetEventIDs?.removeAll { $0 == id }
         showToast("这个日子已从日历里移除。", symbol: "trash.fill")
         rescheduleEventNotifications()
     }
@@ -1136,9 +1274,17 @@ final class LumiStore: ObservableObject {
         case .sound: state.settings.sound.toggle()
         case .haptics: state.settings.haptics.toggle()
         case .notifications:
-            state.settings.notifications.toggle()
-            if state.settings.notifications {
-                Task { await requestNotificationPermissionIfNeeded() }
+            let enabled = !state.settings.notifications
+            state.settings.notifications = enabled
+            if enabled {
+                Task {
+                    await requestNotificationPermissionIfNeeded()
+                    if state.settings.notifications, state.timer.running {
+                        scheduleTimerNotification()
+                    }
+                }
+            } else {
+                cancelTimerNotification()
             }
             rescheduleEventNotifications()
         }
@@ -1150,7 +1296,7 @@ final class LumiStore: ObservableObject {
             (event.entries ?? []).compactMap { $0.photoFileName }
         }
         localPhotos.forEach { LumiPhotoStore.remove(named: $0) }
-        state = LumiLogic.sampleState()
+        state = Self.preparedState(LumiLogic.sampleState(), forceRebase: false)
         tab = .today
         cancelTimerNotification()
         endLiveActivity()
@@ -1210,7 +1356,7 @@ final class LumiStore: ObservableObject {
             center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
             guard enabled, !events.isEmpty else { return }
             await requestNotificationPermissionIfNeeded()
-            let calendar = Calendar.current
+            let calendar = LumiLogic.calendar
             let now = Date()
             var requests: [UNNotificationRequest] = []
             let sorted = events.sorted {

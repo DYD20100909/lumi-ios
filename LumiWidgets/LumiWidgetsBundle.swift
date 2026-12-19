@@ -48,10 +48,33 @@ struct LumiWidgetStrings {
 }
 
 extension LumiWidgetEvent {
+    /// Resolve the next occurrence of an annual countdown at the timeline's
+    /// date, so a widget that is refreshed at midnight rolls into next year
+    /// even before the app is opened.
+    func effectiveTarget(at date: Date) -> Date {
+        guard annual == true else { return targetDate }
+        let calendar = Calendar.current
+        let month = calendar.component(.month, from: targetDate)
+        let day = calendar.component(.day, from: targetDate)
+        let hour = calendar.component(.hour, from: targetDate)
+        let minute = calendar.component(.minute, from: targetDate)
+        let startYear = calendar.component(.year, from: date)
+        for year in startYear...(startYear + 2) {
+            let first = calendar.date(from: DateComponents(year: year, month: month, day: 1)) ?? targetDate
+            let range = calendar.range(of: .day, in: .month, for: first)?.count ?? day
+            if let candidate = calendar.date(from: DateComponents(
+                year: year, month: month, day: min(day, range), hour: hour, minute: minute
+            )), candidate >= date {
+                return candidate
+            }
+        }
+        return targetDate
+    }
+
     func days(from date: Date) -> Int {
         let calendar = Calendar.current
         let from = calendar.startOfDay(for: date)
-        let to = calendar.startOfDay(for: targetDate)
+        let to = calendar.startOfDay(for: effectiveTarget(at: date))
         return calendar.dateComponents([.day], from: from, to: to).day ?? 0
     }
 
@@ -69,11 +92,12 @@ extension LumiWidgetEvent {
         Color(lumiHex: colorHex) ?? Color(red: 0.86, green: 0.39, blue: 0.51)
     }
 
-    func dateLine(_ strings: LumiWidgetStrings) -> String {
+    func dateLine(_ strings: LumiWidgetStrings, at date: Date? = nil) -> String {
         let calendar = Calendar.current
-        let month = calendar.component(.month, from: targetDate)
-        let day = calendar.component(.day, from: targetDate)
-        let year = calendar.component(.year, from: targetDate)
+        let resolved = date.map { effectiveTarget(at: $0) } ?? targetDate
+        let month = calendar.component(.month, from: resolved)
+        let day = calendar.component(.day, from: resolved)
+        let year = calendar.component(.year, from: resolved)
         if strings.language.lowercased().hasPrefix("en") {
             return "\(month)/\(day)/\(year)"
         }
@@ -320,6 +344,7 @@ struct LumiCountdownProvider: AppIntentTimelineProvider {
 struct LumiCountdownWidgetView: View {
     let entry: LumiCountdownEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var hostColorScheme
 
     private var days: Int { entry.event.days(from: entry.date) }
     private var anniversaryDays: Int? {
@@ -389,7 +414,11 @@ struct LumiCountdownWidgetView: View {
     @ViewBuilder private var homeContent: some View {
         if family == .systemSmall {
             VStack(alignment: .leading, spacing: 3) {
-                brandFooter(entry.strings)
+                if entry.layout != .minimal {
+                    brandFooter(entry.strings)
+                } else {
+                    Spacer(minLength: 0)
+                }
                 Spacer(minLength: 2)
                 Image(systemName: entry.event.isAnniversary ? "heart.fill" : "hourglass")
                     .font(.system(size: 12, weight: .semibold))
@@ -405,7 +434,7 @@ struct LumiCountdownWidgetView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 } else {
-                    if !leadText.isEmpty {
+                    if !leadText.isEmpty, entry.layout != .minimal {
                         Text(leadText)
                             .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(.secondary)
@@ -423,11 +452,19 @@ struct LumiCountdownWidgetView: View {
                     }
                     .lineLimit(1)
                 }
-                Text(countdownToday ? entry.event.dateLine(entry.strings) : statusDetail)
-                    .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                if entry.layout == .note, !entry.event.note.isEmpty {
+                    Text(entry.event.note)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.primary.opacity(0.78))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.78)
+                } else {
+                    Text(entry.layout == .minimal ? entry.event.dateLine(entry.strings, at: entry.date) : (countdownToday ? entry.event.dateLine(entry.strings, at: entry.date) : statusDetail))
+                        .font(.system(size: 9.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
             }
         } else {
             HStack(spacing: 14) {
@@ -482,7 +519,7 @@ struct LumiCountdownWidgetView: View {
                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(accent)
                         .lineLimit(1)
-                    Text(entry.event.dateLine(entry.strings))
+                    Text(entry.event.dateLine(entry.strings, at: entry.date))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -504,7 +541,7 @@ struct LumiCountdownWidgetView: View {
     }
 
     private var statusDetail: String {
-        if countdownToday { return entry.event.dateLine(entry.strings) }
+        if countdownToday { return entry.event.dateLine(entry.strings, at: entry.date) }
         if let anniversaryDays {
             if days == 0 { return entry.strings.pick("今天就是周年纪念日", "今天就是週年紀念日", "anniversary today") }
             return entry.strings.pick("相伴第 \(anniversaryDays) 天 · 距下次 \(max(0, days)) 天", "相伴第 \(anniversaryDays) 天 · 距下次 \(max(0, days)) 天", "day \(anniversaryDays) · \(max(0, days)) to next")
@@ -516,6 +553,7 @@ struct LumiCountdownWidgetView: View {
     var body: some View {
         mainContent
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .environment(\.colorScheme, isAccessory ? hostColorScheme : .light)
             .containerBackground(for: .widget) {
                 if isAccessory {
                     Color.clear
@@ -627,7 +665,7 @@ struct LumiDaysWidgetView: View {
                             Text(event.title)
                                 .font(.system(size: 13, weight: .semibold, design: .rounded))
                                 .lineLimit(1)
-                            Text(event.dateLine(entry.strings))
+                            Text(event.dateLine(entry.strings, at: entry.date))
                                 .font(.system(size: 9.5, weight: .medium))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -655,6 +693,7 @@ struct LumiDaysWidgetView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .environment(\.colorScheme, .light)
         .containerBackground(for: .widget) {
             widgetBackdrop(Color(red: 0.86, green: 0.39, blue: 0.51))
         }
@@ -725,6 +764,7 @@ struct LumiFocusProvider: AppIntentTimelineProvider {
 struct LumiFocusWidgetView: View {
     let entry: LumiFocusEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var hostColorScheme
 
     private var focusColor: Color { Color(red: 0.87, green: 0.39, blue: 0.52) }
     private var isAccessory: Bool {
@@ -868,6 +908,7 @@ struct LumiFocusWidgetView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .environment(\.colorScheme, isAccessory ? hostColorScheme : .light)
             .containerBackground(for: .widget) {
                 if isAccessory {
                     Color.clear

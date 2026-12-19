@@ -10,6 +10,7 @@ import Vision
 @MainActor
 final class LumiSpeechRecognizer: NSObject, ObservableObject {
     @Published var isRecording = false
+    @Published var isStarting = false
     @Published var transcript = ""
     @Published var errorMessage: String?
 
@@ -22,13 +23,15 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
     func toggle(locale: LumiLanguage) {
         if isRecording {
             stop()
-        } else {
+        } else if !isStarting {
             Task { await start(locale: locale) }
         }
     }
 
     func start(locale: LumiLanguage) async {
-        guard !isRecording else { return }
+        guard !isRecording, !isStarting else { return }
+        isStarting = true
+        defer { isStarting = false }
         errorMessage = nil
         let speechAllowed = await requestSpeechPermission()
         guard speechAllowed else {
@@ -66,6 +69,7 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
                 errorMessage = "没有找到可以使用的麦克风。"
+                stop()
                 return
             }
             input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in

@@ -15,6 +15,10 @@ struct LumiWidgetEvent: Codable, Identifiable, Equatable, Hashable {
     /// countdown this is the target itself (same as targetDate for a one-off).
     /// Optional so older shared snapshots still decode.
     var startDate: Date? = nil
+    /// Whether a countdown repeats every year. Optional for backwards
+    /// compatibility; when true the widget rolls the day forward itself
+    /// instead of becoming "passed" until the app is opened again.
+    var annual: Bool? = nil
 
     var isAnniversary: Bool { kind == "anniversary" }
 }

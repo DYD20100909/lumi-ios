@@ -47,6 +47,7 @@ enum TimelineFilter: String, CaseIterable, Identifiable {
 
 struct TimelineModeSwitch: View {
     @Binding var mode: TimelineViewMode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 4) {
@@ -54,11 +55,15 @@ struct TimelineModeSwitch: View {
                 let selected = mode == item
                 Button {
                     guard mode != item else { return }
-                    withAnimation(.snappy(duration: 0.24, extraBounce: 0)) { mode = item }
+                    if reduceMotion {
+                        mode = item
+                    } else {
+                        withAnimation(.snappy(duration: 0.24, extraBounce: 0)) { mode = item }
+                    }
                 } label: {
                     Label(item.title, systemImage: item.symbol)
                         .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(selected ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                        .foregroundStyle(selected ? LumiTheme.accentForeground : LumiTheme.secondaryLabel)
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: 38)
                         .background(Capsule().fill(selected ? LumiTheme.card : Color.clear))
@@ -168,6 +173,7 @@ enum TimelineCalendarLogic {
 // MARK: - Month calendar board
 
 struct TimelineCalendarBoard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let snapshot: LumiTimelineSnapshot
     let events: [DayEvent]
     let stats: [String: DayStat]
@@ -203,7 +209,7 @@ struct TimelineCalendarBoard: View {
                 Button { shiftMonth(-1) } label: {
                     Image(systemName: "chevron.left")
                         .font(LumiTheme.font(size: 13, weight: .bold))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                         .frame(width: 38, height: 38)
                         .background(Circle().fill(LumiTheme.card))
                         .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
@@ -225,7 +231,7 @@ struct TimelineCalendarBoard: View {
                 Button { shiftMonth(1) } label: {
                     Image(systemName: "chevron.right")
                         .font(LumiTheme.font(size: 13, weight: .bold))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                         .frame(width: 38, height: 38)
                         .background(Circle().fill(LumiTheme.card))
                         .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
@@ -265,7 +271,7 @@ struct TimelineCalendarBoard: View {
                 if !isCurrentMonth {
                     Button("回到本月") { monthAnchor = Date() }
                         .font(LumiTheme.font(size: 12, weight: .semibold))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                         .buttonStyle(LumiPressStyle(scale: 0.95))
                 }
                 Spacer(minLength: 0)
@@ -320,7 +326,11 @@ struct TimelineCalendarBoard: View {
 
     private func shiftMonth(_ delta: Int) {
         if let next = calendar.date(byAdding: .month, value: delta, to: monthStart) {
-            withAnimation(.snappy(duration: 0.25, extraBounce: 0)) { monthAnchor = next }
+            if reduceMotion {
+                monthAnchor = next
+            } else {
+                withAnimation(.snappy(duration: 0.25, extraBounce: 0)) { monthAnchor = next }
+            }
         }
     }
 
@@ -345,7 +355,7 @@ struct TimelineCalendarDayCell: View {
     let action: () -> Void
 
     private var dayNumber: String {
-        String(Calendar.current.component(.day, from: date))
+        String(LumiLogic.calendar.component(.day, from: date))
     }
 
     private var markers: [Color] {
@@ -378,7 +388,7 @@ struct TimelineCalendarDayCell: View {
             VStack(spacing: 3) {
                 Text(dayNumber)
                     .font(LumiTheme.font(size: 13, weight: isToday ? .bold : .medium, design: .rounded))
-                    .foregroundStyle(isToday ? LumiTheme.accent : Color.primary)
+                    .foregroundStyle(isToday ? LumiTheme.accentForeground : Color.primary)
                 HStack(spacing: 2) {
                     ForEach(Array(markers.enumerated()), id: \.offset) { _, color in
                         Circle().fill(color).frame(width: 4.5, height: 4.5)
@@ -456,7 +466,7 @@ struct TimelineCalendarDayDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Label(selection.filter.title, systemImage: selection.filter.symbol)
                             .font(LumiTheme.font(size: 11.5, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                     }
                     .padding(.top, 4)
 
@@ -469,7 +479,7 @@ struct TimelineCalendarDayDetailView: View {
                         VStack(spacing: 8) {
                             Image(systemName: "calendar")
                                 .font(LumiTheme.font(size: 25, weight: .medium))
-                                .foregroundStyle(LumiTheme.accent)
+                                .foregroundStyle(LumiTheme.accentForeground)
                             Text("这一天没有符合当前筛选的记录")
                                 .font(LumiTheme.font(size: 14, weight: .semibold))
                             Text("换一个筛选，或回到日历点另一天看看。")
@@ -524,7 +534,7 @@ struct TimelineCalendarDayDetailView: View {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: event.kind.symbol)
                             .font(LumiTheme.font(size: 13, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                             .frame(width: 30, height: 30)
                             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
                         VStack(alignment: .leading, spacing: 3) {
@@ -566,7 +576,7 @@ struct TimelineCalendarDayDetailView: View {
                     HStack(spacing: 6) {
                         Text(entry.eventTitle)
                             .font(LumiTheme.font(size: 12.5, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                         if entry.photoAssetID != nil {
                             Image(systemName: "photo")
                                 .font(LumiTheme.font(size: 10, weight: .semibold))
@@ -607,7 +617,7 @@ struct TimelineCalendarDayDetailView: View {
                             noteSource: item.noteSource
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(LumiPressStyle(scale: 0.975))
                     .accessibilityLabel(L10nFormat(item.asset.mediaType == .video ? "查看视频%@" : "查看照片%@", item.accessibilityText))
                 }
             }
@@ -629,7 +639,7 @@ struct TimelineCalendarDayDetailView: View {
             HStack(spacing: 12) {
                 Image(systemName: "timer")
                     .font(LumiTheme.font(size: 17, weight: .semibold))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
                     .frame(width: 40, height: 40)
                     .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
                 VStack(alignment: .leading, spacing: 3) {
@@ -651,7 +661,7 @@ struct TimelineCalendarDayDetailView: View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(LumiTheme.font(size: 12, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             Text(L10n(title))
                 .font(LumiTheme.font(size: 14, weight: .bold, design: .rounded))
             Text("· \(count)")

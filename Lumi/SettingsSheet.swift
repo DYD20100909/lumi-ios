@@ -1,11 +1,19 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
+
+private struct PendingStateImport: Identifiable {
+    let id = UUID()
+    let state: AppState
+}
 
 struct SettingsSheet: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
     @State private var exportShare: ExportShareItem?
+    @State private var showBackupImporter = false
+    @State private var pendingImport: PendingStateImport?
 
     private enum Section: Int, CaseIterable {
         case appearance, language, feedback, privacy, widgets, data, online, about
@@ -44,6 +52,51 @@ struct SettingsSheet: View {
         }
         .sheet(item: $exportShare) { item in
             LumiExportActivityView(url: item.url)
+        }
+        .fileImporter(
+            isPresented: $showBackupImporter,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false
+        ) { result in
+            handleBackupImport(result)
+        }
+        .confirmationDialog(
+            "用这个备份替换当前内容？",
+            isPresented: Binding(
+                get: { pendingImport != nil },
+                set: { if !$0 { pendingImport = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("导入并替换", role: .destructive) {
+                if let pendingImport {
+                    store.applyImportedState(pendingImport.state)
+                }
+                pendingImport = nil
+            }
+            Button("取消", role: .cancel) { pendingImport = nil }
+        } message: {
+            Text("会替换当前所有日子、待办、专注统计与设置，且无法撤销。当前状态会在本机保留一份回滚副本。锁屏密码、面容 ID、聊天记录与 API Key 不受影响。JSON 备份不包含本地照片文件，系统相册原图不会被删除。")
+        }
+    }
+
+    private func handleBackupImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url) else {
+                store.showToast("没能读取这份备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
+                return
+            }
+            guard let imported = store.decodeBackup(data) else {
+                store.showToast("这个文件不是拾光导出的有效备份。", symbol: "exclamationmark.triangle.fill", error: true)
+                return
+            }
+            pendingImport = PendingStateImport(state: imported)
+        case .failure:
+            store.showToast("没能打开备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
         }
     }
 
@@ -152,7 +205,7 @@ struct SettingsSheet: View {
                                     .font(LumiTheme.font(size: 9.5, choice: choice))
                                     .foregroundStyle(LumiTheme.secondaryLabel)
                             }
-                            .foregroundStyle(selected ? LumiTheme.accent : Color.primary)
+                            .foregroundStyle(selected ? LumiTheme.accentForeground : Color.primary)
                             .padding(.horizontal, 12)
                             .frame(minWidth: 68, minHeight: 50)
                             .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accent.opacity(0.12) : LumiTheme.raised.opacity(0.65)))
@@ -363,6 +416,28 @@ struct SettingsSheet: View {
                 .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.72)))
             }
             .buttonStyle(LumiPressStyle(scale: 0.985))
+            Button {
+                showBackupImporter = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.arrow.down")
+                    Text("导入备份")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                }
+                .font(LumiTheme.font(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 14)
+                .frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.72)))
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+            Text("JSON 备份包含日子、日记文字、待办、照片备注、专注统计与设置；不会打包本地照片文件，照片日记中的系统相册引用也需要在目标设备上重新关联。")
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
             Button(role: .destructive) {
                 confirmReset = true
             } label: {
@@ -417,7 +492,7 @@ struct SettingsSheet: View {
         HStack(spacing: 11) {
             Image(systemName: symbol)
                 .font(LumiTheme.font(size: 14, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .frame(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 2) {
@@ -438,7 +513,7 @@ struct SettingsSheet: View {
         HStack(alignment: .top, spacing: 11) {
             Image(systemName: "globe")
                 .font(LumiTheme.font(size: 15, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .frame(width: 32, height: 32)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 4) {
@@ -493,7 +568,7 @@ struct SettingsSheet: View {
                 Spacer()
                 Text("Daniel")
                     .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
             }
             Text("Designed & developed by Daniel.")
                 .font(LumiTheme.font(size: 9.5, weight: .medium, design: .rounded))
@@ -507,7 +582,7 @@ struct SettingsSheet: View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(LumiTheme.font(size: 12, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 Text(L10n(title))
                 .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(0.6)
@@ -521,7 +596,7 @@ struct DateCalculatorView: View {
     @State private var secondDate = Date()
 
     private var dayDelta: Int {
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         let start = calendar.startOfDay(for: firstDate)
         let end = calendar.startOfDay(for: secondDate)
         return calendar.dateComponents([.day], from: start, to: end).day ?? 0
@@ -539,7 +614,7 @@ struct DateCalculatorView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(dayDelta == 0 ? L10n("就是同一天") : (dayDelta > 0 ? L10nFormat("相隔 %lld 天", dayDelta) : L10nFormat("早了 %lld 天", -dayDelta)))
                         .font(LumiTheme.font(size: 30, weight: .bold, design: .rounded))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                     if dayDelta != 0 {
                         Text(L10nFormat("也就是 %lld 周 %lld 天。", abs(dayDelta) / 7, abs(dayDelta) % 7))
                             .font(LumiTheme.font(size: 13, weight: .medium))
@@ -575,6 +650,7 @@ struct DateCalculatorView: View {
             DatePicker("", selection: date, displayedComponents: .date)
                 .labelsHidden()
                 .environment(\.locale, Locale(identifier: LumiLocalization.current.localeIdentifier))
+                .accessibilityLabel(L10n(title))
         }
         .padding(14)
         .lumiCard(corner: 18, padding: 0)
@@ -596,7 +672,7 @@ struct MilestonesView: View {
 
     private var rows: [MilestoneRow] {
         var result: [MilestoneRow] = []
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         for event in store.state.events where event.kind == .anniversary {
             let elapsed = LumiLogic.moment(for: event, at: store.now).elapsedDays
             guard elapsed >= 0, let next = candidateDays.first(where: { $0 > elapsed }) else { continue }
@@ -623,7 +699,7 @@ struct MilestonesView: View {
                         HStack(spacing: 12) {
                             VStack(spacing: 0) {
                                 Text("\(row.day)").font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
-                                    .foregroundStyle(LumiTheme.accent)
+                                    .foregroundStyle(LumiTheme.accentForeground)
                                 Text("天").font(LumiTheme.font(size: 10)).foregroundStyle(LumiTheme.secondaryLabel)
                             }
                             .frame(width: 56)
@@ -637,7 +713,7 @@ struct MilestonesView: View {
                             Spacer()
                             Text(row.daysUntil <= 0 ? L10n("就是今天") : L10nFormat("还有 %lld 天", row.daysUntil))
                                 .font(LumiTheme.font(size: 11, weight: .semibold))
-                                .foregroundStyle(row.daysUntil <= 0 ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                                .foregroundStyle(row.daysUntil <= 0 ? LumiTheme.accentForeground : LumiTheme.secondaryLabel)
                         }
                         .padding(14)
                         .lumiCard(corner: 20, padding: 0)
@@ -840,7 +916,7 @@ struct EventLibraryView: View {
                             )
                             .labelStyle(.titleAndIcon)
                             .font(LumiTheme.font(size: 12, weight: .semibold))
-                            .foregroundStyle(existing == nil ? Color.white : LumiTheme.accent)
+                            .foregroundStyle(existing == nil ? Color.white : LumiTheme.accentForeground)
                             .padding(.horizontal, 11)
                             .frame(height: 34)
                             .background(Capsule().fill(existing == nil ? LumiTheme.accentSolid : LumiTheme.accent.opacity(0.10)))
@@ -889,7 +965,7 @@ struct EventLibraryView: View {
 
     private func add(_ template: EventLibraryTemplate) {
         guard existingEvent(for: template) == nil else { return }
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         let today = calendar.startOfDay(for: Date())
         let date: Date
         switch template.kind {
@@ -966,7 +1042,7 @@ struct ToolsListView: View {
         HStack(spacing: 11) {
             Image(systemName: symbol)
                 .font(LumiTheme.font(size: 14, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .frame(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 2) {

@@ -13,6 +13,7 @@ enum LumiTheme {
     private static var cachedVioletColor = Color(red: 0.765, green: 0.432, blue: 0.592)
     private static var cachedAccentSolidColor = Color(red: 0.775, green: 0.3, blue: 0.42)
     private static var cachedWarmSolidColor = Color(red: 0.8, green: 0.5, blue: 0.55)
+    private static var cachedAccentForegroundColor = Color(red: 0.67, green: 0.24, blue: 0.36)
 
     static func parseHex(_ hex: String) -> (r: Double, g: Double, b: Double)? {
         let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "#"))
@@ -36,6 +37,10 @@ enum LumiTheme {
     }
 
     static var accent: Color { cachedAccentColor }
+    /// Accent used for readable text, icons and selection marks. On a white
+    /// card it darkens toward WCAG AA; on a dark card it lightens. Decorative
+    /// fills and gradients keep using `accent` above.
+    static var accentForeground: Color { cachedAccentForegroundColor }
     static var accentWarm: Color { cachedWarmColor }
     static var accentViolet: Color { cachedVioletColor }
 
@@ -48,14 +53,38 @@ enum LumiTheme {
 
     /// Filled buttons keep white text legible even when a light accent such as
     /// mint or lemon is selected: darken only as much as WCAG AA requires.
-    private static func legibleSolid(_ source: (r: Double, g: Double, b: Double)) -> Color {
-        var red = source.r, green = source.g, blue = source.b
-        for _ in 0..<24 {
-            let luminance = relativeLuminance((red, green, blue))
-            if 1.05 / (luminance + 0.05) >= 4.5 { break }
-            red *= 0.91; green *= 0.91; blue *= 0.91
+    private static func contrastRatio(_ a: (r: Double, g: Double, b: Double), _ b: (r: Double, g: Double, b: Double)) -> Double {
+        let la = relativeLuminance(a), lb = relativeLuminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    /// Move a colour toward black or white until it reaches 4.5:1 against the
+    /// supplied background. This is the small accent-text equivalent of
+    /// `legibleSolid` (which keeps white text on a solid fill readable).
+    private static func legibleRGB(
+        _ source: (r: Double, g: Double, b: Double),
+        background: (r: Double, g: Double, b: Double),
+        towardWhite: Bool
+    ) -> (r: Double, g: Double, b: Double) {
+        var value = source
+        for _ in 0..<32 {
+            if contrastRatio(value, background) >= 4.5 { break }
+            if towardWhite {
+                value.r += (1 - value.r) * 0.08
+                value.g += (1 - value.g) * 0.08
+                value.b += (1 - value.b) * 0.08
+            } else {
+                value.r *= 0.9
+                value.g *= 0.9
+                value.b *= 0.9
+            }
         }
-        return Color(red: red, green: green, blue: blue)
+        return value
+    }
+
+    private static func legibleSolid(_ source: (r: Double, g: Double, b: Double)) -> Color {
+        let value = legibleRGB(source, background: (1, 1, 1), towardWhite: false)
+        return Color(red: value.r, green: value.g, blue: value.b)
     }
 
     static var accentSolid: Color { cachedAccentSolidColor }
@@ -80,6 +109,12 @@ enum LumiTheme {
             blue: min(1, value.b * 0.67 + 0.25)
         )
         cachedAccentSolidColor = legibleSolid(value)
+        let onLight = legibleRGB(value, background: (1, 1, 1), towardWhite: false)
+        let onDark = legibleRGB(value, background: (0.108, 0.114, 0.136), towardWhite: true)
+        cachedAccentForegroundColor = Color(uiColor: UIColor { traits in
+            let pick = traits.userInterfaceStyle == .dark ? onDark : onLight
+            return UIColor(red: pick.r, green: pick.g, blue: pick.b, alpha: 1)
+        })
     }
 
     static let fontDefaultsKey = "LumiFontChoice"
@@ -99,18 +134,23 @@ enum LumiTheme {
     /// switch between readable Chinese typefaces without rewriting every view.
     static func font(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default, choice: LumiFontChoice? = nil) -> Font {
         let selected = choice ?? fontChoice
+        // Respect the system text size while keeping dense controls from
+        // growing past a layout they can contain (up to 160%). The extra
+        // headroom at AX sizes is handled by multiline text and flexible
+        // stack layouts elsewhere.
+        let scaledSize = min(size * 1.6, UIFontMetrics.default.scaledValue(for: size))
         if selected == .rounded {
-            return .system(size: size, weight: weight, design: .rounded)
+            return .system(size: scaledSize, weight: weight, design: .rounded)
         }
         guard let keyword = selected.familyKeyword else {
-            return .system(size: size, weight: weight, design: design)
+            return .system(size: scaledSize, weight: weight, design: design)
         }
         if let name = cachedFontName(for: selected, keyword: keyword) {
-            return .custom(name, size: size).weight(weight)
+            return .custom(name, size: scaledSize).weight(weight)
         }
         // The chosen face is not installed on this iPhone: fall through to the
         // readable system face instead of showing blank glyphs.
-        return .system(size: size, weight: weight, design: design)
+        return .system(size: scaledSize, weight: weight, design: design)
     }
 
     /// Resolving a font by scanning UIFont.familyNames is expensive and the
@@ -568,6 +608,7 @@ struct ProgressRing: View {
     var colors: [Color]
     var lineWidth: CGFloat = 13
     var glow: Bool = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let clamped = min(1, max(0, progress))
@@ -595,7 +636,7 @@ struct ProgressRing: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.5), value: clamped)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: clamped)
         .accessibilityHidden(true)
     }
 }
@@ -610,7 +651,7 @@ struct SectionTitle: View {
             Text(L10n(kicker).uppercased())
                 .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(1.7)
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             Text(L10n(title))
                 .font(LumiTheme.displayFont)
                 .tracking(-1.2)
@@ -638,7 +679,7 @@ struct EmptyStateView<Action: View>: View {
                     .frame(width: 84, height: 84)
                 Image(systemName: symbol)
                     .font(LumiTheme.font(size: 32, weight: .medium))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
             }
             Text(L10n(title))
                 .font(LumiTheme.font(size: 21, weight: .bold, design: .rounded))

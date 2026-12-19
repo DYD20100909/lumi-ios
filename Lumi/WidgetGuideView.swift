@@ -33,7 +33,7 @@ struct WidgetGuideView: View {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: item.symbol)
                             .font(LumiTheme.font(size: 16, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                             .frame(width: 40, height: 40)
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
                         VStack(alignment: .leading, spacing: 4) {
@@ -124,7 +124,7 @@ struct WidgetSelectionView: View {
                     Button(action: resetSelections) {
                         Label("恢复自动选择", systemImage: "arrow.counterclockwise")
                             .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(Capsule().fill(LumiTheme.accent.opacity(0.10)))
                             .overlay(Capsule().strokeBorder(LumiTheme.accent.opacity(0.20), lineWidth: 0.8))
@@ -236,7 +236,7 @@ struct WidgetSelectionView: View {
                 Spacer(minLength: 4)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(LumiTheme.font(size: 18, weight: .semibold))
-                    .foregroundStyle(selected ? LumiTheme.accent : LumiTheme.tertiaryLabel)
+                    .foregroundStyle(selected ? LumiTheme.accentForeground : LumiTheme.tertiaryLabel)
             }
             .padding(.vertical, 8)
             .contentShape(Rectangle())

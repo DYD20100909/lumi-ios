@@ -104,8 +104,20 @@ struct RootView: View {
                 .environment(\.colorScheme, resolvedSheetScheme)
                 .preferredColorScheme(resolvedSheetScheme)
         }
+        .alert(
+            "数据恢复提示",
+            isPresented: Binding(
+                get: { store.recoveryNotice != nil },
+                set: { if !$0 { store.recoveryNotice = nil } }
+            )
+        ) {
+            Button("知道了") { store.recoveryNotice = nil }
+        } message: {
+            Text(store.recoveryNotice ?? "")
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             store.tick()
+            store.rebaseEventDatesForTimeZoneChange()
             store.refreshWidgets()
         }
         .task {
@@ -187,12 +199,12 @@ struct TopBar: View {
             }
 
             Button {
-                LumiFeedback.tap()
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 showAIChat = true
             } label: {
                 Image(systemName: "sparkles")
                     .font(LumiTheme.font(size: 15, weight: .semibold))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(LumiTheme.card.opacity(0.86)))
                     .overlay(Circle().strokeBorder(LumiTheme.accent.opacity(0.24), lineWidth: 0.8))
@@ -224,7 +236,7 @@ struct TopBar: View {
             .accessibilityLabel(L10nFormat("外观：%@", store.state.settings.appearance.title))
 
             Button {
-                LumiFeedback.tap()
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 showSettings = true
             } label: {
                 Image(systemName: "gearshape")
@@ -276,7 +288,7 @@ struct FloatingTabBar: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
-                    .foregroundStyle(store.tab == tab ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                    .foregroundStyle(store.tab == tab ? LumiTheme.accentForeground : LumiTheme.secondaryLabel)
                     .background {
                         if store.tab == tab {
                             RoundedRectangle(cornerRadius: 21, style: .continuous)
@@ -339,6 +351,8 @@ struct AIChatSheet: View {
     @State private var photoError: String?
     @State private var speechBase = ""
     @FocusState private var inputFocused: Bool
+    @AccessibilityFocusState private var approvalFocus: Bool
+    @State private var sendTask: Task<Void, Never>?
     @State private var showClearConfirm = false
 
     private var suggestions: [String] {
@@ -388,6 +402,7 @@ struct AIChatSheet: View {
                 }
             }
         }
+        .accessibilityHidden(store.aiPendingApproval != nil)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
@@ -400,14 +415,26 @@ struct AIChatSheet: View {
                         .onTapGesture { }
                     AIApprovalCard(
                         request: request,
-                        onConfirm: { store.resolveAIPendingApproval(true) },
-                        onCancel: { store.resolveAIPendingApproval(false) }
+                        onConfirm: {
+                            store.resolveAIPendingApproval(true)
+                            approvalFocus = false
+                            inputFocused = true
+                        },
+                        onCancel: {
+                            store.resolveAIPendingApproval(false)
+                            approvalFocus = false
+                            inputFocused = true
+                        }
                     )
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(.isModal)
+                    .accessibilityFocused($approvalFocus)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
                 .transition(.opacity)
+                .accessibilityAddTraits(.isModal)
             }
         }
         .animation(.spring(response: 0.34, dampingFraction: 0.86), value: store.aiPendingApproval?.id)
@@ -427,9 +454,19 @@ struct AIChatSheet: View {
             if newValue != nil {
                 inputFocused = false
                 if speech.isRecording { speech.stop() }
+                approvalFocus = true
+                if let request = store.aiPendingApproval {
+                    UIAccessibility.post(notification: .screenChanged, argument: request.title)
+                }
+            } else {
+                approvalFocus = false
             }
         }
         .onDisappear {
+            sendTask?.cancel()
+            if speech.isRecording || speech.isStarting {
+                speech.stop()
+            }
             if store.aiMode == .deepSeek, !store.aiKeyConfigured {
                 store.setAIMode(.local)
             }
@@ -458,7 +495,7 @@ struct AIChatSheet: View {
                     HStack(spacing: 7) {
                         Image(systemName: "checkmark.shield.fill")
                             .font(LumiTheme.font(size: 13, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                         Text("小光已获得的权限")
                             .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
                     }
@@ -512,7 +549,7 @@ struct AIChatSheet: View {
                 Link(destination: URL(string: "https://platform.deepseek.com/api_keys")!) {
                     Label("去 DeepSeek 开放平台创建 API Key", systemImage: "arrow.up.right.square")
                         .font(LumiTheme.font(size: 13, weight: .semibold))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                 }
                 Text("只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要和对话发给 DeepSeek。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地用 Vision 提取场景与文字；照片原图不会上传。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
                     .font(LumiTheme.font(size: 10.5))
@@ -528,7 +565,7 @@ struct AIChatSheet: View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: symbol)
                 .font(LumiTheme.font(size: 10.5, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .frame(width: 16, height: 17)
             Text(L10n(text))
                 .font(LumiTheme.font(size: 11.5))
@@ -541,7 +578,7 @@ struct AIChatSheet: View {
         HStack(spacing: 10) {
             Image(systemName: "checkmark.shield.fill")
                 .font(LumiTheme.font(size: 15, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .frame(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 1) {
@@ -629,7 +666,7 @@ struct AIChatSheet: View {
                                     } label: {
                                         HStack(spacing: 8) {
                                             Image(systemName: "sparkles")
-                                                .foregroundStyle(LumiTheme.accent)
+                                                .foregroundStyle(LumiTheme.accentForeground)
                                             Text(L10n(suggestion))
                                                 .font(LumiTheme.font(size: 13, weight: .medium))
                                                 .multilineTextAlignment(.leading)
@@ -701,7 +738,7 @@ struct AIChatSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Label("照片已附上", systemImage: "photo.fill")
                                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
-                                .foregroundStyle(LumiTheme.accent)
+                                .foregroundStyle(LumiTheme.accentForeground)
                             Text(L10n("已在本机提取照片的场景与文字，发送后小光会结合理解。"))
                                 .font(LumiTheme.font(size: 10))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
@@ -744,7 +781,7 @@ struct AIChatSheet: View {
                     PhotosPicker(selection: $pickedPhoto, matching: .images, photoLibrary: .shared()) {
                         Image(systemName: "photo.on.rectangle")
                             .font(LumiTheme.font(size: 15, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                             .frame(width: 36, height: 38)
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.card))
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
@@ -766,27 +803,33 @@ struct AIChatSheet: View {
                     } label: {
                         Image(systemName: speech.isRecording ? "waveform.circle.fill" : "mic.fill")
                             .font(LumiTheme.font(size: 15, weight: .semibold))
-                            .foregroundStyle(speech.isRecording ? Color.white : LumiTheme.accent)
+                            .foregroundStyle(speech.isRecording ? Color.white : LumiTheme.accentForeground)
                             .frame(width: 38, height: 38)
                             .background(Circle().fill(speech.isRecording ? LumiTheme.accent : LumiTheme.card))
                             .overlay(Circle().strokeBorder(speech.isRecording ? Color.clear : LumiTheme.stroke, lineWidth: 0.8))
                             .symbolEffect(.pulse, isActive: speech.isRecording)
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.9))
-                    .accessibilityLabel(speech.isRecording ? "停止语音输入" : "开始语音输入")
+                    .disabled(speech.isStarting)
+                    .opacity(speech.isStarting ? 0.55 : 1)
+                    .accessibilityLabel(speech.isStarting ? "正在准备麦克风…" : (speech.isRecording ? "停止语音输入" : "开始语音输入"))
 
                     Button {
-                        send(draft)
+                        if store.isAISending {
+                            cancelSending()
+                        } else {
+                            send(draft)
+                        }
                     } label: {
-                        Image(systemName: "arrow.up")
+                        Image(systemName: store.isAISending ? "stop.fill" : "arrow.up")
                             .font(LumiTheme.font(size: 15, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 38, height: 38)
-                            .background(Circle().fill(LumiTheme.accentSolid.opacity(sendDisabled ? 0.35 : 1)))
+                            .background(Circle().fill(LumiTheme.accentSolid.opacity(store.isAISending || !sendDisabled ? 1 : 0.35)))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.9))
-                    .disabled(sendDisabled)
-                    .accessibilityLabel("发送消息")
+                    .disabled(store.isAISending ? false : sendDisabled)
+                    .accessibilityLabel(store.isAISending ? "停止本次回复" : "发送消息")
                 }
                 .padding(.horizontal, 12)
             }
@@ -820,7 +863,13 @@ struct AIChatSheet: View {
         pickedPhoto = nil
         photoError = nil
         inputFocused = false
-        Task { await store.sendAIMessage(text, attachmentImage: image) }
+        sendTask?.cancel()
+        sendTask = Task { await store.sendAIMessage(text, attachmentImage: image) }
+    }
+
+    private func cancelSending() {
+        sendTask?.cancel()
+        store.cancelAIPendingApproval()
     }
 
     private func toggleSpeech() {
@@ -962,6 +1011,16 @@ struct AIApprovalCard: View {
         request.destructive ? Color(red: 0.78, green: 0.25, blue: 0.29) : LumiTheme.accentSolid
     }
 
+    /// Keep a short approval compact, but give long user content a bounded
+    /// scroll area. The two decision buttons stay outside it and remain
+    /// reachable even with voice-over and accessibility text sizes.
+    private var detailHeight: CGFloat {
+        let visualLines = request.detail.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { total, line in
+            total + max(1, Int(ceil(Double(line.count) / 25.0)))
+        }
+        return min(220, max(58, CGFloat(visualLines) * 20 + 26))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .top, spacing: 11) {
@@ -985,15 +1044,19 @@ struct AIApprovalCard: View {
                 Spacer(minLength: 0)
             }
 
-            Text(request.detail)
-                .font(LumiTheme.font(size: 12.5))
-                .foregroundStyle(.primary.opacity(0.88))
-                .lineSpacing(3)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.raised.opacity(0.68)))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+            ScrollView(.vertical) {
+                Text(request.detail)
+                    .font(LumiTheme.font(size: 12.5))
+                    .foregroundStyle(.primary.opacity(0.88))
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+            .frame(height: detailHeight)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.raised.opacity(0.68)))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+            .accessibilityLabel("操作详情")
 
             Text("只有点了确认，小光才会真正修改你的数据。")
                 .font(LumiTheme.font(size: 10.5))

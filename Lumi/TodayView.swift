@@ -81,11 +81,10 @@ struct TodayView: View {
     private var quickLinks: some View {
         HStack(spacing: 10) {
             quickLink(title: "更多小工具", accessibility: "打开更多小工具", symbol: "square.grid.2x2.fill", tinted: false) {
-                LumiFeedback.tap()
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 showTools = true
             }
             quickLink(title: "照片时间轴", accessibility: "打开照片时间轴", symbol: "photo.on.rectangle.angled", tinted: true) {
-                LumiFeedback.tap()
                 store.select(.timeline)
             }
         }
@@ -96,7 +95,7 @@ struct TodayView: View {
             HStack(spacing: 9) {
                 Image(systemName: symbol)
                     .font(LumiTheme.font(size: 13, weight: .semibold))
-                    .foregroundStyle(tinted ? Color.white : LumiTheme.accent)
+                    .foregroundStyle(tinted ? Color.white : LumiTheme.accentForeground)
                     .frame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(tinted ? LumiTheme.accentSolid : LumiTheme.accent.opacity(0.12)))
                 Text(L10n(title))
@@ -212,7 +211,7 @@ struct NowCard: View {
                         Text(L10n(store.isTimeSyncing ? "校时中" : "联网校时"))
                     }
                     .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
                     .padding(.horizontal, 11)
                     .frame(height: 34)
                     .background(Capsule().fill(LumiTheme.accent.opacity(scheme == .dark ? 0.15 : 0.09)))
@@ -386,13 +385,14 @@ struct AnalogClock: View {
 struct CheerBanner: View {
     @EnvironmentObject private var store: LumiStore
     @EnvironmentObject private var clock: LumiClock
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let text = store.cheer(at: clock.now.addingTimeInterval(store.state.online.clockOffset))
         HStack(spacing: 9) {
             Image(systemName: "sparkles")
                 .font(LumiTheme.font(size: 14, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .frame(width: 28, height: 28)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LumiTheme.card.opacity(0.55)))
             Text("微光")
@@ -429,7 +429,7 @@ struct CheerBanner: View {
             in: RoundedRectangle(cornerRadius: 21, style: .continuous)
         )
         .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
-        .animation(.smooth(duration: 0.32), value: text)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: text)
     }
 }
 
@@ -438,6 +438,7 @@ struct CheerBanner: View {
 struct HeroCard: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let event: DayEvent
     @EnvironmentObject private var clock: LumiClock
     let onPick: () -> Void
@@ -480,9 +481,8 @@ struct HeroCard: View {
             Text(event.title)
                 .font(LumiTheme.font(size: 29, weight: .bold, design: .rounded))
                 .tracking(-0.8)
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-                .padding(.trailing, 112)
+                .lineLimit(2)
+                .minimumScaleFactor(0.82)
                 .padding(.top, 3)
 
             Spacer(minLength: 18)
@@ -507,7 +507,7 @@ struct HeroCard: View {
                         .tracking(-2)
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
-                        .animation(.smooth(duration: 0.36), value: moment.days)
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: moment.days)
                     Text("天")
                         .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
@@ -626,7 +626,7 @@ struct HeroCard: View {
                 .font(LumiTheme.font(size: 10, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
         }
-        .animation(.smooth(duration: 0.28), value: value)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: value)
     }
 }
 
@@ -697,6 +697,7 @@ struct EmptyHeroCard: View {
 
 struct QuoteCard: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -706,7 +707,7 @@ struct QuoteCard: View {
             HStack(spacing: 6) {
                 Image(systemName: online == nil ? "quote.opening" : "globe")
                     .font(LumiTheme.font(size: 13, weight: .semibold))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
                 Text(L10n(online == nil ? "今日一句" : "联网拾句"))
                     .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
@@ -776,7 +777,7 @@ struct QuoteCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .lumiTintedCard([LumiTheme.accent, LumiTheme.accentWarm], corner: 24, padding: 18)
-        .animation(.smooth(duration: 0.32), value: text)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: text)
     }
 }
 
@@ -793,7 +794,7 @@ struct HotTopicsCard: View {
                 HStack(spacing: 5) {
                     Image(systemName: "flame.fill")
                         .font(LumiTheme.font(size: 12, weight: .semibold))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                     Text("今日热点")
                         .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(LumiTheme.secondaryLabel)
@@ -835,7 +836,7 @@ struct HotTopicsContent: View {
                     HStack(spacing: 5) {
                         Image(systemName: "flame.fill")
                             .font(LumiTheme.font(size: 12, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                         Text("今日热点")
                             .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                             .foregroundStyle(LumiTheme.secondaryLabel)
@@ -910,7 +911,7 @@ struct HotTopicsContent: View {
                     HStack(spacing: 11) {
                         Image(systemName: "globe")
                             .font(LumiTheme.font(size: 19, weight: .medium))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                             .frame(width: 42, height: 42)
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
                         VStack(alignment: .leading, spacing: 2) {
@@ -961,6 +962,7 @@ struct HotTopicsContent: View {
 struct LumiEditorialBanner: View {
     @EnvironmentObject private var store: LumiStore
     @Binding var shift: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -987,7 +989,7 @@ struct LumiEditorialBanner: View {
             }
             Text("写给今天的你")
                 .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             Text(LumiLogic.editorial(at: store.now, shift: shift))
                 .font(LumiTheme.font(size: 18, weight: .semibold, design: .rounded))
                 .tracking(-0.2)
@@ -1018,7 +1020,7 @@ struct LumiEditorialBanner: View {
             in: RoundedRectangle(cornerRadius: 22, style: .continuous)
         )
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(LumiTheme.accent.opacity(0.18), lineWidth: 0.8))
-        .animation(.smooth(duration: 0.3), value: shift)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: shift)
     }
 }
 
@@ -1030,7 +1032,7 @@ struct HotRow: View {
         let content = HStack(spacing: 9) {
             Text("\(rank)")
                 .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(rank <= 3 ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                .foregroundStyle(rank <= 3 ? LumiTheme.accentForeground : LumiTheme.secondaryLabel)
                 .frame(width: 24, height: 24)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -1136,7 +1138,7 @@ struct DaysCompactCard: View {
                     .font(LumiTheme.font(size: 11, weight: .semibold))
             }
             .buttonStyle(.plain)
-            .foregroundStyle(LumiTheme.accent)
+            .foregroundStyle(LumiTheme.accentForeground)
 
             if events.isEmpty {
                 HStack(spacing: 8) {
@@ -1197,13 +1199,14 @@ struct DaysCompactCard: View {
 
 struct RomanceCard: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles")
                     .font(LumiTheme.font(size: 13, weight: .semibold))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
                 Text("浪漫提案")
                     .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
@@ -1230,7 +1233,7 @@ struct RomanceCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .lumiTintedCard([LumiTheme.accentViolet, LumiTheme.accentWarm], corner: 24, padding: 18)
-        .animation(.smooth(duration: 0.32), value: store.localRomance)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: store.localRomance)
     }
 }
 
@@ -1261,7 +1264,7 @@ struct StickyNoteCard: View {
                     }
                 }
                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             }
             if editing {
                 TextField("给今天留一句悄悄话…", text: $draft, axis: .vertical)

@@ -35,6 +35,31 @@ struct LumiTodo: Identifiable, Codable, Equatable {
     var priority: Int = 0
 }
 
+/// The wall-clock calendar fields of a day. Storing these beside the absolute
+/// Date prevents "May 20" from drifting to May 19 or 21 after the phone
+/// changes time zone. Old saved days are migrated lazily in LumiStore.
+struct LumiDateStamp: Codable, Equatable {
+    var year: Int
+    var month: Int
+    var day: Int
+    var hour: Int
+    var minute: Int
+
+    init(date: Date, calendar: Calendar = LumiLogic.calendar) {
+        year = calendar.component(.year, from: date)
+        month = calendar.component(.month, from: date)
+        day = calendar.component(.day, from: date)
+        hour = calendar.component(.hour, from: date)
+        minute = calendar.component(.minute, from: date)
+    }
+
+    func resolved(calendar: Calendar = LumiLogic.calendar) -> Date? {
+        calendar.date(from: DateComponents(
+            year: year, month: month, day: day, hour: hour, minute: minute
+        ))
+    }
+}
+
 enum LumiPhotoLibrary {
     /// Photos shown in the timeline are decoded at about 600 px.  A previous
     /// plain dictionary kept up to 180 images (plus full-resolution detail
@@ -261,18 +286,30 @@ enum LumiKeychain {
         return String(data: data, encoding: .utf8) ?? ""
     }
 
-    static func setAPIKey(_ value: String) {
+    @discardableResult
+    static func setAPIKey(_ value: String) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword as String,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(query as CFDictionary)
-        guard !value.isEmpty, let data = value.data(using: .utf8) else { return }
-        var add = query
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
-        SecItemAdd(add as CFDictionary, nil)
+        if value.isEmpty {
+            let status = SecItemDelete(query as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
+        guard let data = value.data(using: .utf8) else { return false }
+        let changes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
+        ]
+        let updated = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
+        if updated == errSecSuccess { return true }
+        if updated == errSecItemNotFound {
+            var add = query
+            add.merge(changes) { _, new in new }
+            return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        }
+        return false
     }
 }
 
@@ -402,6 +439,9 @@ struct DayEvent: Identifiable, Codable, Equatable {
     /// Stable identifier of the Event Library template that created this day.
     /// Optional so pre-1.5.21 saved days continue to decode unchanged.
     var templateID: String? = nil
+    /// Wall-clock stamp for time-zone stable calendar dates. Optional for
+    /// backward-compatible decoding of 1.5.20 and earlier saves.
+    var dateStamp: LumiDateStamp? = nil
 
     var primaryColor: Color {
         if let hex = customColorHex, let custom = Color(hex: hex) { return custom }

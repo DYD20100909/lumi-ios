@@ -176,7 +176,7 @@ private enum LumiTimelineBuilder {
             diaryDays[key]?.sort { $0.date > $1.date }
         }
         let ownNotes = state.photoNotes ?? [:]
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         let dateFormatter = DateFormatter()
         dateFormatter.locale = Locale(identifier: LumiLocalization.current.localeIdentifier)
         dateFormatter.dateStyle = .medium
@@ -444,7 +444,7 @@ struct PhotoTimelineView: View {
             if model.status == .authorized || model.status == .limited, annotatedCount > 0 {
                 HStack(spacing: 8) {
                     Image(systemName: "note.text")
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10nFormat("你已给 %lld 张照片写了备注", annotatedCount))
                             .font(LumiTheme.font(size: 13, weight: .semibold, design: .rounded))
@@ -465,7 +465,7 @@ struct PhotoTimelineView: View {
                 } label: {
                     Label("当前只可访问部分照片 · 点此管理", systemImage: "photo.badge.plus")
                         .font(LumiTheme.font(size: 12, weight: .semibold))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                         .padding(.horizontal, 12)
                         .frame(height: 38)
                         .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.accent.opacity(0.1)))
@@ -497,7 +497,7 @@ struct PhotoTimelineView: View {
             VStack(spacing: 10) {
                 Image(systemName: "photo.on.rectangle.angled")
                     .font(LumiTheme.font(size: 30, weight: .medium))
-                    .foregroundStyle(LumiTheme.accent)
+                    .foregroundStyle(LumiTheme.accentForeground)
                 Text("系统相册里还没有可显示的照片或视频")
                     .font(LumiTheme.font(size: 15, weight: .semibold))
                 Text("拍下一张照片或一段视频，或者去系统设置里允许拾光访问照片。")
@@ -514,7 +514,7 @@ struct PhotoTimelineView: View {
                 VStack(spacing: 10) {
                     Image(systemName: "note.text")
                         .font(LumiTheme.font(size: 30, weight: .medium))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                     Text("没有符合当前筛选的内容")
                         .font(LumiTheme.font(size: 16, weight: .bold, design: .rounded))
                     Text("换一个筛选，看看全部照片和视频；点开一张照片或一段视频，也能写下只属于它的备注。")
@@ -552,7 +552,7 @@ struct PhotoTimelineView: View {
                                         noteSource: item.noteSource
                                     )
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(LumiPressStyle(scale: 0.975))
                                 .accessibilityLabel(L10nFormat(item.asset.mediaType == .video ? "查看视频%@" : "查看照片%@", item.accessibilityText))
                                 .onAppear {
                                     model.noteVisible(item.id, annotatedOnly: filter == .noted)
@@ -596,7 +596,7 @@ struct PhotoTimelineView: View {
         VStack(spacing: 12) {
             Image(systemName: "photo.on.rectangle.angled")
                 .font(LumiTheme.font(size: 30, weight: .medium))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             Text("需要允许访问系统相册")
                 .font(LumiTheme.font(size: 17, weight: .bold, design: .rounded))
             Text("拾光只读取照片和视频显示时间轴，不会上传、也不会把照片或视频再保存一份。你可以在系统设置里选择「有限访问」或「完全访问」。")
@@ -618,7 +618,7 @@ struct PhotoTimelineView: View {
                 }
             }
             .font(LumiTheme.font(size: 12, weight: .semibold))
-            .foregroundStyle(LumiTheme.accent)
+            .foregroundStyle(LumiTheme.accentForeground)
         }
         .padding(18)
         .lumiCard(corner: 22, padding: 0)
@@ -696,7 +696,7 @@ struct TimelinePhotoCard: View {
                     if let noteText, !noteText.isEmpty {
                         Image(systemName: "note.text.fill")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                     }
                 }
                 if let noteText, !noteText.isEmpty {
@@ -709,7 +709,7 @@ struct TimelinePhotoCard: View {
                     if let noteSource {
                         Text(noteSource)
                             .font(LumiTheme.font(size: 11.5, weight: .medium))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                             .lineLimit(1)
                     }
                 } else {
@@ -751,6 +751,7 @@ struct PhotoNoteDetailView: View {
     @State private var draft = ""
     @State private var didLoad = false
     @State private var viewerItem: PhotoViewerItem?
+    @State private var confirmClearNote = false
     @FocusState private var editorFocused: Bool
 
     private var assetID: String { asset.localIdentifier }
@@ -797,6 +798,16 @@ struct PhotoNoteDetailView: View {
         .fullScreenCover(item: $viewerItem) { item in
             FullScreenPhotoViewer(image: item.image)
         }
+        .confirmationDialog("清除这条照片备注？", isPresented: $confirmClearNote, titleVisibility: .visible) {
+            Button("清除", role: .destructive) {
+                draft = ""
+                store.setPhotoNote(assetID: assetID, text: "")
+                editorFocused = false
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("备注会被永久清除，无法恢复；系统相册中的照片或视频不会被删除。")
+        }
     }
 
     @ViewBuilder private var mediaSection: some View {
@@ -831,7 +842,7 @@ struct PhotoNoteDetailView: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(LumiPressStyle(scale: 0.985))
         .frame(maxWidth: .infinity)
         .frame(minHeight: 210, maxHeight: 460)
         .overlay(alignment: .topTrailing) {
@@ -854,7 +865,7 @@ struct PhotoNoteDetailView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: isVideo ? "video" : "photo")
                 .font(LumiTheme.font(size: 14, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .frame(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 3) {
@@ -917,9 +928,7 @@ struct PhotoNoteDetailView: View {
                 .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
                 if existingNote != nil {
                     Button(role: .destructive) {
-                        draft = ""
-                        store.setPhotoNote(assetID: assetID, text: "")
-                        editorFocused = false
+                        confirmClearNote = true
                     } label: {
                         Image(systemName: "trash")
                             .font(LumiTheme.font(size: 14, weight: .semibold))
@@ -940,7 +949,7 @@ struct PhotoNoteDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("来自日子日记的照片记录", systemImage: "book.closed.fill")
                 .font(LumiTheme.font(size: 14, weight: .bold, design: .rounded))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             ForEach(relatedDiaryNotes) { note in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 5) {

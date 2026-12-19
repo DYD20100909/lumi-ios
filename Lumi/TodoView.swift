@@ -32,7 +32,7 @@ enum TodoDuePreset: String, CaseIterable, Identifiable {
     }
 
     func date(from now: Date) -> Date? {
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         let today = calendar.startOfDay(for: now)
         switch self {
         case .none: return nil
@@ -46,7 +46,7 @@ enum TodoDuePreset: String, CaseIterable, Identifiable {
 
 enum TodoDateText {
     static func dueLine(_ date: Date, now: Date = Date()) -> String {
-        let calendar = Calendar.current
+        let calendar = LumiLogic.calendar
         if calendar.isDate(date, inSameDayAs: now) { return L10n("今天") }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
            calendar.isDate(date, inSameDayAs: tomorrow) {
@@ -59,7 +59,7 @@ enum TodoDateText {
     }
 
     static func isOverdue(_ date: Date, now: Date = Date()) -> Bool {
-        date < Calendar.current.startOfDay(for: now)
+        date < LumiLogic.calendar.startOfDay(for: now)
     }
 }
 
@@ -154,7 +154,7 @@ struct TodoSummaryCard: View {
                 Button(action: onOpen) {
                     Label("查看全部", systemImage: "arrow.up.right")
                         .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
-                        .foregroundStyle(LumiTheme.accent)
+                        .foregroundStyle(LumiTheme.accentForeground)
                         .padding(.horizontal, 10)
                         .frame(minHeight: 34)
                         .background(Capsule().fill(LumiTheme.accent.opacity(0.10)))
@@ -168,7 +168,7 @@ struct TodoSummaryCard: View {
                     HStack(spacing: 9) {
                         Image(systemName: "plus.circle.fill")
                             .font(LumiTheme.font(size: 18, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(LumiTheme.accentForeground)
                         Text("添加第一件待办")
                             .font(LumiTheme.font(size: 13, weight: .semibold))
                             .foregroundStyle(.primary)
@@ -385,7 +385,7 @@ struct TodoListView: View {
                 } label: {
                     Text(item.title + " " + String(count(for: item)))
                         .font(LumiTheme.font(size: 11.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(selected ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                        .foregroundStyle(selected ? LumiTheme.accentForeground : LumiTheme.secondaryLabel)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .background(Capsule().fill(selected ? LumiTheme.card : Color.clear))
                         .overlay(Capsule().strokeBorder(selected ? LumiTheme.stroke : Color.clear, lineWidth: 0.8))
@@ -410,7 +410,7 @@ struct TodoListView: View {
         VStack(spacing: 10) {
             Image(systemName: filter == .done ? "checkmark.seal" : "checklist")
                 .font(LumiTheme.font(size: 27, weight: .medium))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
             Text(filter == .done ? L10n("还没有完成的待办") : L10n("这里很清净"))
                 .font(LumiTheme.font(size: 16, weight: .bold, design: .rounded))
             Text(filter == .done ? L10n("完成一件后，它会安静地住在这里。") : L10n("在上面的输入框写下下一件想完成的小事。"))

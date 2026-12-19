@@ -97,7 +97,7 @@ struct FocusTimerCard: View {
                     .scaleEffect(breathing ? 1.04 : 0.975)
                     .opacity(running ? 1 : 0)
                     .animation(reduceMotion || !tabActive ? nil : Animation.easeInOut(duration: 3).repeatForever(autoreverses: true), value: breathing)
-                    .animation(.easeInOut(duration: 0.35), value: running)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: running)
                     .allowsHitTesting(false)
 
                 ProgressRing(progress: progress, colors: mode.colors, lineWidth: 15)
@@ -113,7 +113,7 @@ struct FocusTimerCard: View {
                         .tracking(-1.6)
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
-                        .animation(.smooth(duration: 0.22), value: remaining)
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: remaining)
                     HStack(spacing: 5) {
                         if running {
                             LiveDot(color: mode.colors[0])
@@ -216,7 +216,7 @@ struct FocusTimerCard: View {
         .padding(4)
         .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LumiTheme.raised.opacity(0.82)))
         .opacity(store.state.timer.running ? 0.55 : 1)
-        .animation(.snappy(duration: 0.28, extraBounce: 0.02), value: store.state.timer.mode)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.28, extraBounce: 0.02), value: store.state.timer.mode)
     }
 
     private func cycleDots(mode: TimerMode, timer: TimerState) -> some View {
@@ -226,7 +226,7 @@ struct FocusTimerCard: View {
                 Capsule()
                     .fill(index < timer.cycleDone ? mode.colors[0] : LumiTheme.ringTrack)
                     .frame(width: index < timer.cycleDone ? 14 : 6, height: 6)
-                    .animation(.snappy(duration: 0.28, extraBounce: 0.02), value: timer.cycleDone)
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.28, extraBounce: 0.02), value: timer.cycleDone)
             }
             Text(L10nFormat("已完成 %lld 个专注", timer.cycleDone))
                 .font(LumiTheme.font(size: 10, weight: .medium))
@@ -248,6 +248,7 @@ struct FocusTimerCard: View {
 
 struct FocusStatsCard: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private struct DayBar: Identifiable {
         let id: Int
@@ -303,10 +304,10 @@ struct FocusStatsCard: View {
                                 )
                             )
                             .frame(width: 16, height: max(5, CGFloat(bar.minutes) / CGFloat(maximum) * 56))
-                            .animation(.smooth(duration: 0.36), value: bar.minutes)
+                            .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: bar.minutes)
                         Text(bar.label)
                             .font(LumiTheme.font(size: 10, weight: bar.isToday ? .bold : .medium, design: .rounded))
-                            .foregroundStyle(bar.isToday ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                            .foregroundStyle(bar.isToday ? LumiTheme.accentForeground : LumiTheme.secondaryLabel)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -331,6 +332,7 @@ struct FocusStatsCard: View {
 
 struct FocusSettingsCard: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let settings = store.state.settings
@@ -343,7 +345,7 @@ struct FocusSettingsCard: View {
                     store.resetDurations()
                 }
                 .font(LumiTheme.font(size: 11, weight: .semibold))
-                .foregroundStyle(LumiTheme.accent)
+                .foregroundStyle(LumiTheme.accentForeground)
                 .buttonStyle(LumiPressStyle())
             }
 
@@ -433,7 +435,7 @@ struct FocusSettingsCard: View {
                         }
                     }
                 }
-                .animation(.easeOut(duration: 0.16), value: value)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: value)
             }
         }
     }
