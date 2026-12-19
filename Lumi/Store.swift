@@ -27,6 +27,10 @@ final class LumiStore: ObservableObject {
     @Published var isQuoteLoading = false
     @Published var isTimeSyncing = false
     @Published var completionCount = 0
+    @Published var aiMessages: [AIMessage] = []
+    @Published var isAISending = false
+    @Published var aiKeyConfigured = false
+    @Published var aiError: String?
 
     private var isLoading = false
     private var clockTimer: Timer?
@@ -53,6 +57,11 @@ final class LumiStore: ObservableObject {
         }
         LumiTheme.setAccentHex(state.settings.accentHex ?? "")
         LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
+        aiKeyConfigured = !LumiKeychain.apiKey().isEmpty
+        if let saved = UserDefaults.standard.data(forKey: "LumiAIHistoryV1"),
+           let messages = try? JSONDecoder().decode([AIMessage].self, from: saved) {
+            aiMessages = Array(messages.suffix(60))
+        }
         startClock()
         rescheduleEventNotifications()
     }
@@ -131,6 +140,91 @@ final class LumiStore: ObservableObject {
         state.settings.chimeStyle = style
         if state.settings.haptics { LumiFeedback.selection() }
         if state.settings.sound { LumiFeedback.chime(style) }
+    }
+
+    // MARK: - DeepSeek chat
+
+    func saveAPIKey(_ raw: String) {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        LumiKeychain.setAPIKey(trimmed)
+        aiKeyConfigured = !trimmed.isEmpty
+        aiError = nil
+        showToast(trimmed.isEmpty ? "已清除 DeepSeek API Key。" : "DeepSeek API Key 已保存在本机钥匙串里。", symbol: trimmed.isEmpty ? "key.slash" : "checkmark.seal.fill")
+    }
+
+    func clearAPIKey() {
+        saveAPIKey("")
+    }
+
+    func clearAIHistory() {
+        aiMessages = []
+        UserDefaults.standard.removeObject(forKey: "LumiAIHistoryV1")
+        aiError = nil
+    }
+
+    private func persistAIHistory() {
+        if let data = try? JSONEncoder().encode(Array(aiMessages.suffix(60))) {
+            UserDefaults.standard.set(data, forKey: "LumiAIHistoryV1")
+        }
+    }
+
+    func sendAIMessage(_ raw: String) async {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !isAISending else { return }
+        let key = LumiKeychain.apiKey()
+        guard !key.isEmpty else {
+            aiKeyConfigured = false
+            aiError = "先在下面填入 DeepSeek API Key，再开始聊天。"
+            return
+        }
+        aiError = nil
+        aiMessages.append(AIMessage(role: "user", text: text))
+        if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
+        persistAIHistory()
+        isAISending = true
+        defer { isAISending = false }
+
+        let systemPrompt = "你是拾光 Lumi 里的 AI 小助手「小光」。说话温柔、具体、简洁，优先用中文回答；不要声称你能看到用户的倒数日、专注记录、照片或私人数据，除非用户在对话中告诉你。不要编造事实，也不要给出医疗、法律或投资方面的确定性建议。"
+        var messages: [[String: String]] = [["role": "system", "content": systemPrompt]]
+        messages += aiMessages.suffix(16).map { ["role": $0.role, "content": $0.text] }
+        guard let url = URL(string: "https://api.deepseek.com/chat/completions") else { return }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 70
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        let body: [String: Any] = ["model": "deepseek-chat", "messages": messages, "stream": false, "temperature": 0.8]
+        guard let payload = try? JSONSerialization.data(withJSONObject: body) else { return }
+        request.httpBody = payload
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401 {
+                aiError = "DeepSeek API Key 没有通过验证，请检查或换一个 Key。"
+                return
+            }
+            if status == 402 {
+                aiError = "DeepSeek 账户余额不足，请先到开放平台充值。"
+                return
+            }
+            guard (200..<300).contains(status) else {
+                aiError = "DeepSeek 暂时没有回应（\(status)），稍后再试。"
+                return
+            }
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let choices = object["choices"] as? [[String: Any]],
+                  let message = choices.first?["message"] as? [String: Any],
+                  let content = message["content"] as? String,
+                  !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                aiError = "DeepSeek 返回了看不懂的格式，请再试一次。"
+                return
+            }
+            aiMessages.append(AIMessage(role: "assistant", text: content.trimmingCharacters(in: .whitespacesAndNewlines)))
+            if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
+            persistAIHistory()
+        } catch {
+            aiError = "这次没连上 DeepSeek，请检查网络后再试。"
+        }
     }
 
     func cycleAppearance() {

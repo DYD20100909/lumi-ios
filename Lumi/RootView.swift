@@ -101,7 +101,9 @@ struct RootView: View {
 
 struct TopBar: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.colorScheme) private var hostColorScheme
     @Binding var showSettings: Bool
+    @State private var showAIChat = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -137,6 +139,20 @@ struct TopBar: View {
                 .accessibilityLabel("计时进行中，点击回到专注")
                 .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
+
+            Button {
+                LumiFeedback.tap()
+                showAIChat = true
+            } label: {
+                Image(systemName: "sparkles")
+                    .font(LumiTheme.font(size: 15, weight: .semibold))
+                    .foregroundStyle(LumiTheme.accent)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(LumiTheme.card.opacity(0.86)))
+                    .overlay(Circle().strokeBorder(LumiTheme.accent.opacity(0.24), lineWidth: 0.8))
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.9))
+            .accessibilityLabel("打开小光 AI 聊天")
 
             Menu {
                 ForEach(LumiAppearance.allCases) { appearance in
@@ -178,6 +194,20 @@ struct TopBar: View {
         .padding(.horizontal, 20)
         .padding(.top, 6)
         .padding(.bottom, 8)
+        .sheet(isPresented: $showAIChat) {
+            AIChatSheet()
+                .environmentObject(store)
+                .environment(\.colorScheme, resolvedTopScheme)
+                .preferredColorScheme(resolvedTopScheme)
+        }
+    }
+
+    private var resolvedTopScheme: ColorScheme {
+        switch store.state.settings.appearance {
+        case .dark: return .dark
+        case .light: return .light
+        case .system: return hostColorScheme
+        }
     }
 }
 
@@ -246,5 +276,257 @@ struct ToastView: View {
         .shadow(color: .black.opacity(0.24), radius: 18, y: 7)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isStaticText)
+    }
+}
+
+struct AIChatSheet: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = ""
+    @State private var keyDraft = ""
+    @State private var showKeyEditor = false
+    @FocusState private var inputFocused: Bool
+
+    private let suggestions = [
+        "帮我想一句今天可以送给自己的话",
+        "今天适合记下一个什么样的纪念日？",
+        "给我一个 5 分钟就能开始的小专注建议",
+    ]
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if showKeyEditor || !store.aiKeyConfigured {
+                    keySetup
+                } else {
+                    chatArea
+                }
+            }
+            .background(LumiTheme.background.ignoresSafeArea())
+            .navigationTitle("小光 · AI")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("关闭") { dismiss() }
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(showKeyEditor ? "返回" : "Key") {
+                        withAnimation(.easeOut(duration: 0.18)) { showKeyEditor.toggle() }
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(LumiTheme.accent)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+
+    private var keySetup: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    Image(systemName: "sparkles")
+                        .font(LumiTheme.font(size: 22, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 48, height: 48)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accent))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("小光 · DeepSeek")
+                            .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
+                        Text("一个温柔的聊天小助手，用 deepseek-chat 模型。")
+                            .font(LumiTheme.font(size: 12))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                }
+                Text("聊天需要你自己的 DeepSeek API Key。它只保存在这台 iPhone 的钥匙串里，不会写入日子数据，也不会显示在聊天记录中。没配 Key 时不会发出任何 AI 请求。")
+                    .font(LumiTheme.font(size: 12.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+                SecureField("粘贴 DeepSeek API Key（sk-…）", text: $keyDraft)
+                    .font(LumiTheme.font(size: 14))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal, 14)
+                    .frame(height: 48)
+                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                if let error = store.aiError {
+                    Label(error, systemImage: "exclamationmark.circle.fill")
+                        .font(LumiTheme.font(size: 12, weight: .medium))
+                        .foregroundStyle(Color.red)
+                }
+                Button {
+                    let value = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !value.isEmpty else {
+                        store.aiError = "先粘贴一个 DeepSeek API Key。"
+                        return
+                    }
+                    store.saveAPIKey(value)
+                    keyDraft = ""
+                    showKeyEditor = false
+                    inputFocused = true
+                } label: {
+                    Label("保存 Key 并开始聊天", systemImage: "checkmark.seal.fill")
+                }
+                .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
+                if store.aiKeyConfigured {
+                    Button(role: .destructive) {
+                        store.clearAPIKey()
+                        keyDraft = ""
+                    } label: {
+                        Label("清除已保存的 Key", systemImage: "key.slash")
+                    }
+                    .font(LumiTheme.font(size: 13, weight: .medium))
+                }
+                Link(destination: URL(string: "https://platform.deepseek.com/api_keys")!) {
+                    Label("去 DeepSeek 开放平台创建 API Key", systemImage: "arrow.up.right.square")
+                        .font(LumiTheme.font(size: 13, weight: .semibold))
+                        .foregroundStyle(LumiTheme.accent)
+                }
+                Text("小光不会自动读取你的日子、专注记录或照片；只有你在聊天里输入的内容会发送给 DeepSeek。AI 的回答可能有误，请自行判断。")
+                    .font(LumiTheme.font(size: 10.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
+    private var chatArea: some View {
+        VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
+                        if store.aiMessages.isEmpty {
+                            VStack(alignment: .leading, spacing: 10) {
+                                Text("今天想聊点什么？")
+                                    .font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
+                                Text("我不会主动读取你的私人记录。下面这些可以先试试：")
+                                    .font(LumiTheme.font(size: 12))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                                ForEach(suggestions, id: \.self) { suggestion in
+                                    Button {
+                                        send(suggestion)
+                                    } label: {
+                                        HStack(spacing: 8) {
+                                            Image(systemName: "sparkles")
+                                                .foregroundStyle(LumiTheme.accent)
+                                            Text(suggestion)
+                                                .font(LumiTheme.font(size: 13, weight: .medium))
+                                                .multilineTextAlignment(.leading)
+                                            Spacer(minLength: 0)
+                                        }
+                                        .foregroundStyle(.primary)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 11)
+                                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.card))
+                                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                                    }
+                                    .buttonStyle(LumiPressStyle(scale: 0.98))
+                                }
+                            }
+                            .padding(.top, 12)
+                        }
+                        ForEach(store.aiMessages) { message in
+                            AIBubble(message: message)
+                        }
+                        if store.isAISending {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.mini).tint(LumiTheme.accent)
+                                Text("小光正在想…")
+                                    .font(LumiTheme.font(size: 12))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 11)
+                            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LumiTheme.card))
+                        }
+                        if let error = store.aiError {
+                            Label(error, systemImage: "exclamationmark.circle.fill")
+                                .font(LumiTheme.font(size: 12, weight: .medium))
+                                .foregroundStyle(Color.red)
+                                .padding(.vertical, 4)
+                        }
+                        Color.clear.frame(height: 1).id("ai-bottom")
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 16)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: store.aiMessages.count) { _, _ in
+                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("ai-bottom", anchor: .bottom) }
+                }
+                .onChange(of: store.isAISending) { _, sending in
+                    if sending { withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("ai-bottom", anchor: .bottom) } }
+                }
+            }
+
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField("和小光聊点什么…", text: $draft, axis: .vertical)
+                    .font(LumiTheme.font(size: 14))
+                    .lineLimit(1...4)
+                    .focused($inputFocused)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LumiTheme.card))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                Button {
+                    send(draft)
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(LumiTheme.font(size: 15, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(LumiTheme.accent.opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isAISending ? 0.35 : 1)))
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.9))
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isAISending)
+                .accessibilityLabel("发送消息")
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            .background(.ultraThinMaterial)
+        }
+    }
+
+    private func send(_ raw: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !store.isAISending else { return }
+        draft = ""
+        inputFocused = false
+        Task { await store.sendAIMessage(text) }
+    }
+}
+
+struct AIBubble: View {
+    let message: AIMessage
+
+    var body: some View {
+        let isUser = message.role == "user"
+        HStack {
+            if isUser { Spacer(minLength: 42) }
+            Text(message.text)
+                .font(LumiTheme.font(size: 14))
+                .foregroundStyle(isUser ? Color.white : Color.primary)
+                .textSelection(.enabled)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(isUser ? LumiTheme.accent : LumiTheme.card)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(isUser ? Color.clear : LumiTheme.stroke, lineWidth: 0.8)
+                )
+            if !isUser { Spacer(minLength: 42) }
+        }
+        .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
     }
 }

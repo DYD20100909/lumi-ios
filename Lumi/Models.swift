@@ -1,6 +1,47 @@
 import Foundation
 import SwiftUI
 import AudioToolbox
+import Security
+
+struct AIMessage: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var role: String
+    var text: String
+    var createdAt: Date = Date()
+}
+
+enum LumiKeychain {
+    private static let service = "com.lumi.moments.deepseek"
+    private static let account = "apiKey"
+
+    static func apiKey() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword as String,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+              let data = item as? Data else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    static func setAPIKey(_ value: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword as String,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty, let data = value.data(using: .utf8) else { return }
+        var add = query
+        add[kSecValueData as String] = data
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+        SecItemAdd(add as CFDictionary, nil)
+    }
+}
 
 // MARK: - Core types
 
