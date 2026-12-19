@@ -764,9 +764,89 @@ struct LumiDaysWidgetView: View {
     let entry: LumiDaysEntry
     @Environment(\.widgetFamily) private var family
 
-    private var visibleCount: Int { family == .systemLarge ? 5 : 3 }
+    private var visibleCount: Int { family == .systemLarge ? 5 : (family == .systemMedium ? 3 : 1) }
+    private var backdropColor: Color {
+        if family == .systemSmall, let first = entry.events.first { return first.tint }
+        return Color(red: 0.86, green: 0.39, blue: 0.51)
+    }
 
     var body: some View {
+        Group {
+            if family == .systemSmall {
+                smallContent
+            } else {
+                regularContent
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .environment(\.colorScheme, .light)
+        .containerBackground(for: .widget) {
+            widgetBackdrop(backdropColor)
+        }
+    }
+
+    /// Compact 2×2 "Days Matter"-style hero. The first chosen/nearest day
+    /// gets the large numeral; the full multi-day list remains on medium/large.
+    @ViewBuilder private var smallContent: some View {
+        if let event = entry.events.first {
+            let elapsed = event.elapsedDays(at: entry.date)
+            let diff = event.days(from: entry.date)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
+                    Text(event.title)
+                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Spacer(minLength: 2)
+                    Text("Lumi")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 2)
+                if diff == 0 && (elapsed == nil || elapsed == 0) {
+                    Text(entry.strings.today)
+                        .font(.system(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(event.tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                } else {
+                    Text(elapsed != nil ? (elapsed! >= 0 ? entry.strings.elapsedLead : entry.strings.remainingLead) : (diff > 0 ? entry.strings.remainingLead : entry.strings.passedLead))
+                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(elapsed.map { abs($0) } ?? abs(diff))")
+                            .font(.system(size: 54, weight: .bold, design: .rounded))
+                            .foregroundStyle(event.tint)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.62)
+                        Text(entry.strings.dayUnit)
+                            .font(.system(size: 12, weight: .bold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 2)
+                Text(event.dateLine(entry.strings, at: entry.date))
+                    .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .padding(2)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: "calendar.badge.plus")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text(entry.strings.noEvents)
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var regularContent: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 5) {
                 Image(systemName: "sparkles")
@@ -825,11 +905,6 @@ struct LumiDaysWidgetView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .environment(\.colorScheme, .light)
-        .containerBackground(for: .widget) {
-            widgetBackdrop(Color(red: 0.86, green: 0.39, blue: 0.51))
-        }
     }
 }
 
@@ -845,8 +920,8 @@ struct LumiDaysWidget: Widget {
             LumiDaysWidgetView(entry: entry)
         }
         .configurationDisplayName("拾光 · 日子清单")
-        .description("同时看见多个纪念日与倒数日，长按可自选要显示的条目。设计与开发：Daniel。")
-        .supportedFamilies([.systemMedium, .systemLarge])
+        .description("2×2 小号只突出一个日子，像翻日历一样看大数字；中号与大号同时显示多个纪念日与倒数日，长按可自选条目。设计与开发：Daniel。")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 

@@ -28,3 +28,5 @@
 "在桌面与锁屏查看专注计时和今天的小小积累。由 Daniel 设计开发。" = "See your focus timer and today's small progress on the Home Screen and Lock Screen. Designed and developed by Daniel.";
 "显示今日统计" = "Show today's stats";
 "在桌面或锁屏看见正在进行的专注、暂停状态与今日积累，可长按编辑是否显示统计。设计与开发：Daniel。" = "See active focus, paused rounds and today's progress on the Home Screen or Lock Screen. Long press to choose whether to show stats. Designed and developed by Daniel.";
+
+"2×2 小号只突出一个日子，像翻日历一样看大数字；中号与大号同时显示多个纪念日与倒数日，长按可自选条目。设计与开发：Daniel。" = "The small 2×2 widget spotlights one day with a big calendar-style number; Medium and Large show several anniversaries and countdowns together, with long-press selection. Designed and developed by Daniel.";

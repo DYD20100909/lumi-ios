@@ -940,7 +940,7 @@ struct EventLibraryView: View {
             // The glass tab bar floats above the scroll view. Give the last
             // template a deliberate runway so it can be pulled clear of the
             // bar and there is visible breathing room at the end of the list.
-            .padding(.bottom, 170)
+            .padding(.bottom, 130)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("事件库")
