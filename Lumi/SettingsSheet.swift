@@ -176,6 +176,56 @@ struct SettingsSheet: View {
                 }
             }
             .tint(LumiTheme.accent)
+            Toggle(isOn: Binding(
+                get: { store.state.settings.sound },
+                set: { _ in store.toggle(.sound) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("完成提示音")
+                        .font(LumiTheme.font(size: 14, weight: .medium))
+                    Text("专注或休息结束时，播放一段选好的提示音。")
+                        .font(LumiTheme.font(size: 10.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+            }
+            .tint(LumiTheme.accent)
+            HStack(spacing: 8) {
+                ForEach(LumiChimeStyle.allCases) { style in
+                    let selected = (store.state.settings.chimeStyle ?? .soft) == style
+                    Button {
+                        store.setChimeStyle(style)
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: style.symbol)
+                                .font(LumiTheme.font(size: 15, weight: .semibold))
+                            Text(style.title)
+                                .font(LumiTheme.font(size: 10.5, weight: .medium))
+                        }
+                        .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.94))
+                    .accessibilityLabel("完成铃声：\(style.title)\(selected ? "，已选中" : "")")
+                }
+            }
+            Toggle(isOn: Binding(
+                get: { store.state.settings.notifications },
+                set: { _ in store.toggle(.notifications) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("消息提醒")
+                        .font(LumiTheme.font(size: 14, weight: .medium))
+                    Text("专注结束提醒；倒数日和纪念日在 7 / 3 / 1 天前及当天早上 9 点提醒。")
+                        .font(LumiTheme.font(size: 10.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+            }
+            .tint(LumiTheme.accent)
+            Text("通知的铃声使用系统提醒声音；上面的铃声用于应用内完成提示。首次开启时系统会询问是否允许通知。")
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .lumiCard(corner: 24, padding: 18)
     }

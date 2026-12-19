@@ -54,6 +54,7 @@ final class LumiStore: ObservableObject {
         LumiTheme.setAccentHex(state.settings.accentHex ?? "")
         LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
         startClock()
+        rescheduleEventNotifications()
     }
 
     // MARK: - Persistence
@@ -126,6 +127,12 @@ final class LumiStore: ObservableObject {
         if state.settings.haptics { LumiFeedback.selection() }
     }
 
+    func setChimeStyle(_ style: LumiChimeStyle) {
+        state.settings.chimeStyle = style
+        if state.settings.haptics { LumiFeedback.selection() }
+        if state.settings.sound { LumiFeedback.chime(style) }
+    }
+
     func cycleAppearance() {
         let all = LumiAppearance.allCases
         let index = all.firstIndex(of: state.settings.appearance) ?? 0
@@ -150,12 +157,14 @@ final class LumiStore: ObservableObject {
             showToast("已更新这个日子。", symbol: "checkmark.circle.fill")
         }
         if state.settings.haptics { LumiFeedback.success(enabled: true) }
+        rescheduleEventNotifications()
     }
 
     func deleteEvent(_ id: UUID) {
         state.events.removeAll { $0.id == id }
         if state.featuredEventID == id { state.featuredEventID = nil }
         showToast("这个日子已从日历里移除。", symbol: "trash.fill")
+        rescheduleEventNotifications()
     }
 
     func chooseFeatured(_ event: DayEvent?) {
@@ -329,7 +338,7 @@ final class LumiStore: ObservableObject {
         if state.timer.running, settings.notifications { scheduleTimerNotification() }
         completionCount += 1
         if settings.haptics { LumiFeedback.success(enabled: true) }
-        if settings.sound { LumiFeedback.chime() }
+        if settings.sound { LumiFeedback.chime(settings.chimeStyle ?? .soft) }
         let overdueNote = date.timeIntervalSince(completedAt) > 60
             ? " 这一轮在 \(LumiLogic.cnDateTime(completedAt)) 已经结束，已补记到当天。"
             : ""
@@ -389,6 +398,7 @@ final class LumiStore: ObservableObject {
             if state.settings.notifications {
                 Task { await requestNotificationPermissionIfNeeded() }
             }
+            rescheduleEventNotifications()
         }
         if state.settings.haptics { LumiFeedback.selection() }
     }
@@ -397,6 +407,7 @@ final class LumiStore: ObservableObject {
         state = LumiLogic.sampleState()
         tab = .today
         cancelTimerNotification()
+        rescheduleEventNotifications()
         showToast("已恢复为最初的拾光。", symbol: "arrow.counterclockwise")
     }
 
@@ -434,6 +445,55 @@ final class LumiStore: ObservableObject {
 
     private func cancelTimerNotification() {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [timerNotificationID])
+    }
+
+    private let eventNotificationPrefix = "lumi.event."
+
+    /// Local reminders for countdowns and the next anniversary occurrence:
+    /// 7 days, 3 days, 1 day and the morning of the day. iOS keeps at most 64
+    /// pending notifications; we cap this batch at 56 and leave room for the
+    /// focus-timer notification.
+    private func rescheduleEventNotifications() {
+        let events = state.events
+        let enabled = state.settings.notifications
+        let prefix = eventNotificationPrefix
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let pending = await center.pendingNotificationRequests()
+            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
+            guard enabled, !events.isEmpty else { return }
+            await requestNotificationPermissionIfNeeded()
+            let calendar = Calendar.current
+            let now = Date()
+            var requests: [UNNotificationRequest] = []
+            let sorted = events.sorted {
+                LumiLogic.moment(for: $0, at: now).targetDate < LumiLogic.moment(for: $1, at: now).targetDate
+            }
+            for event in sorted.prefix(14) {
+                let moment = LumiLogic.moment(for: event, at: now)
+                if event.kind == .countdown, moment.state == .passed { continue }
+                let target = moment.targetDate
+                let startOfDay = calendar.startOfDay(for: target)
+                for offset in [7, 3, 1, 0] {
+                    guard let day = calendar.date(byAdding: .day, value: -offset, to: startOfDay) else { continue }
+                    var components = calendar.dateComponents([.year, .month, .day], from: day)
+                    components.hour = 9
+                    components.minute = 0
+                    guard let fireDate = calendar.date(from: components), fireDate > now.addingTimeInterval(45) else { continue }
+                    let content = UNMutableNotificationContent()
+                    content.title = event.kind == .countdown ? "期待的日子快到了" : "纪念日提醒"
+                    content.body = offset == 0
+                        ? "今天就是「\(event.title)」。"
+                        : "距离「\(event.title)」还有 \(offset) 天。"
+                    content.sound = .default
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                    requests.append(UNNotificationRequest(identifier: "\(prefix)\(event.id.uuidString).\(offset)", content: content, trigger: trigger))
+                    if requests.count >= 56 { break }
+                }
+                if requests.count >= 56 { break }
+            }
+            for request in requests { try? await center.add(request) }
+        }
     }
 
     // MARK: - Online features

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AudioToolbox
 
 // MARK: - Core types
 
@@ -221,6 +222,39 @@ enum LumiFontChoice: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum LumiChimeStyle: String, Codable, CaseIterable, Identifiable {
+    case soft, bright, crisp, deep
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .soft: return "柔光"
+        case .bright: return "星芒"
+        case .crisp: return "清露"
+        case .deep: return "钟声"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .soft: return "sparkle"
+        case .bright: return "sun.max.fill"
+        case .crisp: return "drop.fill"
+        case .deep: return "bell.fill"
+        }
+    }
+
+    var systemSoundID: SystemSoundID {
+        switch self {
+        case .soft: return 1007
+        case .bright: return 1015
+        case .crisp: return 1009
+        case .deep: return 1013
+        }
+    }
+}
+
 struct LumiSettings: Codable, Equatable {
     var focusMinutes: Int = 25
     var shortMinutes: Int = 5
@@ -234,6 +268,7 @@ struct LumiSettings: Codable, Equatable {
     var hotEnabled: Bool = false
     var accentHex: String? = nil
     var fontChoice: LumiFontChoice? = nil
+    var chimeStyle: LumiChimeStyle? = nil
 }
 
 struct OnlineQuote: Codable, Equatable {

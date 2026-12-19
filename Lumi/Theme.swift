@@ -354,8 +354,8 @@ enum LumiFeedback {
         guard enabled else { return }
         UINotificationFeedbackGenerator().notificationOccurred(.warning)
     }
-    static func chime() {
-        AudioServicesPlaySystemSound(1007)
+    static func chime(_ style: LumiChimeStyle = .soft) {
+        AudioServicesPlaySystemSound(style.systemSoundID)
     }
 }
 
