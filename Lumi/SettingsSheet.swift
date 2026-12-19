@@ -550,7 +550,15 @@ struct AlbumGalleryView: View {
         var result: [AlbumGalleryItem] = []
         for event in store.state.events {
             for entry in event.entries ?? [] {
-                guard let name = entry.photoFileName, let image = LumiPhotoStore.image(named: name) else { continue }
+                let image: UIImage?
+                if let assetID = entry.photoAssetID {
+                    image = LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 600, height: 600))
+                } else if let name = entry.photoFileName {
+                    image = LumiPhotoStore.image(named: name)
+                } else {
+                    image = nil
+                }
+                guard let image else { continue }
                 result.append(AlbumGalleryItem(id: entry.id, title: event.title, text: entry.text, image: image, date: entry.date))
             }
         }

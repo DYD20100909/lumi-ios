@@ -3,12 +3,46 @@ import SwiftUI
 import AudioToolbox
 import Security
 import UIKit
+import Photos
 
 struct DiaryEntry: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var text: String
     var date: Date = Date()
     var photoFileName: String? = nil
+    var photoAssetID: String? = nil
+}
+
+enum LumiPhotoLibrary {
+    private static var cache: [String: UIImage] = [:]
+
+    static func requestAccessIfNeeded() async -> PHAuthorizationStatus {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readOnly)
+        if status == .notDetermined {
+            return await PHPhotoLibrary.requestAuthorization(for: .readOnly)
+        }
+        return status
+    }
+
+    /// Reads the user's existing asset by local identifier. The photo stays in
+    /// the system Photos library; Lumi keeps only this small identifier.
+    static func image(for identifier: String, targetSize: CGSize) -> UIImage? {
+        let key = identifier + "|" + String(Int(targetSize.width))
+        if let cached = cache[key] { return cached }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
+        guard let asset = assets.firstObject else { return nil }
+        let options = PHImageRequestOptions()
+        options.isSynchronous = true
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = true
+        var result: UIImage?
+        PHImageManager.default().requestImage(for: asset, targetSize: targetSize, contentMode: .aspectFill, options: options) { image, _ in
+            result = image
+        }
+        if let result { cache[key] = result }
+        return result
+    }
 }
 
 enum LumiPhotoStore {

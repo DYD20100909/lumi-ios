@@ -489,6 +489,7 @@ struct EventEditorSheet: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var pendingPhoto: UIImage?
     @State private var pendingPhotoData: Data?
+    @State private var pendingAssetID: String?
     @State private var diaryError: String?
     @State private var isPhotoLoading = false
 
@@ -711,6 +712,7 @@ struct EventEditorSheet: View {
                                 Button("移除") {
                                     self.pendingPhoto = nil
                                     self.pendingPhotoData = nil
+                                    self.pendingAssetID = nil
                                     self.selectedPhoto = nil
                                 }
                                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
@@ -802,7 +804,7 @@ struct EventEditorSheet: View {
 
     private func diaryEntryRow(_ entry: DiaryEntry) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            if let name = entry.photoFileName, let image = LumiPhotoStore.image(named: name) {
+            if let image = entryImage(entry) {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
@@ -843,6 +845,15 @@ struct EventEditorSheet: View {
         isPhotoLoading = true
         diaryError = nil
         defer { isPhotoLoading = false }
+        _ = await LumiPhotoLibrary.requestAccessIfNeeded()
+        if let assetID = item.itemIdentifier,
+           let image = LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 900, height: 900)) {
+            pendingAssetID = assetID
+            pendingPhoto = image
+            pendingPhotoData = nil
+            return
+        }
+        pendingAssetID = nil
         guard let data = try? await item.loadTransferable(type: Data.self),
               let image = UIImage(data: data),
               let jpeg = image.jpegData(compressionQuality: 0.82) else {
@@ -853,21 +864,33 @@ struct EventEditorSheet: View {
         pendingPhotoData = jpeg
     }
 
+    private func entryImage(_ entry: DiaryEntry) -> UIImage? {
+        if let assetID = entry.photoAssetID {
+            return LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 180, height: 180))
+        }
+        if let name = entry.photoFileName {
+            return LumiPhotoStore.image(named: name)
+        }
+        return nil
+    }
+
     private func addDiaryEntry() {
         let text = diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || pendingPhotoData != nil else { return }
         var fileName: String?
-        if let data = pendingPhotoData {
+        if pendingAssetID == nil, let data = pendingPhotoData {
             guard let saved = LumiPhotoStore.save(data: data) else {
                 diaryError = "照片没能保存到本机，请再试一次。"
                 return
             }
             fileName = saved
         }
-        entries.append(DiaryEntry(text: text, photoFileName: fileName))
+        let assetID = pendingAssetID
+        entries.append(DiaryEntry(text: text, photoFileName: fileName, photoAssetID: assetID))
         diaryDraft = ""
         pendingPhoto = nil
         pendingPhotoData = nil
+        pendingAssetID = nil
         selectedPhoto = nil
         diaryError = nil
         if store.state.settings.haptics { LumiFeedback.selection() }
