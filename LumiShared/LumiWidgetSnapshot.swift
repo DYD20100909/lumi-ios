@@ -139,14 +139,13 @@ enum LumiWidgetStore {
     /// UserDefaults suite.
     private static let bridgeName = UIPasteboard.Name(rawValue: "com.lumi.moments.widget.bridge.v1")
     /// Keychain Sharing is available to free personal teams too. Sideloadly's
-    /// free profile grants the wildcard `TEAMID.*` keychain access group, which
-    /// lets the app and its widget extension use one shared group even though
-    /// an App Group container was not registered for this signature.
+    /// free profile grants the wildcard `TEAMID.*` keychain access group to
+    /// both the app and its widget extension, so they can share one keychain
+    /// group even though an App Group container was not registered.
     private static let keychainService = "com.lumi.moments.widget.snapshot.v1"
     private static let keychainAccount = "snapshot"
     private static let identityProbeService = "com.lumi.moments.widget.identity.v1"
     private static let identityProbeAccount = "default-access-group"
-    private static let sharedKeychainSuffix = "com.lumi.moments.widget.shared"
 
     /// True when the signed app actually has the App Group container. The
     /// Settings guide uses this for an honest one-line sync status instead of
@@ -159,11 +158,12 @@ enum LumiWidgetStore {
         UIPasteboard(name: bridgeName, create: create)
     }
 
-    /// Find the Team ID without hard-coding the user's Apple account. Adding a
-    /// tiny item in the default keychain group returns the signed app's
-    /// application identifier / first keychain group (for example
-    /// `A5XW97VAV9.com.lumi.moments...`). Its first component is the Team ID,
-    /// which is shared by the app and the embedded widget extension.
+    /// Read the keychain group iOS already chose for this signed target without
+    /// hard-coding the user's Apple account. Adding a tiny item without an
+    /// explicit group and then reading its attributes returns the profile's
+    /// first keychain group (for example `A5XW97VAV9.*` or
+    /// `A5XW97VAV9.com.lumi.moments...`), which is shared by the app and the
+    /// embedded widget extension.
     private static func defaultKeychainAccessGroup() -> String? {
         let addQuery: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword as String,
@@ -190,11 +190,13 @@ enum LumiWidgetStore {
         return String(team)
     }
 
-    /// The same explicit group must be used by the app and by the widget
-    /// extension for a keychain item to cross the sandbox boundary.
+    /// Use the group iOS already selected for this signed target (Sideloadly's
+    /// free profile exposes the literal wildcard `TEAMID.*`). Both targets are
+    /// entitled to that same group. A made-up subgroup such as
+    /// `TEAMID.foo.shared` is NOT covered by `TEAMID.*` in securityd and fails
+    /// with errSecMissingEntitlement (-34018).
     private static let cachedSharedKeychainAccessGroup: String? = {
-        guard let team = defaultKeychainAccessGroup() else { return nil }
-        return team + "." + sharedKeychainSuffix
+        defaultKeychainAccessGroup()
     }()
 
     static var sharedKeychainAccessGroup: String? { cachedSharedKeychainAccessGroup }
