@@ -482,6 +482,7 @@ struct EventEditorSheet: View {
     @State private var color: LumiColor
     @State private var note: String
     @State private var category: LumiEventCategory
+    @State private var strongReminder: Bool
     @State private var errorText: String?
     @State private var entries: [DiaryEntry]
     @State private var diaryDraft = ""
@@ -501,6 +502,7 @@ struct EventEditorSheet: View {
             _color = State(initialValue: event.color)
             _note = State(initialValue: event.note)
             _category = State(initialValue: event.resolvedCategory)
+            _strongReminder = State(initialValue: event.strongReminder ?? false)
             _entries = State(initialValue: event.entries ?? [])
         case .create(let kind):
             _title = State(initialValue: "")
@@ -510,6 +512,7 @@ struct EventEditorSheet: View {
             _color = State(initialValue: .rose)
             _note = State(initialValue: "")
             _category = State(initialValue: kind == .anniversary ? .anniversary : .life)
+            _strongReminder = State(initialValue: false)
             _entries = State(initialValue: [])
         }
     }
@@ -563,6 +566,16 @@ struct EventEditorSheet: View {
                         Text("分类只用于整理和筛选，不会影响倒数计算。")
                             .font(LumiTheme.font(size: 10.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
+                        Toggle(isOn: $strongReminder) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("强提醒")
+                                    .font(LumiTheme.font(size: 13.5, weight: .semibold))
+                                Text("在 14 / 7 / 5 / 3 / 2 / 1 天前及当天早上 9 点提醒（需开启消息提醒）。")
+                                    .font(LumiTheme.font(size: 10.5))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                        }
+                        .tint(LumiTheme.accent)
                     }
                     .padding(16)
                     .background(formCard)
@@ -883,7 +896,7 @@ struct EventEditorSheet: View {
         var event: DayEvent
         switch route {
         case .create:
-            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category, entries: entries.isEmpty ? nil : entries)
+            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category, entries: entries.isEmpty ? nil : entries, strongReminder: strongReminder)
         case .edit(let existing):
             event = existing
             event.title = trimmed
@@ -893,6 +906,7 @@ struct EventEditorSheet: View {
             event.note = note
             event.category = category
             event.entries = entries.isEmpty ? nil : entries
+            event.strongReminder = strongReminder
         }
         store.saveEvent(event, isNew: isNew)
         dismiss()

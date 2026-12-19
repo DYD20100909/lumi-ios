@@ -618,7 +618,8 @@ final class LumiStore: ObservableObject {
                 if event.kind == .countdown, moment.state == .passed { continue }
                 let target = moment.targetDate
                 let startOfDay = calendar.startOfDay(for: target)
-                for offset in [7, 3, 1, 0] {
+                let offsets = event.strongReminder == true ? [14, 7, 5, 3, 2, 1, 0] : [7, 3, 1, 0]
+                for offset in offsets {
                     guard let day = calendar.date(byAdding: .day, value: -offset, to: startOfDay) else { continue }
                     var components = calendar.dateComponents([.year, .month, .day], from: day)
                     components.hour = 9

@@ -164,6 +164,7 @@ struct DayEvent: Identifiable, Codable, Equatable {
     var isSample: Bool = false
     var category: LumiEventCategory? = nil
     var entries: [DiaryEntry]? = nil
+    var strongReminder: Bool? = nil
 
     var resolvedCategory: LumiEventCategory {
         category ?? (kind == .anniversary ? .anniversary : .life)
