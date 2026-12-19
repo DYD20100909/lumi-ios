@@ -532,6 +532,7 @@ struct LumiStoredImage<Content: View>: View {
     let targetSize: CGSize
     @ViewBuilder let content: (UIImage) -> Content
     @State private var image: UIImage?
+    @State private var loadingKey = ""
 
     init(
         assetID: String? = nil,
@@ -553,13 +554,23 @@ struct LumiStoredImage<Content: View>: View {
             }
         }
         .task(id: "\(assetID ?? "")|\(fileName ?? "")") {
+            let key = "\(assetID ?? "")|\(fileName ?? "")"
+            loadingKey = key
+            let loaded: UIImage?
             if let assetID {
-                image = await LumiPhotoLibrary.requestImage(for: assetID, targetSize: targetSize)
+                loaded = await LumiPhotoLibrary.requestImage(for: assetID, targetSize: targetSize)
             } else if let fileName {
-                image = await Task.detached(priority: .utility) {
+                loaded = await Task.detached(priority: .utility) {
                     LumiPhotoStore.image(named: fileName)
                 }.value
+            } else {
+                loaded = nil
             }
+            // PhotoKit requests may ignore cancellation and complete after a
+            // recycled row now shows another photo. Only the latest key may
+            // publish its image.
+            guard !Task.isCancelled, loadingKey == key else { return }
+            image = loaded
         }
     }
 }

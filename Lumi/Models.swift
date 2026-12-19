@@ -232,11 +232,41 @@ enum LumiPhotoStore {
     }
 
     static func image(named name: String) -> UIImage? {
-        UIImage(contentsOfFile: directory.appendingPathComponent(name).path)
+        guard let url = safeURL(named: name) else { return nil }
+        return UIImage(contentsOfFile: url.path)
     }
 
     static func remove(named name: String) {
-        try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+        guard let url = safeURL(named: name) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    static func isSafeFileName(_ name: String) -> Bool {
+        safeURL(named: name) != nil
+    }
+
+    /// Imported backup strings must never escape Application Support/Lumi/Photos.
+    /// Only a single plain JPEG filename inside that directory is accepted.
+    private static func safeURL(named name: String) -> URL? {
+        guard !name.isEmpty, name.count <= 100,
+              name == (name as NSString).lastPathComponent,
+              !name.contains(".."), !name.contains("/"), !name.contains("\\") else { return nil }
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        guard name.unicodeScalars.allSatisfy({ allowed.contains($0) }),
+              (name as NSString).pathExtension.lowercased() == "jpg" else { return nil }
+        let base = directory.standardizedFileURL
+        let candidate = base.appendingPathComponent(name).standardizedFileURL
+        guard candidate.deletingLastPathComponent().standardizedFileURL == base else { return nil }
+        return candidate
+    }
+
+    /// Used by a confirmed full reset only after the fresh state has been
+    /// persisted, so an interrupted reset cannot leave the live state pointing
+    /// at photos that have already disappeared.
+    static func removeAll() {
+        let manager = FileManager.default
+        guard let urls = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+        for url in urls { try? manager.removeItem(at: url) }
     }
 }
 
@@ -839,8 +869,10 @@ enum LumiLogic {
                     let range = cal.range(of: .day, in: .month, for: first)
                     let safeDay = min(day, range?.count ?? day)
                     if let candidate = cal.date(from: DateComponents(year: year, month: month, day: safeDay, hour: hour, minute: minute)),
-                       candidate >= now {
-                        return parts(state: .countdown, diff: candidate.timeIntervalSince(now), target: candidate, sort: candidate, years: 0, elapsed: 0, now: now)
+                       candidate > now || cal.isDate(candidate, inSameDayAs: now) {
+                        // The annual date owns the whole calendar day. Do not
+                        // roll to next year one second after its stored time.
+                        return parts(state: .countdown, diff: max(0, candidate.timeIntervalSince(now)), target: candidate, sort: candidate, years: 0, elapsed: 0, now: now)
                     }
                 }
             }
@@ -851,6 +883,12 @@ enum LumiLogic {
             let elapsed = max(0, -diff)
             let elapsedDays = max(0, cal.dateComponents([.day], from: cal.startOfDay(for: target), to: cal.startOfDay(for: now)).day ?? 0)
             return parts(state: .passed, diff: elapsed, target: target, sort: target, years: 0, elapsed: elapsedDays, now: now)
+        }
+
+        // An anniversary that starts today is already "today" all day, even
+        // when its saved hour is later than the current time.
+        if cal.isDate(target, inSameDayAs: now) {
+            return Moment(state: .anniversaryToday, days: 0, hours: 0, minutes: 0, seconds: 0, years: 0, elapsedDays: 0, targetDate: target, sortDate: now)
         }
 
         if target > now {

@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "Lumi reads your photo library to show your photo timeline. Photos stay in your library and are not copied into the app. Photo notes are only stored in Lumi.";
+"NSMicrophoneUsageDescription" = "Lumi uses the microphone to turn your speech into text for Xiaoguang or the composer. Audio is not saved in the app.";
+"NSFaceIDUsageDescription" = "Lumi uses Face ID to unlock your passcode. Face data is handled by your device's Secure Enclave and is never read or uploaded by Lumi.";
+"NSSpeechRecognitionUsageDescription" = "Lumi uses the system's speech recognition to turn what you say to Xiaoguang into text.";

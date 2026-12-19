@@ -60,12 +60,23 @@ enum LumiPasscodeStore {
     private static let service = "com.lumi.moments.passcode"
     private static let account = "primary"
     private static let configuredFlagKey = "LumiPasscodeConfiguredV1"
+    private static let failureCountKey = "LumiPasscodeFailuresV1"
+    private static let lockoutUntilKey = "LumiPasscodeLockoutUntilV1"
 
     static var isEnabled: Bool {
-        if UserDefaults.standard.bool(forKey: configuredFlagKey) { return true }
-        guard load() != nil else { return false }
-        UserDefaults.standard.set(true, forKey: configuredFlagKey)
-        return true
+        // The Keychain record is authoritative. A stale UserDefaults flag
+        // alone (for example after a device transfer) must never lock the app
+        // with a password that no longer exists.
+        let hasRecord = load() != nil
+        if UserDefaults.standard.bool(forKey: configuredFlagKey) != hasRecord {
+            UserDefaults.standard.set(hasRecord, forKey: configuredFlagKey)
+        }
+        return hasRecord
+    }
+
+    static var lockoutRemaining: TimeInterval {
+        let until = Date(timeIntervalSinceReferenceDate: UserDefaults.standard.double(forKey: lockoutUntilKey))
+        return max(0, until.timeIntervalSinceNow)
     }
     static var kind: LumiPasscodeKind {
         LumiPasscodeKind(rawValue: load()?.kind ?? "") ?? .sixDigits
@@ -128,6 +139,7 @@ enum LumiPasscodeStore {
     }
 
     static func verify(_ raw: String) -> Bool {
+        if lockoutRemaining > 0 { return false }
         guard let record = load(), let expected = record.hash.data(using: .utf8) else { return false }
         let kind = LumiPasscodeKind(rawValue: record.kind) ?? .sixDigits
         // Prefer the normalised value. Comparing the raw value too keeps
@@ -140,7 +152,20 @@ enum LumiPasscodeStore {
             // Constant-time comparison avoids leaking the digest timing.
             var difference: UInt8 = 0
             for (left, right) in zip(data, expected) { difference |= left ^ right }
-            if difference == 0 { return true }
+            if difference == 0 {
+                UserDefaults.standard.set(0, forKey: failureCountKey)
+                UserDefaults.standard.removeObject(forKey: lockoutUntilKey)
+                return true
+            }
+        }
+        // Throttle repeated guesses after five misses. The delay grows
+        // exponentially to five minutes so a six-digit code is not practical
+        // to enumerate by rapid repeated taps.
+        let failures = UserDefaults.standard.integer(forKey: failureCountKey) + 1
+        UserDefaults.standard.set(failures, forKey: failureCountKey)
+        if failures >= 5 {
+            let delay = min(300, 30 * (1 << min(failures - 5, 4)))
+            UserDefaults.standard.set(Date().addingTimeInterval(TimeInterval(delay)).timeIntervalSinceReferenceDate, forKey: lockoutUntilKey)
         }
         return false
     }
@@ -149,7 +174,11 @@ enum LumiPasscodeStore {
     static func clear() -> Bool {
         let status = deleteItem()
         let cleared = status == errSecSuccess || status == errSecItemNotFound
-        if cleared { UserDefaults.standard.set(false, forKey: configuredFlagKey) }
+        if cleared {
+            UserDefaults.standard.set(false, forKey: configuredFlagKey)
+            UserDefaults.standard.removeObject(forKey: failureCountKey)
+            UserDefaults.standard.removeObject(forKey: lockoutUntilKey)
+        }
         return cleared
     }
 
@@ -393,7 +422,10 @@ struct PasscodeLockView: View {
             errorMessage = ""
             return
         }
-        errorMessage = L10n("密码不对，再试一次。")
+        let wait = Int(ceil(LumiPasscodeStore.lockoutRemaining))
+        errorMessage = wait > 0
+            ? L10nFormat("尝试次数较多，请 %lld 秒后再试。", wait)
+            : L10n("密码不对，再试一次。")
         input = ""
         if store.state.settings.haptics { LumiFeedback.warning(enabled: true) }
         withAnimation(.easeInOut(duration: 0.07).repeatCount(3, autoreverses: true)) { shakes = 7 }

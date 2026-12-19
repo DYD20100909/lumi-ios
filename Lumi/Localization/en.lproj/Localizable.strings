@@ -987,3 +987,19 @@
 "已经" = "Already";
 
 "v1.5.23 · 为 iOS 18 打造" = "v1.5.23 · Built for iOS 18";
+
+"今天就是「%@」。" = "Today is “%@”.";
+"距离「%@」还有 %lld 天。" = "%1$@ is %2$lld days away.";
+"通知权限没有开启，提醒不会送达。请到系统设置 → 通知 → 拾光里允许通知。" = "Notifications are not allowed, so reminders cannot be delivered. Allow notifications for Lumi in Settings → Notifications.";
+"尝试次数较多，请 %lld 秒后再试。" = "Too many attempts. Try again in %lld seconds.";
+"这个日子没有保存成功，请检查存储空间后再试。" = "This day could not be saved. Check your storage and try again.";
+"这个日子已经不存在，无法保存修改。" = "This day no longer exists, so the change could not be saved.";
+"修改没有写入本机，请检查存储空间后再试。" = "The change could not be written on this device. Check your storage and try again.";
+"删除没有写入本机，这个日子仍然保留。" = "The deletion could not be written, so this day is still here.";
+"重置没有写入本机，原数据仍然保留。" = "The reset could not be written, so your original data is still here.";
+"修改没有写入本机，请检查存储空间后重试。" = "The change could not be written on this device. Check your storage and try again.";
+"删除没有写入本机，这条日记仍然保留。" = "The deletion could not be written, so this diary entry is still here.";
+"已开始新的对话，旧聊天不会发给新的 Key。" = "A new conversation has started; old chat will not be sent with the new Key.";
+"所有日子、待办、专注记录、本机照片副本、聊天记录与设置都会回到初始状态，且无法撤销。锁屏密码、面容 ID 与 DeepSeek API Key 会保留，可在各自位置关闭或清除。" = "All days, to-dos, focus history, on-device photo copies, chat history and settings return to their initial state. This cannot be undone. Your passcode, Face ID and DeepSeek API Key are kept and can be turned off or cleared separately.";
+"备份文件超过 20 MB，无法作为拾光备份读取。" = "This backup is larger than 20 MB and cannot be read as a Lumi backup.";
+"v1.5.24 · 为 iOS 18 打造" = "v1.5.24 · Made for iOS 18";

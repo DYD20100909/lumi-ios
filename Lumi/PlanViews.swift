@@ -1066,7 +1066,11 @@ struct EventEditorSheet: View {
             event.annual = annual
             event.customColorHex = customHex
         }
-        store.saveEvent(event, isNew: isNew)
+        guard store.saveEvent(event, isNew: isNew) else {
+            errorText = "这个日子没有保存成功，请检查存储空间后再试。"
+            LumiFeedback.warning(enabled: store.state.settings.haptics)
+            return
+        }
         let referenced = Set(store.state.events.flatMap { event in
             (event.entries ?? []).compactMap(\.photoFileName)
         })

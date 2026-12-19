@@ -4,7 +4,7 @@ struct WidgetGuideView: View {
     @EnvironmentObject private var store: LumiStore
 
     private let items: [(symbol: String, title: String, detail: String)] = [
-        ("hourglass", "那一天 · 可配置单日", "小号、中号、锁屏圆形 / 矩形 / 行内。长按组件 → 编辑小组件，可选择任意一个倒数日或纪念日，并切换经典、便笺、极简样式。"),
+        ("hourglass", "那一天 · 已保存日子或固定日期", "小号、中号、锁屏圆形 / 矩形 / 行内。长按组件 → 编辑小组件，可选一个已保存的倒数日 / 纪念日，或切到「固定日期」直接挑选任意日历日（不必先在 App 里建记录），还能设名称、每年重复、显示口径与经典 / 便笺 / 极简样式。"),
         ("list.bullet.rectangle.portrait.fill", "日子清单 · 可配置多日", "中号与大号。长按编辑可自选想一起看见的日子；不选时自动按时间显示最近的条目。"),
         ("timer", "专注 · 可配置统计", "小号、中号与锁屏。看见正在进行的专注或暂停状态；长按编辑可选择是否显示今日专注分钟数与次数。"),
         ("platter.filled.bottom.iphone", "实况框与灵动岛", "在专注页开始专注后自动出现，结束、暂停或跳过会实时更新；需要系统设置允许「实时活动」。"),

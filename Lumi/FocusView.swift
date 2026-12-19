@@ -38,7 +38,10 @@ struct FocusTimerCard: View {
         let timer = store.state.timer
         let mode = timer.mode
         let running = timer.running
-        let total = LumiLogic.duration(for: mode, settings: store.state.settings)
+        // Use the round's saved total while paused/running. Recomputing from
+        // Settings here made a paused round flip back to idle after the user
+        // shortened the duration for the next round.
+        let total = timer.totalDuration > 0 ? timer.totalDuration : LumiLogic.duration(for: mode, settings: store.state.settings)
         let rawNow = clock.now
         let remaining = store.currentRemaining(at: rawNow)
         let progress = store.currentProgress(at: rawNow)

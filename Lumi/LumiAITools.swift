@@ -976,12 +976,15 @@ extension LumiStore {
         guard changeCount > 0 else {
             return aiJSONResult(ok: true, message: "没有需要修改的内容，数据保持不变。")
         }
-        if let oldFile = original.photoFileName, oldFile != entry.photoFileName {
-            LumiPhotoStore.remove(named: oldFile)
-        }
+        let oldFile = original.photoFileName
         entries[entryIndex] = entry
         event.entries = entries
-        saveEvent(event, isNew: false)
+        guard saveEvent(event, isNew: false) else {
+            return aiJSONResult(ok: false, message: "修改没有写入本机，请检查存储空间后重试。")
+        }
+        if let oldFile, oldFile != entry.photoFileName {
+            LumiPhotoStore.remove(named: oldFile)
+        }
         return aiJSONResult(
             ok: true,
             message: "已更新「\(event.title)」的一条日记。",
@@ -1000,10 +1003,12 @@ extension LumiStore {
             return aiJSONResult(ok: false, message: "没有找到这条日记。请先用 list_events 取得准确的 entry_id。")
         }
         let removed = entries.remove(at: index)
-        if let fileName = removed.photoFileName { LumiPhotoStore.remove(named: fileName) }
         var event = match.event
         event.entries = entries.isEmpty ? nil : entries
-        saveEvent(event, isNew: false)
+        guard saveEvent(event, isNew: false) else {
+            return aiJSONResult(ok: false, message: "删除没有写入本机，这条日记仍然保留。")
+        }
+        if let fileName = removed.photoFileName { LumiPhotoStore.remove(named: fileName) }
         return aiJSONResult(ok: true, message: "已从「\(event.title)」删除一条日记。")
     }
 

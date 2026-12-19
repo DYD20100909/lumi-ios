@@ -30,6 +30,9 @@ struct LumiWidgetFocusState: Codable, Equatable {
     var remainingSeconds: Int
     var todaySessions: Int
     var todayFocusMinutes: Int
+    /// A paused round is neither running nor idle. Optional so snapshots
+    /// written by 1.5.23 and earlier still decode.
+    var paused: Bool? = nil
 
     static let idle = LumiWidgetFocusState(
         running: false,

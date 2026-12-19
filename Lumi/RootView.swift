@@ -11,6 +11,10 @@ struct RootView: View {
     @Namespace private var tabNamespace
     @State private var showSettings = false
     @State private var showSplash = true
+    /// Opaque cover shown the moment the app stops being active, before iOS
+    /// takes its app-switcher snapshot. It hides diary content behind sheets
+    /// and does not rely on the passcode cover's presentation animation.
+    @State private var hideForPrivacy = false
     /// Tabs are created lazily, then kept alive. Re-creating a ScrollView on
     /// every tab switch made it start at the top and jump to the remembered
     /// offset one frame later. Keeping the visited hierarchy preserves both
@@ -76,6 +80,21 @@ struct RootView: View {
                 .zIndex(40)
                 .accessibilityHidden(true)
             }
+
+            if hideForPrivacy {
+                ZStack {
+                    LumiTheme.background.ignoresSafeArea()
+                    VStack(spacing: 12) {
+                        BrandTile(size: 64)
+                        Text("Lumi")
+                            .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(60)
+                .accessibilityHidden(true)
+            }
         }
         .preferredColorScheme(store.state.settings.appearance.colorScheme)
         .tint(LumiTheme.accent)
@@ -88,10 +107,19 @@ struct RootView: View {
             visitedTabs.insert(next)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background {
+            switch phase {
+            case .inactive:
+                hideForPrivacy = true
+                store.lockIfNeeded()
+            case .background:
+                hideForPrivacy = true
                 scrollMemory.persistNow()
                 store.flushPendingSave()
                 store.lockIfNeeded()
+            case .active:
+                hideForPrivacy = false
+            @unknown default:
+                break
             }
         }
         .fullScreenCover(isPresented: $store.isLocked) {

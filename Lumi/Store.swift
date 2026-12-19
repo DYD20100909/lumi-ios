@@ -17,7 +17,7 @@ enum LumiToggle {
 final class LumiStore: ObservableObject {
     @Published var state: AppState {
         didSet {
-            LumiLocalization.current = state.settings.language ?? .zhHans
+            LumiLocalization.current = state.settings.language ?? Self.preferredSystemLanguage()
             LumiTheme.setAccentHex(state.settings.accentHex ?? "")
             LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
             if !isLoading { scheduleSave() }
@@ -61,6 +61,8 @@ final class LumiStore: ObservableObject {
     private var aiApprovalContinuation: CheckedContinuation<Bool, Never>?
     private var clockTimer: Timer?
     private var pendingSaveTask: Task<Void, Never>?
+    private var notificationTask: Task<Void, Never>?
+    private var eventNotificationGeneration = 0
     private var toastTask: Task<Void, Never>?
     private var hotNextAttempt = Date.distantPast
     private var isUserScrolling = false
@@ -103,9 +105,16 @@ final class LumiStore: ObservableObject {
             state = Self.preparedState(LumiLogic.sampleState(), forceRebase: false)
             save()
         }
+        // On a fresh install follow the phone's language instead of forcing
+        // Simplified Chinese. A language explicitly chosen in Settings is
+        // stored in state and always wins from then on.
+        let languageWasUnset = state.settings.language == nil
+        if languageWasUnset {
+            state.settings.language = Self.preferredSystemLanguage()
+        }
         LumiTheme.setAccentHex(state.settings.accentHex ?? "")
         LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
-        LumiLocalization.current = state.settings.language ?? .zhHans
+        LumiLocalization.current = state.settings.language ?? Self.preferredSystemLanguage()
         aiKeyConfigured = !LumiKeychain.apiKey().isEmpty
         if let raw = UserDefaults.standard.string(forKey: "LumiAIModeV1"),
            let savedMode = LumiAIEngine(rawValue: raw),
@@ -126,6 +135,20 @@ final class LumiStore: ObservableObject {
         // added after an app update could keep showing the fallback placeholder
         // until the user edits some app data.
         syncWidgetSnapshot()
+        if languageWasUnset { save() }
+    }
+
+    /// First-launch language from the system preference list. Traditional
+    /// Chinese locales get zh-Hant; every other non-Chinese device gets English.
+    private static func preferredSystemLanguage() -> LumiLanguage {
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? ""
+        if preferred.hasPrefix("zh") {
+            if preferred.contains("hant") || preferred.contains("-tw") || preferred.contains("-hk") || preferred.contains("-mo") {
+                return .zhHant
+            }
+            return .zhHans
+        }
+        return preferred.isEmpty ? .zhHans : .en
     }
 
     // MARK: - Persistence
@@ -174,12 +197,77 @@ final class LumiStore: ObservableObject {
             }
         }
         state.events = events
+        rescheduleEventNotifications()
     }
 
     /// Decodes a JSON export made by Settings → Export backup. The actual
     /// replacement happens only after the view's explicit confirmation.
     func decodeBackup(_ data: Data) -> AppState? {
-        try? JSONDecoder().decode(AppState.self, from: data)
+        guard data.count <= 20 * 1024 * 1024,
+              let imported = try? JSONDecoder().decode(AppState.self, from: data),
+              Self.isValidImportedState(imported) else { return nil }
+        return imported
+    }
+
+    /// Reject a syntactically valid but nonsensical backup before it can reach
+    /// views that assume positive timer ranges, unique IDs and non-negative
+    /// statistics. This is deliberately conservative: ambiguous data is not
+    /// silently "repaired" and written back over the person's backup.
+    private static func isValidImportedState(_ imported: AppState) -> Bool {
+        func validDate(_ date: Date) -> Bool {
+            let value = date.timeIntervalSince1970
+            return value.isFinite && value >= -2_208_988_800 && value <= 10_413_792_000
+        }
+        let settings = imported.settings
+        guard (1...240).contains(settings.focusMinutes),
+              (1...120).contains(settings.shortMinutes),
+              (1...240).contains(settings.longMinutes),
+              (1...12).contains(settings.cycles) else { return false }
+        let timer = imported.timer
+        guard timer.remaining.isFinite, timer.totalDuration.isFinite,
+              timer.remaining >= 0, timer.totalDuration >= 0,
+              timer.remaining <= 1_000_000, timer.totalDuration <= 1_000_000,
+              timer.cycleDone >= 0, timer.cycleDone <= 100 else { return false }
+        guard imported.events.count <= 5000,
+              Set(imported.events.map(\.id)).count == imported.events.count else { return false }
+        for event in imported.events {
+            let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !title.isEmpty, title.count <= 200, event.note.count <= 100_000,
+                  validDate(event.date), validDate(event.createdAt), event.title.count <= 500 else { return false }
+            let entries = event.entries ?? []
+            guard entries.count <= 5000,
+                  Set(entries.map(\.id)).count == entries.count else { return false }
+            for entry in entries {
+                guard entry.text.count <= 200_000, validDate(entry.date) else { return false }
+                if let name = entry.photoFileName, !LumiPhotoStore.isSafeFileName(name) { return false }
+            }
+        }
+        guard (-1_000_000...1_000_000).contains(imported.quoteShift),
+              (-1_000_000...1_000_000).contains(imported.romanceShift),
+              (-1_000_000...1_000_000).contains(imported.encourageShift) else { return false }
+        let todos = imported.todos ?? []
+        guard todos.count <= 5000 else { return false }
+        for todo in todos {
+            guard !todo.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  todo.title.count <= 500, todo.note.count <= 100_000 else { return false }
+            if let due = todo.dueDate, !validDate(due) { return false }
+            if let completed = todo.completedAt, !validDate(completed) { return false }
+        }
+        guard imported.stats.count <= 100_000 else { return false }
+        for (_, stat) in imported.stats {
+            guard stat.focusSeconds >= 0, stat.focusSeconds <= 1_000_000,
+                  stat.sessions >= 0, stat.sessions <= 100_000 else { return false }
+        }
+        if let note = imported.stickyNote, note.count > 5000 { return false }
+        let photoNotes = imported.photoNotes ?? [:]
+        guard photoNotes.count <= 100_000 else { return false }
+        for (asset, note) in photoNotes {
+            guard asset.count <= 1000, note.text.count <= 5000, validDate(note.updatedAt) else { return false }
+        }
+        let online = imported.online
+        guard online.hot.count <= 500,
+              online.clockOffset.isFinite, abs(online.clockOffset) <= 7 * 86_400 else { return false }
+        return true
     }
 
     /// Replace the current data with a confirmed backup. A rollback copy of
@@ -215,17 +303,18 @@ final class LumiStore: ObservableObject {
         save()
     }
 
-    private func save() {
+    @discardableResult
+    private func save(creatingBackup: Bool = true) -> Bool {
         pendingSaveTask?.cancel()
         pendingSaveTask = nil
         guard let data = try? JSONEncoder().encode(state) else {
             recoveryNotice = L10n("当前修改暂时无法写入本机，请先导出备份后再试。")
-            return
+            return false
         }
         // Keep the previous successful state as a real fallback before
         // replacing the current file. On the first launch there is nothing
         // to back up yet.
-        if FileManager.default.fileExists(atPath: fileURL.path) {
+        if creatingBackup, FileManager.default.fileExists(atPath: fileURL.path) {
             try? FileManager.default.removeItem(at: backupURL)
             try? FileManager.default.copyItem(at: fileURL, to: backupURL)
         }
@@ -233,8 +322,10 @@ final class LumiStore: ObservableObject {
             try data.write(to: fileURL, options: [.atomic, .completeFileProtection])
         } catch {
             recoveryNotice = L10n("当前修改未能保存，请检查 iPhone 存储空间后再试。")
+            return false
         }
         syncWidgetSnapshot()
+        return true
     }
 
     private func syncWidgetSnapshot() {
@@ -265,7 +356,8 @@ final class LumiStore: ObservableObject {
             endsAt: state.timer.running ? now.addingTimeInterval(max(0, currentRemaining)) : nil,
             remainingSeconds: Int(max(0, currentRemaining).rounded()),
             todaySessions: todayStat.sessions,
-            todayFocusMinutes: todayStat.focusSeconds / 60
+            todayFocusMinutes: todayStat.focusSeconds / 60,
+            paused: !state.timer.running && state.timer.remaining > 0 && state.timer.remaining < max(1, state.timer.totalDuration) - 1
         )
         let validIDs = Set(widgetEvents.map(\.id))
         let pinnedEventIDs = Array((state.widgetEventIDs ?? []).map(\.uuidString).filter(validIDs.contains).prefix(5))
@@ -285,7 +377,7 @@ final class LumiStore: ObservableObject {
                 events: widgetEvents,
                 focus: focus,
                 stickyNote: state.stickyNote,
-                language: (state.settings.language ?? .zhHans).rawValue,
+                language: language.rawValue,
                 pinnedEventIDs: pinnedEventIDs,
                 defaultEventID: preferredDefaultID
             )
@@ -299,7 +391,7 @@ final class LumiStore: ObservableObject {
                 events: widgetEvents,
                 focus: focus,
                 stickyNote: state.stickyNote,
-                language: (state.settings.language ?? .zhHans).rawValue,
+                language: language.rawValue,
                 pinnedEventIDs: pinnedEventIDs,
                 defaultEventID: preferredDefaultID
             )
@@ -418,12 +510,13 @@ final class LumiStore: ObservableObject {
     }
 
     var language: LumiLanguage {
-        state.settings.language ?? .zhHans
+        state.settings.language ?? Self.preferredSystemLanguage()
     }
 
     func setLanguage(_ language: LumiLanguage) {
         state.settings.language = language
         LumiLocalization.current = language
+        if state.settings.notifications { rescheduleEventNotifications() }
         if state.settings.haptics { LumiFeedback.selection() }
     }
 
@@ -535,6 +628,8 @@ final class LumiStore: ObservableObject {
 
     func saveAPIKey(_ raw: String) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let previousKey = LumiKeychain.apiKey()
+        let keyChanged = previousKey != trimmed
         guard LumiKeychain.setAPIKey(trimmed) else {
             aiError = L10n("没能把 API Key 保存到本机钥匙串，原来的 Key 没有改变。")
             showToast("API Key 没有保存成功，请稍后再试。", symbol: "key.slash", error: true)
@@ -542,8 +637,16 @@ final class LumiStore: ObservableObject {
         }
         aiKeyConfigured = !trimmed.isEmpty
         aiError = nil
+        // A different DeepSeek account must never receive the previous
+        // account's private conversation as chat context.
+        if keyChanged {
+            aiMessages = []
+            aiPendingApproval = nil
+            UserDefaults.standard.removeObject(forKey: "LumiAIHistoryV1")
+        }
         if trimmed.isEmpty, aiMode == .deepSeek { setAIMode(.local) }
-        showToast(trimmed.isEmpty ? "已清除 DeepSeek API Key。" : "DeepSeek API Key 已保存在本机钥匙串里。", symbol: trimmed.isEmpty ? "key.slash" : "checkmark.seal.fill")
+        let changedNote = keyChanged && !trimmed.isEmpty ? "已开始新的对话，旧聊天不会发给新的 Key。" : ""
+        showToast((trimmed.isEmpty ? "已清除 DeepSeek API Key。" : "DeepSeek API Key 已保存在本机钥匙串里。") + changedNote, symbol: trimmed.isEmpty ? "key.slash" : "checkmark.seal.fill")
     }
 
     func clearAPIKey() {
@@ -844,10 +947,12 @@ final class LumiStore: ObservableObject {
 
     // MARK: - Events
 
-    func saveEvent(_ candidate: DayEvent, isNew: Bool) {
+    @discardableResult
+    func saveEvent(_ candidate: DayEvent, isNew: Bool) -> Bool {
         var event = candidate
         event.title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
         event.note = String(event.note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(180))
+        guard !event.title.isEmpty else { return false }
         event.isSample = false
         event.dateStamp = LumiDateStamp(date: event.date)
         if isNew {
@@ -859,21 +964,36 @@ final class LumiStore: ObservableObject {
             event.createdAt = state.events[index].createdAt
             state.events[index] = event
             showToast("已更新这个日子。", symbol: "checkmark.circle.fill")
+        } else {
+            showToast("这个日子已经不存在，无法保存修改。", symbol: "exclamationmark.triangle.fill", error: true)
+            return false
         }
         if state.settings.haptics { LumiFeedback.success(enabled: true) }
+        // Destructive photo cleanup and the editor's dismiss happen only after
+        // this state is safely on disk. A crash can no longer leave the old
+        // state pointing at an already removed photo file.
+        guard save() else {
+            showToast("修改没有写入本机，请检查存储空间后再试。", symbol: "exclamationmark.triangle.fill", error: true)
+            return false
+        }
         rescheduleEventNotifications()
+        return true
     }
 
     func deleteEvent(_ id: UUID) {
-        if let removed = state.events.first(where: { $0.id == id }) {
-            removed.entries?.forEach { entry in
-                if let name = entry.photoFileName { LumiPhotoStore.remove(named: name) }
-            }
-        }
+        guard let removed = state.events.first(where: { $0.id == id }) else { return }
+        let removedPhotoNames = (removed.entries ?? []).compactMap(\.photoFileName)
+        let previousState = state
         state.events.removeAll { $0.id == id }
         if state.featuredEventID == id { state.featuredEventID = nil }
         if state.widgetFeaturedEventID == id { state.widgetFeaturedEventID = nil }
         state.widgetEventIDs?.removeAll { $0 == id }
+        guard save() else {
+            state = previousState
+            showToast("删除没有写入本机，这个日子仍然保留。", symbol: "exclamationmark.triangle.fill", error: true)
+            return
+        }
+        removedPhotoNames.forEach { LumiPhotoStore.remove(named: $0) }
         showToast("这个日子已从日历里移除。", symbol: "trash.fill")
         rescheduleEventNotifications()
     }
@@ -1181,13 +1301,20 @@ final class LumiStore: ObservableObject {
             endsAt: Date().addingTimeInterval(max(1, remaining)),
             paused: !timer.running,
             progress: max(0, min(1, 1 - remaining / max(1, total))),
-            cycleText: timer.mode == .focus ? "\(timer.cycleDone) / \(state.settings.cycles) 轮" : "歇一会儿"
+            cycleText: timer.mode == .focus ? "\(timer.cycleDone) / \(state.settings.cycles) 轮" : "歇一会儿",
+            language: language.rawValue,
+            mode: timer.mode.rawValue,
+            cycleDone: timer.cycleDone,
+            cycles: state.settings.cycles
         )
         let content = ActivityContent(state: contentState, staleDate: Date().addingTimeInterval(max(1, remaining) + 60))
-        if let existing = Activity<LumiActivityAttributes>.activities.first {
-            Task { await existing.update(content) }
+        let existing = Activity<LumiActivityAttributes>.activities
+        if !existing.isEmpty {
+            Task {
+                for activity in existing { await activity.update(content) }
+            }
         } else {
-            let attributes = LumiActivityAttributes(appName: "拾光 Lumi · \(timer.mode.title)")
+            let attributes = LumiActivityAttributes(appName: "Lumi · Daniel")
             Task { _ = try? await Activity<LumiActivityAttributes>.request(attributes: attributes, content: content, pushType: nil) }
         }
     }
@@ -1278,26 +1405,57 @@ final class LumiStore: ObservableObject {
             state.settings.notifications = enabled
             if enabled {
                 Task {
-                    await requestNotificationPermissionIfNeeded()
-                    if state.settings.notifications, state.timer.running {
-                        scheduleTimerNotification()
+                    let status = await requestNotificationPermissionIfNeeded()
+                    guard state.settings.notifications else { return }
+                    if status == .denied || status == .notDetermined {
+                        // Keep the switch honest: without system permission no
+                        // reminder can actually fire, so don't show "enabled".
+                        state.settings.notifications = false
+                        cancelTimerNotification()
+                        showToast("通知权限没有开启，提醒不会送达。请到系统设置 → 通知 → 拾光里允许通知。", symbol: "bell.slash.fill", error: true)
+                        return
                     }
+                    if state.timer.running { scheduleTimerNotification() }
+                    rescheduleEventNotifications()
                 }
             } else {
                 cancelTimerNotification()
+                rescheduleEventNotifications()
             }
-            rescheduleEventNotifications()
         }
         if state.settings.haptics { LumiFeedback.selection() }
     }
 
     func resetAll() {
-        let localPhotos = state.events.flatMap { event in
-            (event.entries ?? []).compactMap { $0.photoFileName }
-        }
-        localPhotos.forEach { LumiPhotoStore.remove(named: $0) }
+        let previousState = state
         state = Self.preparedState(LumiLogic.sampleState(), forceRebase: false)
         tab = .today
+        // A reset must not leave the pre-reset state in the fallback slot for
+        // the next corrupt-file recovery. Write the fresh state without
+        // rotating the old file into state.backup.json, then remove all old
+        // recovery copies and only afterwards remove old photo files.
+        guard save(creatingBackup: false) else {
+            state = previousState
+            showToast("重置没有写入本机，原数据仍然保留。", symbol: "exclamationmark.triangle.fill", error: true)
+            return
+        }
+        let manager = FileManager.default
+        try? manager.removeItem(at: backupURL)
+        try? manager.removeItem(at: preImportURL)
+        let supportDirectory = fileURL.deletingLastPathComponent()
+        if let files = try? manager.contentsOfDirectory(at: supportDirectory, includingPropertiesForKeys: nil) {
+            for file in files where file.lastPathComponent.hasPrefix("state.corrupt-") {
+                try? manager.removeItem(at: file)
+            }
+        }
+        LumiPhotoStore.removeAll()
+        aiMessages = []
+        aiPendingApproval = nil
+        aiError = nil
+        UserDefaults.standard.removeObject(forKey: "LumiAIHistoryV1")
+        UserDefaults.standard.removeObject(forKey: "LumiTabScrollOffsetsV1")
+        UserDefaults.standard.removeObject(forKey: "LumiAIModeV1")
+        aiMode = aiKeyConfigured ? .deepSeek : .local
         cancelTimerNotification()
         endLiveActivity()
         rescheduleEventNotifications()
@@ -1306,12 +1464,15 @@ final class LumiStore: ObservableObject {
 
     // MARK: - Notifications
 
-    private func requestNotificationPermissionIfNeeded() async {
+    @discardableResult
+    private func requestNotificationPermissionIfNeeded() async -> UNAuthorizationStatus {
         let center = UNUserNotificationCenter.current()
-        let settings = await center.notificationSettings()
+        var settings = await center.notificationSettings()
         if settings.authorizationStatus == .notDetermined {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+            settings = await center.notificationSettings()
         }
+        return settings.authorizationStatus
     }
 
     private func scheduleTimerNotification() {
@@ -1319,11 +1480,11 @@ final class LumiStore: ObservableObject {
         guard remaining > 0 else { return }
         let content = UNMutableNotificationContent()
         if state.timer.mode == .focus {
-            content.title = "专注完成"
-            content.body = "做得很好。休息一下，再出发吧。"
+            content.title = L10n("专注完成")
+            content.body = L10n("做得很好。休息一下，再出发吧。")
         } else {
-            content.title = "休息结束"
-            content.body = "把心收回来，开始下一段专注吧。"
+            content.title = L10n("休息结束")
+            content.body = L10n("把心收回来，开始下一段专注吧。")
         }
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, remaining), repeats: false)
@@ -1337,7 +1498,9 @@ final class LumiStore: ObservableObject {
     }
 
     private func cancelTimerNotification() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [timerNotificationID])
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [timerNotificationID])
+        center.removeDeliveredNotifications(withIdentifiers: [timerNotificationID])
     }
 
     private let eventNotificationPrefix = "lumi.event."
@@ -1346,47 +1509,70 @@ final class LumiStore: ObservableObject {
     /// 7 days, 3 days, 1 day and the morning of the day. iOS keeps at most 64
     /// pending notifications; we cap this batch at 56 and leave room for the
     /// focus-timer notification.
-    private func rescheduleEventNotifications() {
+    func rescheduleEventNotifications() {
+        notificationTask?.cancel()
+        eventNotificationGeneration += 1
+        let generation = eventNotificationGeneration
+        let previous = notificationTask
         let events = state.events
         let enabled = state.settings.notifications
         let prefix = eventNotificationPrefix
-        Task {
+        // Serialize generations: a newer schedule waits for the cancelled old
+        // task to stop, so an old add can never land after the new cleanup.
+        notificationTask = Task { [weak self] in
+            _ = await previous?.value
+            guard let self, !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
             let center = UNUserNotificationCenter.current()
             let pending = await center.pendingNotificationRequests()
+            guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
             center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
             guard enabled, !events.isEmpty else { return }
-            await requestNotificationPermissionIfNeeded()
+            let status = await self.requestNotificationPermissionIfNeeded()
+            guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
+            guard status == .authorized || status == .provisional || status == .ephemeral else { return }
             let calendar = LumiLogic.calendar
             let now = Date()
-            var requests: [UNNotificationRequest] = []
-            let sorted = events.sorted {
-                LumiLogic.moment(for: $0, at: now).targetDate < LumiLogic.moment(for: $1, at: now).targetDate
-            }
-            for event in sorted.prefix(14) {
+            let eligible = events.compactMap { event -> (event: DayEvent, moment: Moment)? in
                 let moment = LumiLogic.moment(for: event, at: now)
-                if event.kind == .countdown, moment.state == .passed { continue }
-                let target = moment.targetDate
-                let startOfDay = calendar.startOfDay(for: target)
-                let offsets = event.strongReminder == true ? [14, 7, 5, 3, 2, 1, 0] : [7, 3, 1, 0]
-                for offset in offsets {
-                    guard let day = calendar.date(byAdding: .day, value: -offset, to: startOfDay) else { continue }
-                    var components = calendar.dateComponents([.year, .month, .day], from: day)
-                    components.hour = 9
-                    components.minute = 0
-                    guard let fireDate = calendar.date(from: components), fireDate > now.addingTimeInterval(45) else { continue }
-                    let content = UNMutableNotificationContent()
-                    content.title = event.kind == .countdown ? "期待的日子快到了" : "纪念日提醒"
-                    content.body = offset == 0
-                        ? "今天就是「\(event.title)」。"
-                        : "距离「\(event.title)」还有 \(offset) 天。"
-                    content.sound = .default
-                    let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-                    requests.append(UNNotificationRequest(identifier: "\(prefix)\(event.id.uuidString).\(offset)", content: content, trigger: trigger))
-                    if requests.count >= 56 { break }
-                }
-                if requests.count >= 56 { break }
+                if event.kind == .countdown, moment.state == .passed { return nil }
+                return (event, moment)
+            }.sorted { $0.moment.targetDate < $1.moment.targetDate }
+            var requests: [UNNotificationRequest] = []
+
+            func makeRequest(_ event: DayEvent, _ moment: Moment, _ offset: Int) -> UNNotificationRequest? {
+                let startOfDay = calendar.startOfDay(for: moment.targetDate)
+                guard let day = calendar.date(byAdding: .day, value: -offset, to: startOfDay) else { return nil }
+                var components = calendar.dateComponents([.year, .month, .day], from: day)
+                components.hour = 9
+                components.minute = 0
+                guard let fireDate = calendar.date(from: components), fireDate > now.addingTimeInterval(45) else { return nil }
+                let content = UNMutableNotificationContent()
+                content.title = L10n(event.kind == .countdown ? "期待的日子快到了" : "纪念日提醒")
+                content.body = offset == 0
+                    ? L10nFormat("今天就是「%@」。", event.title)
+                    : L10nFormat("距离「%@」还有 %lld 天。", event.title, offset)
+                content.sound = .default
+                let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                return UNNotificationRequest(identifier: "\(prefix)\(event.id.uuidString).\(offset)", content: content, trigger: trigger)
             }
-            for request in requests { try? await center.add(request) }
+
+            // First give every upcoming event its day-of reminder, then use the
+            // remaining budget for early warnings on the nearest events. This
+            // keeps the 15th+ event from silently receiving nothing.
+            for candidate in eligible where requests.count < 56 {
+                if let request = makeRequest(candidate.event, candidate.moment, 0) { requests.append(request) }
+            }
+            for candidate in eligible where requests.count < 56 {
+                let offsets = candidate.event.strongReminder == true ? [14, 7, 5, 3, 2, 1] : [7, 3, 1]
+                for offset in offsets {
+                    guard requests.count < 56 else { break }
+                    if let request = makeRequest(candidate.event, candidate.moment, offset) { requests.append(request) }
+                }
+            }
+            for request in requests {
+                guard !Task.isCancelled, generation == self.eventNotificationGeneration else { break }
+                try? await center.add(request)
+            }
         }
     }
 

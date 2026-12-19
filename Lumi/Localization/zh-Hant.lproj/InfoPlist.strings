@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "拾光讀取你的系統相簿來顯示照片時間軸；照片仍留在系統相簿中，不會在應用內再複製一份。照片備註只儲存在拾光裡。";
+"NSMicrophoneUsageDescription" = "拾光使用麥克風，把你說的話轉成文字傳送給小光或寫進輸入框；不會在應用內儲存錄音。";
+"NSFaceIDUsageDescription" = "拾光使用面容 ID 解鎖你的鎖屏密碼；面容資訊由你的裝置安全隔區處理，拾光不會讀取或上傳。";
+"NSSpeechRecognitionUsageDescription" = "拾光使用系統的語音辨識，把你對小光說的話轉成文字。";

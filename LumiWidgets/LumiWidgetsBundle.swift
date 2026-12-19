@@ -19,6 +19,17 @@ struct LumiWidgetsBundle: WidgetBundle {
 struct LumiWidgetStrings {
     let language: String
 
+    static var deviceLanguageCode: String {
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? ""
+        if preferred.hasPrefix("zh") {
+            if preferred.contains("hant") || preferred.contains("-tw") || preferred.contains("-hk") || preferred.contains("-mo") {
+                return "zh-Hant"
+            }
+            return "zh-Hans"
+        }
+        return "en"
+    }
+
     func pick(_ hans: String, _ hant: String, _ en: String) -> String {
         if language.lowercased().hasPrefix("en") { return en }
         if language.lowercased().contains("hant") { return hant }
@@ -29,6 +40,13 @@ struct LumiWidgetStrings {
     var dayUnit: String { pick("天", "天", "days") }
     var remainingLead: String { pick("还有", "還有", "to go") }
     var passedLead: String { pick("已过", "已過", "ago") }
+    var elapsedLead: String { pick("已经", "已經", "since") }
+    var alreadyLead: String { pick("已经", "已經", "already") }
+    var backToLumiCycle: String { pick("回到拾光继续这一轮", "回到拾光繼續這一輪", "Open Lumi to continue") }
+    var pauseShort: String { pick("暂停", "暫停", "Paused") }
+    var focusLabel: String { pick("专注", "專注", "Focus") }
+    var shortLabel: String { pick("短休", "短休", "Short break") }
+    var longLabel: String { pick("长休", "長休", "Long break") }
     var noEvents: String { pick("先拾光里记下一个日子", "先拾光裡記下一個日子", "Add a day in Lumi first") }
     var focus: String { pick("专注", "專注", "Focus") }
     var rest: String { pick("休息", "休息", "Break") }
@@ -44,12 +62,31 @@ struct LumiWidgetStrings {
     var focusMinutes: String { pick("分钟专注", "分鐘專注", "minutes") }
     var daysTogether: String { pick("相伴的日子", "相伴的日子", "days together") }
     var upcoming: String { pick("接下来的日子", "接下來的日子", "Coming up") }
+
+    func modeName(for token: String?, fallback: String) -> String {
+        switch token {
+        case "focus": return focusLabel
+        case "short": return shortLabel
+        case "long": return longLabel
+        default: return fallback
+        }
+    }
+
+    func cycleLabel(mode: String?, done: Int?, cycles: Int?, fallback: String) -> String {
+        if mode == "focus", let done, let cycles {
+            return pick("\(done) / \(cycles) 轮", "\(done) / \(cycles) 輪", "\(done) / \(cycles) rounds")
+        }
+        if mode == "short" || mode == "long" {
+            return pick("歇一会儿", "歇一會兒", "Take a breather")
+        }
+        return fallback
+    }
 }
 
 extension LumiWidgetEvent {
     /// Resolve the next occurrence of an annual countdown at the timeline's
-    /// date, so a widget that is refreshed at midnight rolls into next year
-    /// even before the app is opened.
+    /// date. Calendar days are the source of truth: an annual date stays
+    /// "today" for the whole day, even after its stored time has passed.
     func effectiveTarget(at date: Date) -> Date {
         guard annual == true else { return targetDate }
         let calendar = Calendar.current
@@ -58,12 +95,13 @@ extension LumiWidgetEvent {
         let hour = calendar.component(.hour, from: targetDate)
         let minute = calendar.component(.minute, from: targetDate)
         let startYear = calendar.component(.year, from: date)
+        let today = calendar.startOfDay(for: date)
         for year in startYear...(startYear + 2) {
             let first = calendar.date(from: DateComponents(year: year, month: month, day: 1)) ?? targetDate
             let range = calendar.range(of: .day, in: .month, for: first)?.count ?? day
             if let candidate = calendar.date(from: DateComponents(
                 year: year, month: month, day: min(day, range), hour: hour, minute: minute
-            )), candidate >= date {
+            )), calendar.startOfDay(for: candidate) >= today {
                 return candidate
             }
         }
@@ -216,6 +254,9 @@ private func widgetBackdrop(_ accent: Color) -> some View {
 struct LumiFocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LumiActivityAttributes.self) { context in
+            let strings = LumiWidgetStrings(language: context.state.language ?? "zh-Hans")
+            let modeTitle = strings.modeName(for: context.state.mode, fallback: context.state.modeTitle)
+            let cycleText = strings.cycleLabel(mode: context.state.mode, done: context.state.cycleDone, cycles: context.state.cycles, fallback: context.state.cycleText)
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
@@ -236,11 +277,11 @@ struct LumiFocusLiveActivity: Widget {
                     Text(context.attributes.appName)
                         .font(.system(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(.white.opacity(0.65))
-                    Text(context.state.paused ? "已暂停 · \(context.state.modeTitle)" : context.state.modeTitle)
+                    Text(context.state.paused ? "\(strings.paused) · \(modeTitle)" : modeTitle)
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(.white)
                     if context.state.paused {
-                        Text("回到拾光继续这一轮")
+                        Text(strings.backToLumiCycle)
                             .font(.system(size: 11))
                             .foregroundStyle(.white.opacity(0.7))
                     } else {
@@ -252,7 +293,7 @@ struct LumiFocusLiveActivity: Widget {
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 3) {
-                    Text(context.state.cycleText)
+                    Text(cycleText)
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.white.opacity(0.65))
                     Text("Lumi · Daniel")
@@ -264,6 +305,9 @@ struct LumiFocusLiveActivity: Widget {
             .activityBackgroundTint(Color(red: 0.10, green: 0.085, blue: 0.12))
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
+            let strings = LumiWidgetStrings(language: context.state.language ?? "zh-Hans")
+            let modeTitle = strings.modeName(for: context.state.mode, fallback: context.state.modeTitle)
+            let cycleText = strings.cycleLabel(mode: context.state.mode, done: context.state.cycleDone, cycles: context.state.cycles, fallback: context.state.cycleText)
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Image(systemName: context.state.paused ? "pause.fill" : "hourglass")
@@ -271,17 +315,17 @@ struct LumiFocusLiveActivity: Widget {
                         .font(.system(size: 16, weight: .semibold))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(context.state.cycleText)
+                    Text(cycleText)
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.secondary)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.paused ? "已暂停" : context.state.modeTitle)
+                    Text(context.state.paused ? strings.paused : modeTitle)
                         .font(.system(size: 13, weight: .bold))
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     if context.state.paused {
-                        Text("回到拾光继续这一轮")
+                        Text(strings.backToLumiCycle)
                             .font(.system(size: 12, weight: .medium))
                     } else {
                         Text(timerInterval: Date()...context.state.endsAt, countsDown: true)
@@ -294,7 +338,7 @@ struct LumiFocusLiveActivity: Widget {
                     .foregroundStyle(Color(red: 0.95, green: 0.52, blue: 0.65))
             } compactTrailing: {
                 if context.state.paused {
-                    Text("暂停").font(.system(size: 10, weight: .semibold))
+                    Text(strings.pauseShort).font(.system(size: 10, weight: .semibold))
                 } else {
                     Text(timerInterval: Date()...context.state.endsAt, countsDown: true)
                         .font(.system(size: 11, weight: .semibold))
@@ -317,6 +361,9 @@ struct LumiCountdownEntry: TimelineEntry {
     let event: LumiWidgetEvent
     let layout: LumiCountdownLayout
     let strings: LumiWidgetStrings
+    /// Fixed-date widgets are per-instance and do not read a DayEvent.
+    let isFixedDate: Bool
+    let displayMode: LumiFixedDateDisplay
 }
 
 struct LumiCountdownProvider: AppIntentTimelineProvider {
@@ -327,7 +374,9 @@ struct LumiCountdownProvider: AppIntentTimelineProvider {
             snapshot: snapshot,
             event: snapshot.primaryEvent,
             layout: .classic,
-            strings: LumiWidgetStrings(language: snapshot.language ?? "zh-Hans")
+            strings: LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode),
+            isFixedDate: false,
+            displayMode: .automatic
         )
     }
 
@@ -343,8 +392,39 @@ struct LumiCountdownProvider: AppIntentTimelineProvider {
     private func makeEntry(configuration: LumiCountdownConfiguration) -> LumiCountdownEntry {
         let now = Date()
         let snapshot = LumiWidgetStore.load()
+        let strings = LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
+        let source = configuration.dateSource
+        if source == .fixed, let fixedDate = configuration.fixedDate {
+            let calendar = Calendar.current
+            let day = calendar.startOfDay(for: fixedDate)
+            let cleanedTitle = String((configuration.customTitle ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(30))
+            let title = cleanedTitle.isEmpty ? fixedDateTitle(day, strings: strings) : cleanedTitle
+            let fixedEvent = LumiWidgetEvent(
+                id: "fixed-date",
+                title: title,
+                targetDate: day,
+                kind: "countdown",
+                colorHex: snapshot.accentHex,
+                note: "",
+                startDate: day,
+                annual: configuration.annual
+            )
+            return LumiCountdownEntry(
+                date: now,
+                snapshot: snapshot,
+                event: fixedEvent,
+                layout: configuration.layout ?? .classic,
+                strings: strings,
+                isFixedDate: true,
+                displayMode: configuration.fixedDisplay ?? .automatic
+            )
+        }
         let event: LumiWidgetEvent
-        if let identifier = configuration.event?.id,
+        if source == .automatic {
+            event = snapshot.primaryEvent
+        } else if let identifier = configuration.event?.id,
            let selected = snapshot.allEvents.first(where: { $0.id == identifier }) {
             event = selected
         } else {
@@ -355,8 +435,21 @@ struct LumiCountdownProvider: AppIntentTimelineProvider {
             snapshot: snapshot,
             event: event,
             layout: configuration.layout ?? .classic,
-            strings: LumiWidgetStrings(language: snapshot.language ?? "zh-Hans")
+            strings: strings,
+            isFixedDate: false,
+            displayMode: .automatic
         )
+    }
+
+    private func fixedDateTitle(_ date: Date, strings: LumiWidgetStrings) -> String {
+        let calendar = Calendar.current
+        let month = calendar.component(.month, from: date)
+        let day = calendar.component(.day, from: date)
+        let year = calendar.component(.year, from: date)
+        if strings.language.lowercased().hasPrefix("en") {
+            return "\(month)/\(day)/\(year)"
+        }
+        return "\(year)年\(month)月\(day)日"
     }
 }
 
@@ -370,14 +463,33 @@ struct LumiCountdownWidgetView: View {
         guard let elapsed = entry.event.elapsedDays(at: entry.date) else { return nil }
         return elapsed >= 0 ? elapsed : nil
     }
+    private var anniversaryStartsToday: Bool {
+        entry.event.isAnniversary && entry.event.elapsedDays(at: entry.date) == 0
+    }
     private var countdownToday: Bool { !entry.event.isAnniversary && days == 0 }
+    private var showsToday: Bool { countdownToday || anniversaryStartsToday }
     private var mainNumber: Int { anniversaryDays ?? abs(days) }
     private var leadText: String {
         if entry.event.isAnniversary {
-            return entry.strings.pick("已经", "已經", "already")
+            // A future anniversary start is still waiting; only a started
+            // anniversary should say "already".
+            return anniversaryDays == nil
+                ? entry.strings.pick("还有", "還有", "in")
+                : entry.strings.elapsedLead
         }
+        if entry.isFixedDate, entry.displayMode == .since, days < 0 { return entry.strings.elapsedLead }
         if days > 0 { return entry.strings.pick("距离", "距離", "in") }
         if days < 0 { return entry.strings.pick("已过", "已過", "since") }
+        return ""
+    }
+    private var shortLead: String {
+        if entry.event.isAnniversary {
+            return anniversaryDays == nil ? entry.strings.remainingLead : entry.strings.dayUnit
+        }
+        if days > 0 { return entry.strings.remainingLead }
+        if days < 0 {
+            return entry.isFixedDate && entry.displayMode == .since ? entry.strings.elapsedLead : entry.strings.passedLead
+        }
         return ""
     }
     private var accent: Color { entry.event.tint }
@@ -393,7 +505,7 @@ struct LumiCountdownWidgetView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    if countdownToday {
+                    if showsToday {
                         Image(systemName: "sparkles")
                             .font(.system(size: 17, weight: .bold))
                         Text(entry.strings.today)
@@ -405,7 +517,7 @@ struct LumiCountdownWidgetView: View {
                             .font(.system(size: 25, weight: .bold, design: .rounded))
                             .minimumScaleFactor(0.65)
                             .lineLimit(1)
-                        Text(entry.event.isAnniversary ? entry.strings.dayUnit : (days > 0 ? entry.strings.remainingLead : entry.strings.passedLead))
+                        Text(shortLead)
                             .font(.system(size: 8, weight: .semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
@@ -446,7 +558,7 @@ struct LumiCountdownWidgetView: View {
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .lineLimit(2)
                     .minimumScaleFactor(0.74)
-                if countdownToday {
+                if showsToday {
                     Text(entry.strings.today)
                         .font(.system(size: 25, weight: .bold, design: .rounded))
                         .foregroundStyle(accent)
@@ -478,7 +590,7 @@ struct LumiCountdownWidgetView: View {
                         .lineLimit(2)
                         .minimumScaleFactor(0.78)
                 } else {
-                    Text(entry.layout == .minimal ? entry.event.dateLine(entry.strings, at: entry.date) : (countdownToday ? entry.event.dateLine(entry.strings, at: entry.date) : statusDetail))
+                    Text(entry.layout == .minimal ? entry.event.dateLine(entry.strings, at: entry.date) : (showsToday ? entry.event.dateLine(entry.strings, at: entry.date) : statusDetail))
                         .font(.system(size: 9.5, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -490,7 +602,7 @@ struct LumiCountdownWidgetView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     brandFooter(entry.strings)
                     Spacer(minLength: 2)
-                    if countdownToday {
+                    if showsToday {
                         Text(entry.strings.today)
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(accent)
@@ -560,7 +672,7 @@ struct LumiCountdownWidgetView: View {
     }
 
     private var statusDetail: String {
-        if countdownToday { return entry.event.dateLine(entry.strings, at: entry.date) }
+        if showsToday { return entry.event.dateLine(entry.strings, at: entry.date) }
         if let anniversaryDays {
             if days == 0 { return entry.strings.pick("从今天开始记录", "從今天開始記錄", "day 1") }
             let next = max(0, entry.event.daysToNextAnniversary(at: entry.date) ?? 0)
@@ -596,8 +708,8 @@ struct LumiCountdownWidget: Widget {
         ) { entry in
             LumiCountdownWidgetView(entry: entry)
         }
-        .configurationDisplayName("拾光 · 那一天（可配置）")
-        .description("长按组件后编辑，可选择任意一个日子和经典 / 便笺 / 极简样式。设计与开发：Daniel。")
+        .configurationDisplayName("拾光 · 那一天")
+        .description("把珍惜的纪念日、倒数日，或直接挑选任意一个固定日期放在桌面。长按可编辑日期来源、名称与样式。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -618,7 +730,7 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
             date: Date(),
             snapshot: snapshot,
             events: Array(snapshot.preferredEvents.prefix(4)),
-            strings: LumiWidgetStrings(language: snapshot.language ?? "zh-Hans")
+            strings: LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
         )
     }
 
@@ -643,7 +755,7 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
             date: now,
             snapshot: snapshot,
             events: events,
-            strings: LumiWidgetStrings(language: snapshot.language ?? "zh-Hans")
+            strings: LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
         )
     }
 }
@@ -732,8 +844,8 @@ struct LumiDaysWidget: Widget {
         ) { entry in
             LumiDaysWidgetView(entry: entry)
         }
-        .configurationDisplayName("拾光 · 日子清单（可配置）")
-        .description("同时看见多个纪念日与倒数日，长按编辑可自选要显示的条目。设计与开发：Daniel。")
+        .configurationDisplayName("拾光 · 日子清单")
+        .description("同时看见多个纪念日与倒数日，长按可自选要显示的条目。设计与开发：Daniel。")
         .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
@@ -756,7 +868,7 @@ struct LumiFocusProvider: AppIntentTimelineProvider {
             snapshot: snapshot,
             focus: snapshot.focus ?? .idle,
             showStats: true,
-            strings: LumiWidgetStrings(language: snapshot.language ?? "zh-Hans")
+            strings: LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
         )
     }
 
@@ -766,6 +878,26 @@ struct LumiFocusProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: LumiFocusConfiguration, in context: Context) async -> Timeline<LumiFocusEntry> {
         let entry = makeEntry(configuration: configuration)
+        if entry.focus.running, let endsAt = entry.focus.endsAt, endsAt > entry.date {
+            let expiredAt = endsAt.addingTimeInterval(1)
+            let expiredFocus = LumiWidgetFocusState(
+                running: false,
+                modeTitle: entry.focus.modeTitle,
+                endsAt: nil,
+                remainingSeconds: 0,
+                todaySessions: entry.focus.todaySessions,
+                todayFocusMinutes: entry.focus.todayFocusMinutes,
+                paused: false
+            )
+            let expired = LumiFocusEntry(
+                date: expiredAt,
+                snapshot: entry.snapshot,
+                focus: expiredFocus,
+                showStats: entry.showStats,
+                strings: entry.strings
+            )
+            return Timeline(entries: [entry, expired], policy: .after(nextRefresh(expiredAt, extraSeconds: 300)))
+        }
         return Timeline(entries: [entry], policy: .after(nextRefresh(entry.date, extraSeconds: 300)))
     }
 
@@ -777,7 +909,7 @@ struct LumiFocusProvider: AppIntentTimelineProvider {
             snapshot: snapshot,
             focus: snapshot.focus ?? .idle,
             showStats: configuration.showStats,
-            strings: LumiWidgetStrings(language: snapshot.language ?? "zh-Hans")
+            strings: LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
         )
     }
 }
@@ -795,12 +927,15 @@ struct LumiFocusWidgetView: View {
     private var runningNow: Bool {
         entry.focus.running && (entry.focus.endsAt ?? .distantPast) > entry.date
     }
+    private var pausedNow: Bool {
+        !runningNow && entry.focus.paused == true && entry.focus.remainingSeconds > 0
+    }
 
-    @ViewBuilder private var timerText: some View {
+    private var timerText: Text {
         if runningNow, let endsAt = entry.focus.endsAt {
-            Text(timerInterval: entry.date...endsAt, countsDown: true)
+            return Text(timerInterval: entry.date...endsAt, countsDown: true)
         } else {
-            Text(secondsClock(entry.focus.remainingSeconds))
+            return Text(secondsClock(entry.focus.remainingSeconds))
         }
     }
 
@@ -808,7 +943,9 @@ struct LumiFocusWidgetView: View {
         switch family {
         case .accessoryInline:
             if runningNow {
-                Text("Lumi · \(entry.focus.modeTitle) \(entry.focus.remainingSeconds / 60) min")
+                Text("Lumi · \(entry.focus.modeTitle) ") + timerText
+            } else if pausedNow {
+                Text("Lumi · \(entry.strings.paused) ") + timerText
             } else {
                 Text("Lumi · \(entry.strings.todayFocus) \(entry.focus.todayFocusMinutes) min")
             }
@@ -816,9 +953,9 @@ struct LumiFocusWidgetView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    Image(systemName: runningNow ? "timer" : "sparkles")
+                    Image(systemName: runningNow ? "timer" : (pausedNow ? "pause.fill" : "sparkles"))
                         .font(.system(size: 15, weight: .bold))
-                    if runningNow {
+                    if runningNow || pausedNow {
                         timerText
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                             .monospacedDigit()
@@ -839,9 +976,9 @@ struct LumiFocusWidgetView: View {
                 Text("Lumi · Daniel")
                     .font(.system(size: 9, weight: .semibold, design: .rounded))
                     .foregroundStyle(.secondary)
-                Text(runningNow ? entry.strings.running : entry.focus.modeTitle)
+                Text(runningNow ? entry.strings.running : (pausedNow ? entry.strings.paused : entry.focus.modeTitle))
                     .font(.system(size: 12, weight: .bold))
-                if runningNow {
+                if runningNow || pausedNow {
                     timerText
                         .font(.system(size: 19, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -861,9 +998,9 @@ struct LumiFocusWidgetView: View {
             brandFooter(entry.strings)
             Spacer(minLength: 2)
             HStack(spacing: 6) {
-                Image(systemName: runningNow ? "timer" : (entry.focus.running ? "pause.fill" : "sparkles"))
+                Image(systemName: runningNow ? "timer" : (pausedNow ? "pause.fill" : "sparkles"))
                     .font(.system(size: 12, weight: .semibold))
-                Text(runningNow ? entry.strings.running : (entry.focus.running ? entry.strings.paused : entry.strings.focus))
+                Text(runningNow ? entry.strings.running : (pausedNow ? entry.strings.paused : entry.strings.focus))
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
             }
@@ -880,7 +1017,7 @@ struct LumiFocusWidgetView: View {
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-            } else if entry.focus.running {
+            } else if pausedNow {
                 timerText
                     .font(.system(size: 27, weight: .bold, design: .rounded))
                     .monospacedDigit()
@@ -951,8 +1088,8 @@ struct LumiFocusWidget: Widget {
         ) { entry in
             LumiFocusWidgetView(entry: entry)
         }
-        .configurationDisplayName("拾光 · 专注（可配置统计）")
-        .description("在桌面或锁屏看见正在进行的专注与今日积累，可长按编辑是否显示统计。设计与开发：Daniel。")
+        .configurationDisplayName("拾光 · 专注")
+        .description("在桌面或锁屏看见正在进行的专注、暂停状态与今日积累，可长按编辑是否显示统计。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

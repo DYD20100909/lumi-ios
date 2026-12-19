@@ -48,7 +48,7 @@ struct SettingsSheet: View {
             Button("取消", role: .cancel) {}
             Button("重置", role: .destructive) { store.resetAll() }
         } message: {
-            Text("所有日子、待办、专注记录与设置都会回到初始状态，且无法撤销。")
+            Text("所有日子、待办、专注记录、本机照片副本、聊天记录与设置都会回到初始状态，且无法撤销。锁屏密码、面容 ID 与 DeepSeek API Key 会保留，可在各自位置关闭或清除。")
         }
         .sheet(item: $exportShare) { item in
             LumiExportActivityView(url: item.url)
@@ -86,6 +86,11 @@ struct SettingsSheet: View {
             guard let url = urls.first else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+               size > 20 * 1024 * 1024 {
+                store.showToast("备份文件超过 20 MB，无法作为拾光备份读取。", symbol: "exclamationmark.triangle.fill", error: true)
+                return
+            }
             guard let data = try? Data(contentsOf: url) else {
                 store.showToast("没能读取这份备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
                 return
@@ -550,7 +555,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.23 · 为 iOS 18 打造")
+            Text("v1.5.24 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

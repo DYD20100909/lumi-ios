@@ -55,12 +55,56 @@ enum LumiCountdownLayout: String, AppEnum {
     ]
 }
 
+/// Where "That Day" gets its date from. `automatic` and `saved` keep the
+/// existing App Group snapshot flow; `fixed` stores a local calendar day on
+/// this widget instance only, so it works even when the day library is empty.
+enum LumiDateSource: String, AppEnum {
+    case automatic
+    case saved
+    case fixed
+
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "日期来源")
+    static var caseDisplayRepresentations: [LumiDateSource: DisplayRepresentation] = [
+        .automatic: DisplayRepresentation(title: "自动 · 主卡日子"),
+        .saved: DisplayRepresentation(title: "已保存的日子"),
+        .fixed: DisplayRepresentation(title: "固定日期 · 直接选日历日"),
+    ]
+}
+
+enum LumiFixedDateDisplay: String, AppEnum {
+    case automatic
+    case countdown
+    case since
+
+    static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "显示口径")
+    static var caseDisplayRepresentations: [LumiFixedDateDisplay: DisplayRepresentation] = [
+        .automatic: DisplayRepresentation(title: "自动 · 前倒数后正数"),
+        .countdown: DisplayRepresentation(title: "倒数"),
+        .since: DisplayRepresentation(title: "正数已过"),
+    ]
+}
+
 struct LumiCountdownConfiguration: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "拾光 · 那一天"
-    static var description = IntentDescription("选择想在桌面或锁屏上看见的日子，以及它的展示样式。由 Daniel 设计开发。")
+    static var description = IntentDescription("选择已保存的日子，或直接挑任意一个固定日期，不必先在日子库里建记录。由 Daniel 设计开发。")
 
     @Parameter(title: "显示的日子")
     var event: LumiWidgetEntity?
+
+    @Parameter(title: "日期来源")
+    var dateSource: LumiDateSource?
+
+    @Parameter(title: "固定日期（直接选日历日）")
+    var fixedDate: Date?
+
+    @Parameter(title: "固定日期名称（可选，最多 30 字）")
+    var customTitle: String?
+
+    @Parameter(title: "固定日期每年重复", default: false)
+    var annual: Bool
+
+    @Parameter(title: "固定日期显示口径")
+    var fixedDisplay: LumiFixedDateDisplay?
 
     @Parameter(title: "展示样式")
     var layout: LumiCountdownLayout?
