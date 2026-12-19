@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct WidgetGuideView: View {
+    @EnvironmentObject private var store: LumiStore
+
     private let items: [(symbol: String, title: String, detail: String)] = [
         ("hourglass", "那一天 · 可配置单日", "小号、中号、锁屏圆形 / 矩形 / 行内。长按组件 → 编辑小组件，可选择任意一个倒数日或纪念日，并切换经典、便笺、极简样式。"),
         ("list.bullet.rectangle.portrait.fill", "日子清单 · 可配置多日", "中号与大号。长按编辑可自选想一起看见的日子；不选时自动按时间显示最近的条目。"),
@@ -19,6 +21,13 @@ struct WidgetGuideView: View {
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
+                NavigationLink {
+                    WidgetSelectionView()
+                        .environmentObject(store)
+                } label: {
+                    Label("在 App 里选择小组件显示的日子", systemImage: "checklist")
+                }
+                .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: item.symbol)
@@ -50,5 +59,194 @@ struct WidgetGuideView: View {
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("小组件")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// In-app defaults for the home-screen widgets. Each widget instance can still
+/// override these choices from the system's long-press → Edit Widget flow.
+struct WidgetSelectionView: View {
+    @EnvironmentObject private var store: LumiStore
+
+    private var events: [DayEvent] {
+        store.state.events.sorted { lhs, rhs in
+            let a = LumiLogic.moment(for: lhs, at: store.now).sortDate
+            let b = LumiLogic.moment(for: rhs, at: store.now).sortDate
+            return a < b
+        }
+    }
+
+    private var selectedIDs: [UUID] {
+        Array((store.state.widgetEventIDs ?? []).filter { id in
+            events.contains(where: { $0.id == id })
+        }.prefix(5))
+    }
+
+    private var activeSingleID: UUID? {
+        guard let id = store.state.widgetFeaturedEventID, events.contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("桌面小组件显示哪些日子")
+                    .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("这里设置的是桌面组件的默认内容；在桌面长按某个组件 →「编辑小组件」，还能单独为那块组件选择日子和样式。")
+                    .font(LumiTheme.font(size: 13))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                singleCard
+                listCard
+                if !selectedIDs.isEmpty || activeSingleID != nil {
+                    Button(action: resetSelections) {
+                        Label("恢复自动选择", systemImage: "arrow.counterclockwise")
+                            .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(LumiTheme.accent)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(Capsule().fill(LumiTheme.accent.opacity(0.10)))
+                            .overlay(Capsule().strokeBorder(LumiTheme.accent.opacity(0.20), lineWidth: 0.8))
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.96))
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 32)
+        }
+        .background(LumiTheme.background.ignoresSafeArea())
+        .navigationTitle("小组件选日")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var singleCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("那一天 · 默认显示", systemImage: "hourglass")
+                .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
+            Text("不选时显示最近的未过倒数日或纪念日；在桌面编辑单个组件仍可随时更换。")
+                .font(LumiTheme.font(size: 11.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    singleChip(title: L10n("自动"), selected: activeSingleID == nil) {
+                        store.state.widgetFeaturedEventID = nil
+                    }
+                    ForEach(events) { event in
+                        singleChip(title: event.title, selected: activeSingleID == event.id) {
+                            selectSingle(event.id)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumiCard(corner: 24, padding: 16)
+    }
+
+    private var listCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("日子清单 · 一起显示", systemImage: "list.bullet.rectangle.portrait.fill")
+                .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
+            Text("可多选，最多 5 个；中号显示前 3 个，大号显示前 5 个。")
+                .font(LumiTheme.font(size: 11.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if events.isEmpty {
+                Text("还没有日子，先在「日子」里记下一个吧。")
+                    .font(LumiTheme.font(size: 12.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .padding(.vertical, 10)
+            } else {
+                let ordered = events
+                VStack(spacing: 0) {
+                    ForEach(ordered) { event in
+                        eventRow(event, selected: selectedIDs.contains(event.id))
+                        if event.id != ordered.last?.id {
+                            Divider().opacity(0.45)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumiCard(corner: 24, padding: 16)
+    }
+
+    private func singleChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(selected ? Color.white : Color.primary)
+                .lineLimit(1)
+                .padding(.horizontal, 13)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(selected ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.8)))
+                .overlay(Capsule().strokeBorder(selected ? Color.clear : LumiTheme.stroke, lineWidth: 0.8))
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.96))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func eventRow(_ event: DayEvent, selected: Bool) -> some View {
+        Button {
+            toggleList(event)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: event.kind.symbol)
+                    .font(LumiTheme.font(size: 12, weight: .semibold))
+                    .foregroundStyle(event.primaryColor)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(event.primaryColor.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(event.title)
+                        .font(LumiTheme.font(size: 14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text((event.kind == .countdown ? L10n("倒数日") : L10n("纪念日")) + " · " + LumiLogic.cnDate(event.date, includeYear: true))
+                        .font(LumiTheme.font(size: 10.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(LumiTheme.font(size: 18, weight: .semibold))
+                    .foregroundStyle(selected ? LumiTheme.accent : LumiTheme.tertiaryLabel)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func selectSingle(_ id: UUID) {
+        if store.state.settings.haptics { LumiFeedback.selection() }
+        store.state.widgetFeaturedEventID = activeSingleID == id ? nil : id
+    }
+
+    private func toggleList(_ event: DayEvent) {
+        var ids = selectedIDs
+        if let index = ids.firstIndex(of: event.id) {
+            ids.remove(at: index)
+        } else {
+            guard ids.count < 5 else {
+                store.showToast("大号小组件最多显示 5 个日子，先取消一个吧。", symbol: "square.grid.2x2.fill")
+                return
+            }
+            ids.append(event.id)
+            if store.state.settings.haptics { LumiFeedback.selection() }
+        }
+        store.state.widgetEventIDs = ids
+    }
+
+    private func resetSelections() {
+        store.state.widgetEventIDs = nil
+        store.state.widgetFeaturedEventID = nil
+        store.showToast("已恢复为自动选择。", symbol: "arrow.counterclockwise")
     }
 }

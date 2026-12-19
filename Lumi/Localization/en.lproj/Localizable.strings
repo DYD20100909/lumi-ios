@@ -696,6 +696,7 @@
 "v1.5.15 · 为 iOS 18 打造" = "v1.5.15 · Built for iOS 18";
 "v1.5.16 · 为 iOS 18 打造" = "v1.5.16 · Built for iOS 18";
 "v1.5.17 · 为 iOS 18 打造" = "v1.5.17 · Built for iOS 18";
+"v1.5.18 · 为 iOS 18 打造" = "v1.5.18 · Built for iOS 18";
 
 /* 1.5.10 AI permissions and chat actions */
 "不开放：锁屏密码、面容 ID、DeepSeek API Key" = "Not shared: passcode, Face ID, or DeepSeek API Key";
@@ -759,3 +760,20 @@
 "这一天没有符合当前筛选的记录" = "Nothing on this day matches the filter";
 "这一天的记录" = "This day's records";
 "选择照片或视频" = "Choose photo or video";
+
+/* 1.5.18 in-app widget day selection */
+"不选时显示最近的未过倒数日或纪念日；在桌面编辑单个组件仍可随时更换。" = "When none is chosen, shows the nearest upcoming countdown or anniversary. You can still change any individual widget from its Edit Widget menu.";
+"可多选，最多 5 个；中号显示前 3 个，大号显示前 5 个。" = "Choose up to 5; Medium shows the first 3 and Large shows the first 5.";
+"在 App 里选择小组件显示的日子" = "Choose widget days in the app";
+"大号小组件最多显示 5 个日子，先取消一个吧。" = "The Large widget shows at most 5 days. Remove one first.";
+"小组件选日" = "Widget days";
+"已恢复为自动选择。" = "Restored automatic selection.";
+"恢复自动选择" = "Restore automatic selection";
+"日子清单 · 一起显示" = "Day list · shown together";
+"桌面小组件显示哪些日子" = "Which days appear in your widgets";
+"自动" = "Auto";
+"还没有日子，先在「日子」里记下一个吧。" = "No days yet. Add one in Days first.";
+"这里设置的是桌面组件的默认内容；在桌面长按某个组件 →「编辑小组件」，还能单独为那块组件选择日子和样式。" = "These are the default days for your widgets. Long-press a widget on the Home Screen → Edit Widget to choose different days or styles for that widget alone.";
+"选择小组件显示的日子" = "Choose widget days";
+"那一天 · 默认显示" = "That Day · default";
+"那一天默认哪一天 · 日子清单可多选" = "Default day for That Day · pick several for Day list";

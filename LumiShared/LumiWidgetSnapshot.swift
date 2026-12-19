@@ -41,6 +41,9 @@ struct LumiWidgetSnapshot: Codable, Equatable {
     var focus: LumiWidgetFocusState?
     var stickyNote: String?
     var language: String?
+    /// Default days chosen in the app for new / unconfigured widget instances.
+    var pinnedEventIDs: [String]?
+    var defaultEventID: String?
 
     init(
         title: String,
@@ -51,7 +54,9 @@ struct LumiWidgetSnapshot: Codable, Equatable {
         events: [LumiWidgetEvent]? = nil,
         focus: LumiWidgetFocusState? = nil,
         stickyNote: String? = nil,
-        language: String? = nil
+        language: String? = nil,
+        pinnedEventIDs: [String]? = nil,
+        defaultEventID: String? = nil
     ) {
         self.title = title
         self.targetDate = targetDate
@@ -62,6 +67,8 @@ struct LumiWidgetSnapshot: Codable, Equatable {
         self.focus = focus
         self.stickyNote = stickyNote
         self.language = language
+        self.pinnedEventIDs = pinnedEventIDs
+        self.defaultEventID = defaultEventID
     }
 
     var allEvents: [LumiWidgetEvent] {
@@ -79,7 +86,20 @@ struct LumiWidgetSnapshot: Codable, Equatable {
         ]
     }
 
+    /// The ordered in-app selection for the multi-day widget. Empty selection
+    /// falls back to the chronological list exactly like before.
+    var preferredEvents: [LumiWidgetEvent] {
+        let all = allEvents
+        let picked = (pinnedEventIDs ?? []).compactMap { identifier in
+            all.first(where: { $0.id == identifier })
+        }
+        return picked.isEmpty ? all : picked
+    }
+
     var primaryEvent: LumiWidgetEvent {
+        if let defaultEventID, let picked = allEvents.first(where: { $0.id == defaultEventID }) {
+            return picked
+        }
         if let first = events?.first { return first }
         return allEvents[0]
     }

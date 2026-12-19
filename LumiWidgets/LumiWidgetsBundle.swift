@@ -507,7 +507,7 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
         return LumiDaysEntry(
             date: Date(),
             snapshot: snapshot,
-            events: Array(snapshot.allEvents.prefix(4)),
+            events: Array(snapshot.preferredEvents.prefix(4)),
             strings: LumiWidgetStrings(language: snapshot.language ?? "zh-Hans")
         )
     }
@@ -528,7 +528,7 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
         let configured = selectedIDs.compactMap { identifier in
             snapshot.allEvents.first(where: { $0.id == identifier })
         }
-        let events = configured.isEmpty ? snapshot.allEvents : configured
+        let events = configured.isEmpty ? snapshot.preferredEvents : configured
         return LumiDaysEntry(
             date: now,
             snapshot: snapshot,

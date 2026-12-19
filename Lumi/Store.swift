@@ -83,6 +83,10 @@ final class LumiStore: ObservableObject {
         if !passcodeEnabled || !LumiBiometric.isAvailable { faceIDEnabled = false }
         startClock()
         rescheduleEventNotifications()
+        // Always refresh the App Group copy at launch. Without this, a widget
+        // added after an app update could keep showing the fallback placeholder
+        // until the user edits some app data.
+        syncWidgetSnapshot()
     }
 
     // MARK: - Persistence
@@ -119,6 +123,9 @@ final class LumiStore: ObservableObject {
             todaySessions: todayStat.sessions,
             todayFocusMinutes: todayStat.focusSeconds / 60
         )
+        let validIDs = Set(widgetEvents.map(\.id))
+        let pinnedEventIDs = Array((state.widgetEventIDs ?? []).map(\.uuidString).filter(validIDs.contains).prefix(5))
+        let preferredDefaultID = state.widgetFeaturedEventID?.uuidString.flatMap { validIDs.contains($0) ? $0 : nil }
         var snapshot: LumiWidgetSnapshot
         if let event = featuredEvent {
             let moment = LumiLogic.moment(for: event, at: now)
@@ -131,7 +138,9 @@ final class LumiStore: ObservableObject {
                 events: widgetEvents,
                 focus: focus,
                 stickyNote: state.stickyNote,
-                language: (state.settings.language ?? .zhHans).rawValue
+                language: (state.settings.language ?? .zhHans).rawValue,
+                pinnedEventIDs: pinnedEventIDs,
+                defaultEventID: preferredDefaultID
             )
         } else {
             snapshot = LumiWidgetSnapshot(
@@ -143,7 +152,9 @@ final class LumiStore: ObservableObject {
                 events: widgetEvents,
                 focus: focus,
                 stickyNote: state.stickyNote,
-                language: (state.settings.language ?? .zhHans).rawValue
+                language: (state.settings.language ?? .zhHans).rawValue,
+                pinnedEventIDs: pinnedEventIDs,
+                defaultEventID: preferredDefaultID
             )
         }
         LumiWidgetStore.save(snapshot)

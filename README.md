@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：1.5.17（照片全屏放大修复，build 31）
+> 版本：1.5.18（桌面小组件可在 App 内选日子，build 32）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,7 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+- **1.5.18 桌面小组件：在 App 里直接选要显示的日子**：设置 →「选择小组件显示的日子」新增独立选日页。「那一天」可设一个默认日子（横向小胶囊，不选则自动选最近未过的倒数日 / 纪念日）；「日子清单」可多选最多 5 个（中号显示前 3 个，大号前 5 个），选择会写入 AppState 与 App Group snapshot，widget provider 直接按选择的顺序显示；桌面长按单个组件 →「编辑小组件」的每实例配置仍然生效并优先于 App 默认值。App 启动时 `LumiStore` 会主动刷新一次 Widget snapshot（避免更新后未改数据时组件仍显示占位）。WidgetGuide 也有入口。
 - **1.5.17 照片双指捏合 / 双击放大修复**：`ZoomablePhotoScrollView` 原来只在 SwiftUI 的 `updateUIView` 里设置图片框和 `contentSize`；全屏 cover 首次布局时 bounds 可能还是 zero，之后 bounds 到位却没有再触发 `updateUIView`，导致 `UIImageView` 仍按原图像素尺寸摆放、UIScrollView 的缩放基本失效。新增 `ZoomingImageScrollView` 子类，在 UIKit 的 `layoutSubviews` 里拿到真实全屏尺寸后再把 zoom view 的 frame / contentSize / 居中 inset 配好；`updateUIView` 与布局回调共用同一套幂等初始化。`viewForZooming`、6× 最大缩放、双击 2.6× / 再双击归位、惯性拖动与边缘回弹保持不变。静态回归增加 UIKit 布局生命周期断言。
 - **1.5.16 全界面卡顿修复：秒针只更新时间，不再重绘所有页面**：旧实现把 `now` 放在全 App 共享的 `LumiStore` 上，每秒发布一次；任何用 `@EnvironmentObject` 观察 store 的视图都会失效，包括照片时间轴、日历、工具、设置等完全不看时间的页面。现在新建独立的 `LumiClock`（`@Published now`）并注入环境，`LumiStore.now` 退回普通只读快照。只有 8 个真正需要实时数字的小视图观察它：TodayGreeting、HeroCard、CheerBanner、MiniFocusCard、DaysCompactCard、EventCardView、FocusTimerCard、TopBar；`LumiStore.tick()` 只写独立 clock，不再触发全量视图刷新。另：事件卡片自己按 clock 计算 moment；倒数日 / 纪念日排序不再每秒重扫全列表；修复 `days.countdowns` 的 ScrollMemory key 被重复写到倒数日页、纪念日页缺 key 的问题。
 - **1.5.15 首页更安静：时钟在前，纪念日在下一张**：参考开源 Apple HIG 参考技能 `tzzs/apple-design-skill` 的视觉层级、分组、简单性与系统字体规则，重新排了 Today：顶部只保留小号问候与日期，`NowCard` 紧接一张更大的时钟卡，随后直接是当前主卡纪念日（`HeroCard`）；微光、更多小工具、照片时间轴、句子、热点、专注等退到首屏之后。时钟卡压缩成 4 层信息：顶部「此刻 + 联网校时」、52pt 主时间与大号秒数、88pt 模拟表盘 + 日期/校时状态、底部细分日进度；删除原来的双行宣传标题、副标题、重复状态徽章、百分比标签旁边多余文案和 64pt 小表盘。纪念日卡去掉飘浮太阳、同心圆和星光装饰，只留柔和渐变与数字，保留切换主卡 / 调整日子。原来的两个全宽工具按钮合并为纪念日下方两个 56pt 小胶囊按钮。

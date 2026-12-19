@@ -694,6 +694,10 @@ struct AppState: Codable, Equatable {
     var romanceShift: Int = 0
     var encourageShift: Int = 0
     var featuredEventID: UUID? = nil
+    /// Defaults chosen inside the app for the home-screen widgets. Individual
+    /// widget instances can still override these from the system widget editor.
+    var widgetEventIDs: [UUID]? = nil
+    var widgetFeaturedEventID: UUID? = nil
     var stickyNote: String? = nil
     var online = OnlineState()
     var photoNotes: [String: LumiPhotoNote]? = nil

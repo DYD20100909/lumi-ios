@@ -233,6 +233,13 @@ struct SettingsSheet: View {
                 toolRow(title: "可配置的小组件", subtitle: "那一天 · 日子清单 · 专注计时 · 锁屏与灵动岛", symbol: "square.grid.2x2.fill")
             }
             .buttonStyle(LumiPressStyle(scale: 0.985))
+            NavigationLink {
+                WidgetSelectionView()
+                    .environmentObject(store)
+            } label: {
+                toolRow(title: "选择小组件显示的日子", subtitle: "那一天默认哪一天 · 日子清单可多选", symbol: "checklist")
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
         }
         .lumiCard(corner: 24, padding: 18)
     }
@@ -444,7 +451,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.17 · 为 iOS 18 打造")
+                    Text("v1.5.18 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
