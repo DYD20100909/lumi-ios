@@ -120,6 +120,7 @@ struct RootView: View {
 
 struct TopBar: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
     @Environment(\.colorScheme) private var hostColorScheme
     @Binding var showSettings: Bool
     @State private var showAIChat = false
@@ -144,7 +145,7 @@ struct TopBar: View {
                 } label: {
                     HStack(spacing: 5) {
                         LiveDot(color: store.state.timer.mode.colors[0])
-                        Text(LumiLogic.clockString(store.currentRemaining))
+                        Text(LumiLogic.clockString(store.currentRemaining(at: clock.now)))
                             .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                     }

@@ -153,7 +153,6 @@ struct CountdownsView: View {
                         ForEach(sorted) { event in
                             EventCardView(
                                 event: event,
-                                moment: LumiLogic.moment(for: event, at: store.now),
                                 onEdit: { editorRoute = .edit(event) },
                                 onDelete: { pendingDelete = event }
                             )
@@ -166,7 +165,6 @@ struct CountdownsView: View {
             .padding(.bottom, 118)
         }
         .lumiScrollMemory("days.countdowns")
-        .lumiScrollMemory("days.anniversaries")
         .lumiScrollClock()
         .sheet(item: $editorRoute) { route in
             EventEditorSheet(route: route).environmentObject(store)
@@ -274,7 +272,6 @@ struct AnniversariesView: View {
                         ForEach(sorted) { event in
                             EventCardView(
                                 event: event,
-                                moment: LumiLogic.moment(for: event, at: store.now),
                                 onEdit: { editorRoute = .edit(event) },
                                 onDelete: { pendingDelete = event }
                             )
@@ -286,6 +283,7 @@ struct AnniversariesView: View {
             .padding(.top, 4)
             .padding(.bottom, 118)
         }
+        .lumiScrollMemory("days.anniversaries")
         .lumiScrollClock()
         .sheet(item: $editorRoute) { route in
             EventEditorSheet(route: route).environmentObject(store)
@@ -330,12 +328,14 @@ struct AnniversariesView: View {
 
 struct EventCardView: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
     @Environment(\.colorScheme) private var scheme
     @State private var detailOpen = false
     let event: DayEvent
-    let moment: Moment
     let onEdit: () -> Void
     let onDelete: () -> Void
+
+    private var moment: Moment { LumiLogic.moment(for: event, at: clock.now) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -525,7 +525,7 @@ struct EventCardView: View {
     private var countdownFraction: Double {
         let total = event.date.timeIntervalSince(event.createdAt)
         guard total > 0 else { return 0 }
-        return min(1, max(0, store.now.timeIntervalSince(event.createdAt) / total))
+        return min(1, max(0, clock.now.timeIntervalSince(event.createdAt) / total))
     }
 
     private var footerDate: String {

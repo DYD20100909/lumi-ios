@@ -27,6 +27,7 @@ struct FocusView: View {
 
 struct FocusTimerCard: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var modeSpace
     @State private var breathing = false
@@ -37,9 +38,12 @@ struct FocusTimerCard: View {
         let mode = timer.mode
         let running = timer.running
         let total = LumiLogic.duration(for: mode, settings: store.state.settings)
-        let paused = !running && store.currentRemaining < total
-        let now = store.clockNow
-        let finish = now.addingTimeInterval(store.currentRemaining)
+        let rawNow = clock.now
+        let remaining = store.currentRemaining(at: rawNow)
+        let progress = store.currentProgress(at: rawNow)
+        let paused = !running && remaining < total
+        let now = rawNow.addingTimeInterval(store.state.online.clockOffset)
+        let finish = now.addingTimeInterval(remaining)
 
         VStack(spacing: 14) {
             HStack(spacing: 6) {
@@ -95,7 +99,7 @@ struct FocusTimerCard: View {
                     .animation(.easeInOut(duration: 0.35), value: running)
                     .allowsHitTesting(false)
 
-                ProgressRing(progress: store.currentProgress, colors: mode.colors, lineWidth: 15)
+                ProgressRing(progress: progress, colors: mode.colors, lineWidth: 15)
                     .frame(width: 250, height: 250)
 
                 VStack(spacing: 5) {
@@ -103,12 +107,12 @@ struct FocusTimerCard: View {
                         .font(LumiTheme.font(size: 10, weight: .bold, design: .rounded))
                         .tracking(1.5)
                         .foregroundStyle(LumiTheme.secondaryLabel)
-                    Text(LumiLogic.clockString(store.currentRemaining))
+                    Text(LumiLogic.clockString(remaining))
                         .font(LumiTheme.font(size: 54, weight: .bold, design: .rounded))
                         .tracking(-1.6)
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
-                        .animation(.smooth(duration: 0.22), value: store.currentRemaining)
+                        .animation(.smooth(duration: 0.22), value: remaining)
                     HStack(spacing: 5) {
                         if running {
                             LiveDot(color: mode.colors[0])

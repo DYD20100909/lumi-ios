@@ -10,6 +10,7 @@ struct LumiApp: App {
             RootView()
                 .environmentObject(store)
                 .environmentObject(scrollMemory)
+                .environmentObject(store.clock)
         }
     }
 }

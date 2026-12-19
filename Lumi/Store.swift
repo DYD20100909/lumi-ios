@@ -23,7 +23,11 @@ final class LumiStore: ObservableObject {
             if !isLoading { save() }
         }
     }
-    @Published var now: Date = Date()
+    /// The live clock lives on its own ObservableObject (injected as a
+    /// separate environment object) so it can tick once a second without
+    /// invalidating every screen that observes LumiStore.
+    let clock = LumiClock()
+    var now: Date { clock.now }
     @Published var tab: LumiTab = .today
     @Published var daysSegment: LumiDaysSegment = .countdowns
     @Published var toast: ToastMessage?
@@ -156,11 +160,12 @@ final class LumiStore: ObservableObject {
 
     func tick() {
         let current = Date()
+        // Tick the isolated LumiClock object only. Views that don't show
+        // live seconds no longer invalidate when the second changes.
         // While Settings is covering the app, keep timers accurate without
-        // publishing a new `now` every second. That removes an avoidable
-        // SwiftUI invalidation storm from the most control-dense screen.
-        if !isUserScrolling, !isSettingsPresented, Int(current.timeIntervalSince1970) != Int(now.timeIntervalSince1970) {
-            now = current
+        // publishing new clock dates to the screens behind the sheet.
+        if !isUserScrolling, !isSettingsPresented, Int(current.timeIntervalSince1970) != Int(clock.now.timeIntervalSince1970) {
+            clock.now = current
         }
         if state.timer.running, let end = state.timer.endsAt, end <= current {
             finishTimer(at: current)
@@ -641,14 +646,22 @@ final class LumiStore: ObservableObject {
             .sorted { LumiLogic.moment(for: $0, at: now).sortDate < LumiLogic.moment(for: $1, at: now).sortDate }
     }
 
+    func currentRemaining(at date: Date) -> TimeInterval {
+        LumiLogic.remaining(timer: state.timer, settings: state.settings, at: date)
+    }
+
     var currentRemaining: TimeInterval {
-        LumiLogic.remaining(timer: state.timer, settings: state.settings, at: now)
+        currentRemaining(at: now)
+    }
+
+    func currentProgress(at date: Date) -> Double {
+        let total = state.timer.totalDuration > 0 ? state.timer.totalDuration : LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        guard total > 0 else { return 0 }
+        return min(1, max(0, 1 - currentRemaining(at: date) / total))
     }
 
     var currentProgress: Double {
-        let total = state.timer.totalDuration > 0 ? state.timer.totalDuration : LumiLogic.duration(for: state.timer.mode, settings: state.settings)
-        guard total > 0 else { return 0 }
-        return min(1, max(0, 1 - currentRemaining / total))
+        currentProgress(at: now)
     }
 
     var clockNow: Date {

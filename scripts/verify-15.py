@@ -157,11 +157,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.15</string>" in plist and "<string>29</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.15"' in project and 'CURRENT_PROJECT_VERSION: "29"' in project, "project.yml version/build is final")
-check("<string>1.5.15</string>" in widget_plist and "<string>29</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.16</string>" in plist and "<string>30</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.16"' in project and 'CURRENT_PROJECT_VERSION: "30"' in project, "project.yml version/build is final")
+check("<string>1.5.16</string>" in widget_plist and "<string>30</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.15" in all_swift, "about page displays final version")
+check("v1.5.16" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -214,8 +214,8 @@ home = today_source.split("LazyVStack(alignment: .leading, spacing: 16) {", 1)[1
 def home_pos(token: str) -> int:
     return home.find(token)
 check(
-    home_pos("greeting") >= 0
-    and home_pos("greeting") < home_pos("NowCard()") < home_pos("featuredHero") < home_pos("quickLinks") < home_pos("CheerBanner()"),
+    home_pos("TodayGreeting()") >= 0
+    and home_pos("TodayGreeting()") < home_pos("NowCard()") < home_pos("featuredHero") < home_pos("quickLinks") < home_pos("CheerBanner()"),
     "Today home order is greeting -> clock -> featured anniversary -> secondary content",
 )
 check("private var clockBackdrop" in today_source and "LumiTheme.font(size: 52" in today_source and "AnalogClock(date: date, paused: store.isSettingsPresented, size: 88)" in today_source, "NowCard uses larger digital time and an 88pt analog dial with a tinted backdrop")
@@ -223,7 +223,18 @@ check("var size: CGFloat = 64" in today_source and ".frame(width: size, height: 
 hero_block = today_source.split("private var heroBackdrop", 1)[1].split("private var eyebrow", 1)[0]
 check("SunOrb(" not in hero_block and "Circle().stroke" not in hero_block and "LinearGradient(" in hero_block, "featured HeroCard keeps only a calm gradient backdrop")
 check('quickLink(title: "更多小工具"' in today_source and 'quickLink(title: "照片时间轴"' in today_source and "private func quickLink" in today_source and "minHeight: 56" in today_source, "home shortcuts are compact 56pt two-up quick links below the hero")
-check('Text("把日子，过成")' not in today_source and "Text(LumiLogic.greeting(date))" in today_source and "NowCard()" not in today_source.split("private var greeting", 1)[1].split("private var featuredHero", 1)[0], "home greeting is compact and no longer embeds the clock")
+check('Text("把日子，过成")' not in today_source and "Text(LumiLogic.greeting(date))" in today_source and "private struct TodayGreeting: View" in today_source, "home greeting is compact and lives in its own isolated leaf")
+
+store_source = (APP / "Store.swift").read_text(encoding="utf-8")
+check("@Published var now" not in store_source and "let clock = LumiClock()" in store_source and "var now: Date { clock.now }" in store_source, "LumiStore no longer publishes a per-second date to every observer")
+check("        clock.now = current" in store_source and ".environmentObject(store.clock)" in all_swift, "only the isolated LumiClock ticks once per second and it is injected into the environment")
+clock_observer_count = all_swift.count("@EnvironmentObject private var clock: LumiClock")
+check(clock_observer_count == 8, f"only eight small time-dependent leaves subscribe to LumiClock (found {clock_observer_count})")
+check("struct TodayGreeting" in all_swift and "private struct TodayGreeting: View" in today_source and "TodayGreeting()" in today_source, "Today greeting is isolated in its own clock-observing leaf")
+check("private var moment: Moment { LumiLogic.moment(for: event, at: clock.now) }" in all_swift and "moment: LumiLogic.moment(for: event, at: store.now)" not in all_swift, "HeroCard and EventCardView compute their moment from the isolated clock")
+check("store.clockNow" not in all_swift, "no view reads the old store-wide live clock")
+plan_source = (APP / "PlanViews.swift").read_text(encoding="utf-8")
+check(plan_source.count('.lumiScrollMemory("days.countdowns")') == 1 and plan_source.count('.lumiScrollMemory("days.anniversaries")') == 1, "countdown and anniversary each own exactly one distinct scroll-memory key")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

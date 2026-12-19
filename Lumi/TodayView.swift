@@ -9,7 +9,7 @@ struct TodayView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                greeting
+                TodayGreeting()
                 NowCard()
                 featuredHero
                 quickLinks
@@ -46,30 +46,10 @@ struct TodayView: View {
         }
     }
 
-    private var greeting: some View {
-        let date = store.clockNow
-        return VStack(alignment: .leading, spacing: 4) {
-            Text(LumiLogic.greeting(date))
-                .font(LumiTheme.font(size: 28, weight: .bold, design: .rounded))
-                .tracking(-0.65)
-                .foregroundStyle(.primary)
-            HStack(spacing: 5) {
-                LiveDot()
-                Text(LumiLogic.cnDate(date, includeYear: true, includeWeekday: true))
-                    .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
-                    .tracking(0.15)
-                    .foregroundStyle(LumiTheme.secondaryLabel)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 2)
-    }
-
     @ViewBuilder private var featuredHero: some View {
         if let event = store.featuredEvent {
             HeroCard(
                 event: event,
-                moment: LumiLogic.moment(for: event, at: store.now),
                 onPick: { showingFeaturedPicker = true },
                 onEdit: { editorRoute = .edit(event) }
             )
@@ -120,6 +100,30 @@ struct TodayView: View {
         }
         .buttonStyle(LumiPressStyle(scale: 0.985))
         .accessibilityLabel(L10n(accessibility))
+    }
+}
+
+private struct TodayGreeting: View {
+    @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
+
+    var body: some View {
+        let date = clock.now.addingTimeInterval(store.state.online.clockOffset)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(LumiLogic.greeting(date))
+                .font(LumiTheme.font(size: 28, weight: .bold, design: .rounded))
+                .tracking(-0.65)
+                .foregroundStyle(.primary)
+            HStack(spacing: 5) {
+                LiveDot()
+                Text(LumiLogic.cnDate(date, includeYear: true, includeWeekday: true))
+                    .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
+                    .tracking(0.15)
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 2)
     }
 }
 
@@ -363,9 +367,10 @@ struct AnalogClock: View {
 
 struct CheerBanner: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
 
     var body: some View {
-        let text = store.cheer(at: store.clockNow)
+        let text = store.cheer(at: clock.now.addingTimeInterval(store.state.online.clockOffset))
         HStack(spacing: 9) {
             Image(systemName: "sparkles")
                 .font(LumiTheme.font(size: 14, weight: .semibold))
@@ -416,9 +421,11 @@ struct HeroCard: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.colorScheme) private var scheme
     let event: DayEvent
-    let moment: Moment
+    @EnvironmentObject private var clock: LumiClock
     let onPick: () -> Void
     let onEdit: () -> Void
+
+    private var moment: Moment { LumiLogic.moment(for: event, at: clock.now) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -969,14 +976,18 @@ struct HotRow: View {
 
 struct MiniFocusCard: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
 
     var body: some View {
         let mode = store.state.timer.mode
         let timer = store.state.timer
-        let paused = !timer.running && store.currentRemaining < LumiLogic.duration(for: mode, settings: store.state.settings)
+        let now = clock.now
+        let remaining = store.currentRemaining(at: now)
+        let progress = store.currentProgress(at: now)
+        let paused = !timer.running && remaining < LumiLogic.duration(for: mode, settings: store.state.settings)
         HStack(spacing: 13) {
             ZStack {
-                ProgressRing(progress: store.currentProgress, colors: mode.colors, lineWidth: 5, glow: false)
+                ProgressRing(progress: progress, colors: mode.colors, lineWidth: 5, glow: false)
                     .frame(width: 50, height: 50)
                 Image(systemName: mode.symbol)
                     .font(LumiTheme.font(size: 15, weight: .semibold))
@@ -986,7 +997,7 @@ struct MiniFocusCard: View {
                 Text(mode == .focus ? L10n("专注时间") : mode.kicker)
                     .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
-                Text(LumiLogic.clockString(store.currentRemaining))
+                Text(LumiLogic.clockString(remaining))
                     .font(LumiTheme.font(size: 23, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
@@ -1019,6 +1030,7 @@ struct MiniFocusCard: View {
 
 struct DaysCompactCard: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
     let events: [DayEvent]
     let onEdit: (DayEvent) -> Void
 
@@ -1058,7 +1070,7 @@ struct DaysCompactCard: View {
     }
 
     private func row(_ event: DayEvent) -> some View {
-        let moment = LumiLogic.moment(for: event, at: store.now)
+        let moment = LumiLogic.moment(for: event, at: clock.now)
         let right: String = {
             if moment.state == .anniversaryToday { return L10n("今天") }
             if moment.state == .passed { return moment.days > 0 ? L10nFormat("已过 %lld 天", moment.days) : L10n("已抵达") }
