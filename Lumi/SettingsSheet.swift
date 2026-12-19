@@ -1074,6 +1074,12 @@ struct ToolsTabView: View {
                 .navigationTitle("小工具")
                 .navigationBarTitleDisplayMode(.inline)
         }
+        // The glass tab bar floats over content; reserve its height so every
+        // tools page (Event Library, Milestones, Album...) can scroll its last
+        // row above the bar.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: 84).allowsHitTesting(false)
+        }
     }
 }
 

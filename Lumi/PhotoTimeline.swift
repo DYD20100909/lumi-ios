@@ -362,7 +362,7 @@ struct PhotoTimelineView: View {
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
-            .padding(.bottom, asTab ? 28 : 34)
+            .padding(.bottom, asTab ? 118 : 34)
         }
         .lumiScrollMemory(asTab ? "timeline" : nil, ready: didLoadTimeline)
         .background(LumiTheme.background.ignoresSafeArea())

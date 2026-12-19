@@ -45,12 +45,15 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                // Put the tab bar in the normal layout flow. It no longer
-                // overlays or obscures the last row of any page, and there is
-                // no leftover dark shelf between the bar and the Home Indicator.
+            }
+
+            // A translucent Liquid-Glass-style bar floats over the scrolling
+            // content. Its material extends through the home-indicator safe
+            // area, so whatever is behind it shows through blurred—there is
+            // no solid black shelf below the buttons.
+            VStack {
+                Spacer()
                 FloatingTabBar(namespace: tabNamespace)
-                    .padding(.top, 4)
-                    .padding(.bottom, 2)
             }
 
             if let toast = store.toast {
@@ -332,16 +335,17 @@ struct FloatingTabBar: View {
                 .accessibilityAddTraits(store.tab == tab ? .isSelected : [])
             }
         }
-        .padding(6)
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
         .animation(reduceMotion ? nil : LumiMotion.tab, value: store.tab)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8)
-        )
-        // No detached drop-shadow band below the glass bar; the hairline
-        // border already separates it from the page.
-        .padding(.horizontal, 18)
+        .background(.ultraThinMaterial, ignoresSafeAreaEdges: [.bottom, .horizontal])
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Color.white.opacity(0.20))
+                .frame(height: 0.6)
+                .ignoresSafeArea(edges: .horizontal)
+        }
     }
 }
 

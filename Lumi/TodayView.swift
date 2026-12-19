@@ -27,7 +27,7 @@ struct TodayView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 4)
-            .padding(.bottom, 28)
+            .padding(.bottom, 118)
         }
         .lumiScrollMemory("today")
         .scrollDismissesKeyboard(.interactively)
