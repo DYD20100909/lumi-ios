@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：1.5.23（build 37）
+> 版本：1.5.24（build 38）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,18 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 1.5.24（build 38）· 1,018 条 iOS 源码审计整改：3 个 P0 与首批 P1
+
+- **P0｜「那一天」可以直接选任意固定日期**：`LumiCountdownConfiguration` 新增按组件实例保存的日期来源（自动 / 已保存的日子 / 固定日期）、日期选择器 `fixedDate`、可选名称 `customTitle`（trim 后最多 30 字）、每年重复 `annual`、显示口径（自动 / 倒数 / 正数已过）。固定日期不需要先在日子里建记录，日期库为空也能显示；与 App 内的默认主卡选择互不覆盖。日期统一按本地日历日、`startOfDay` 比较，年度日期当天全天保持“今天”，不因过了存储时刻而提前滚到明年；未来纪念日显示“还有 N 天”，起始日统一显示“今天”。WidgetGuide 文案同步说明固定日期入口。
+- **P0｜重置真正清掉旧数据**：`resetAll()` 以 `save(creatingBackup: false)` 先写入全新的状态，不再把重置前状态复制成 `state.backup.json`；随后删除 `state.backup.json`、`state.before-import.json`、`state.corrupt-*`、全部本机照片副本，并清空聊天历史、未决 AI 确认、AI 模式与滚动记忆。写入失败时保持原数据并提示。重置弹窗现在明确列出会保留的锁屏密码、面容 ID 与 API Key。
+- **P0｜先落盘，再删照片**：删除日子、在 AI 工具里删除/替换日记照片时，先立即保存新状态，保存成功后才删除旧照片；编辑器保存失败会保留表单并提示。`LumiPhotoStore` 新增安全文件名白名单与目录边界校验，导入备份里的 `../` 路径无法越界读取或删除；另加 20 MB 大小限制、事件/日记 ID 唯一性、时长/轮数/统计范围与照片文件名验证。
+- **小组件 / 实时活动**：专注快照新增可兼容旧数据的 `paused`，暂停后小组件冻结剩余时间并显示“已暂停”，时间线在结束时刻追加过期 entry；实时活动/灵动岛的暂停、轮次、模式由 ContentState 的 language/mode/cycle 元数据重新本地化，不再持久化中文；动态岛 closure 显式返回 `DynamicIsland`。小组件语言兜底改为跟随设备，首次启动 App 也按 `Locale.preferredLanguages` 写入简中/繁中/英文。
+- **日期、通知与专注**：年度倒数日按日历日比较，纪念日从起始日当天开始全天算“今天”；通知文本走 `L10n`，开启时检查真实系统授权并在被拒时关闭开关、解释去系统设置；重排引入取消 + generation 串行化，避免旧 Task 幽灵通知；优先给每个快到期日子当天提醒，再用剩余 56 条预算加提前提醒；切换语言会重排本地化通知；暂停的专注卡改用本轮 `totalDuration`，改短下一轮时长不会把暂停态误判成空闲。
+- **隐私、密码与 AI**：换/清 DeepSeek Key 时自动清空旧聊天上下文，防旧会话发给新 Key；默认小光改为严格按 `event_id` 或唯一同名匹配，不再用第一个同名、也不从无效 ID 回退；AI 日期只接受严格 `YYYY-MM-DD` 与 `HH:MM`，纪念日不允许 `annual=true`；支持设备端语音识别时请求 `requiresOnDeviceRecognition`。锁屏密码是否启用以 Keychain 记录为准（修复仅 UserDefaults 残留导致永久锁死），连续 5 次失败后 30 秒起步的指数冷却（最长 300 秒）；App 进入 inactive 立刻显示不透明隐私遮层并上锁，保护切换器快照；启动不再自动请求第三方校时服务；关闭多窗口 Scene 支持，避免两个窗口写同一个 state。
+- **本地化与分发**：新增 `Lumi/Localization/*/InfoPlist.strings`（相册/麦克风/面容/语音说明）、`LumiWidgets/Localization/*/Localizable.strings`（AppIntent 名称、描述、参数与枚举三语）、App 与 Widget 两份 `PrivacyInfo.xcprivacy`（不跟踪、无收集数据、声明 UserDefaults 与文件时间访问原因）；App 内“关于”版本更新到 v1.5.24。
+- **验证**：`scripts/verify-15.py` **339 checks / 0 errors**，en 976 keys / zh-Hant 976 keys；GitHub Actions run `50485055324`（commit `80b1565`）**BUILD SUCCEEDED**，产物 App 与 Widget 均为 **1.5.24 / build 38**，IPA 3,635,714 bytes，SHA-256 `2A48BEC90F25BA0DC241ADF1DEBF5584BA11B59CDBF3313112CCDBB8FC95280B`；解包确认 PrivacyInfo、InfoPlist.strings、Widget Localizable.strings 均在包内，`UIApplicationSupportsMultipleScenes=false`。1.5.24 尚未安装到真机（当前电脑未检测到 iPhone）；上次真机安装为 1.5.23。
+- **范围说明**：这是 1,018 条静态源码审计（3 个 P0 / 228 个 P1 / 668 个 P2 / 119 个 P3）的第一批整改，关闭全部 3 个 P0 并处理了与之直接相关的一批 P1；未宣称 228 个 P1 或 1018 条全部完成。尚未做的代表性项：小光发送前上下文预览/分类开关、审批卡完整本地化与全文审核、事件色对比度、动态字体去 1.6× 硬帽、AI 写工具全面长度前置校验、文件加密透明化、XCTest/真机帧率与 VoiceOver 验收等。
 
 ### 1.5.23（build 37）· 纪念日主卡显示“已经多少天”
 
@@ -170,7 +182,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.23 源码已在 GitHub Actions macOS 15 / Xcode 16 编译通过（run `50467070161`，BUILD SUCCEEDED；App 与 Widget 均 1.5.23 / build 37；`verify-15.py` 297 checks）。此前的 1.5.22（run `50464773538`，296 checks）也已编译通过。**当前手机已安装的是 1.5.21 中间构建**：2026-12-19 16:02:55 通过 Sideloadly 完成（installations.db id 16 / ipa_id 14 / version 1.5.21 / failures 0 / MD5 4ef10f6c…）；1.5.22 与 1.5.23 尚未安装到真机。此前 1.5.20 在 15:22 安装（id 15），1.5.11–1.5.19 只编译未安装。
+1.5.24 源码已在 GitHub Actions macOS 15 / Xcode 16 编译通过（run `50485055324`，BUILD SUCCEEDED；App 与 Widget 均 1.5.24 / build 38；`verify-15.py` 339 checks / 0 errors）。1.5.23（run `50467070161`，297 checks）曾编译并已通过 Sideloadly 安装到真机（DB id 17 / 版本 1.5.23 / failures 0）；**1.5.24 在 2026-12-19 20:05 构建完成时电脑未检测到 iPhone，尚未覆盖安装**，连接手机后用 `D:\Sideloadly\Lumi-unsigned.ipa`（已换成 1.5.24）重新签名即可。此前 1.5.21（id 16）、1.5.20（id 15）等历史保留在交付报告。
 
 ---
 
