@@ -999,7 +999,9 @@ struct ZoomablePhotoScrollView: UIViewRepresentable {
 
         private func center(_ scrollView: UIScrollView) {
             let bounds = scrollView.bounds.size
-            let content = scrollView.contentSize
+            // During a zoom gesture the zoomed imageView is the source of
+            // truth; using contentSize can lag one layout pass behind it.
+            let content = imageView?.frame.size ?? scrollView.contentSize
             let horizontal = max((bounds.width - content.width) / 2, 0)
             let vertical = max((bounds.height - content.height) / 2, 0)
             scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)

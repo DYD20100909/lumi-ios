@@ -111,6 +111,7 @@ check("ZoomablePhotoScrollView" in all_swift and "maximumZoomScale = 6" in all_s
 check("UITapGestureRecognizer" in all_swift and "handleDoubleTap" in all_swift and "zoom(to:" in all_swift, "full-screen photo viewer double-tap zooms toward the tapped point")
 check("viewerItem = PhotoViewerItem(image: image)" in all_swift and "FullScreenPhotoViewer(image: item.image)" in all_swift, "photo detail opens the zoomable full-screen viewer")
 check("class ZoomingImageScrollView: UIScrollView" in all_swift and "override func layoutSubviews()" in all_swift and "scrollView.onLayout =" in all_swift and "coordinator.layoutIfNeeded(scrollView)" in all_swift, "zoom layout is configured from UIKit layoutSubviews after real bounds arrive")
+check("let content = imageView?.frame.size ?? scrollView.contentSize" in all_swift, "zoom centering uses the zoom view's current frame")
 check("PHAsset.fetchAssets" in all_swift and "requestImage" in all_swift, "timeline reads PHAsset library")
 check("LumiPhotoLibrary.image(for: assetID" in (APP / "PlanViews.swift").read_text(encoding="utf-8"), "new diary photo entries reference Photos assets")
 check("LumiPhotoStore.save" not in (APP / "PlanViews.swift").read_text(encoding="utf-8"), "new diary flow does not copy a second photo")
