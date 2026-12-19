@@ -93,7 +93,7 @@ struct CountdownsView: View {
                 editorRoute = .create(kind)
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 17, weight: .bold))
+                    .font(LumiTheme.font(size: 17, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 42, height: 42)
                     .background(Circle().fill(LumiTheme.accent))
@@ -123,7 +123,7 @@ struct AnniversariesView: View {
                         editorRoute = .create(.anniversary)
                     } label: {
                         Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .bold))
+                            .font(LumiTheme.font(size: 17, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 42, height: 42)
                             .background(Circle().fill(LumiTheme.accent))
@@ -214,9 +214,9 @@ struct EventCardView: View {
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
                     Image(systemName: event.kind.symbol)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(LumiTheme.font(size: 11, weight: .semibold))
                     Text(event.kind.title + (event.isSample ? " · 示例" : ""))
-                        .font(.system(size: 11, weight: .semibold, design: .rounded))
+                        .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                 }
                 .foregroundStyle(event.color.primary)
                 .padding(.horizontal, 10)
@@ -227,7 +227,7 @@ struct EventCardView: View {
 
                 Button(action: onEdit) {
                     Image(systemName: "square.and.pencil")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(LumiTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .frame(width: 34, height: 30)
                         .background(Circle().fill(LumiTheme.card.opacity(0.62)))
@@ -240,7 +240,7 @@ struct EventCardView: View {
                     Button(role: .destructive, action: onDelete) { Label("删除", systemImage: "trash") }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(LumiTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .frame(width: 34, height: 30)
                         .background(Circle().fill(LumiTheme.card.opacity(0.62)))
@@ -249,7 +249,7 @@ struct EventCardView: View {
             }
 
             Text(event.title)
-                .font(.system(size: 24, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                 .tracking(-0.4)
                 .foregroundStyle(.primary)
                 .lineLimit(2)
@@ -259,7 +259,7 @@ struct EventCardView: View {
 
             if !event.note.isEmpty {
                 Text(event.note)
-                    .font(.system(size: 12.5))
+                    .font(LumiTheme.font(size: 12.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -277,29 +277,29 @@ struct EventCardView: View {
             if moment.state == .passed {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(moment.days > 0 ? "已过" : "已抵达")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     if moment.days > 0 {
                         Text("\(moment.days)")
-                            .font(.system(size: 58, weight: .bold, design: .rounded))
+                            .font(LumiTheme.font(size: 58, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText(countsDown: true))
                         Text("天")
-                            .font(.system(size: 17, weight: .semibold, design: .rounded))
+                            .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     }
                 }
                 .foregroundStyle(LumiTheme.secondaryLabel)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(moment.days > 0 ? "还有" : "就在今天")
-                        .font(.system(size: 17, weight: .semibold, design: .rounded))
+                        .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     if moment.days > 0 {
                         Text("\(moment.days)")
-                            .font(.system(size: 58, weight: .bold, design: .rounded))
+                            .font(LumiTheme.font(size: 58, weight: .bold, design: .rounded))
                             .tracking(-1.4)
                             .monospacedDigit()
                             .contentTransition(.numericText(countsDown: true))
                         Text("天")
-                            .font(.system(size: 17, weight: .semibold, design: .rounded))
+                            .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     }
                 }
                 .foregroundStyle(event.color.primary)
@@ -313,28 +313,28 @@ struct EventCardView: View {
         } else {
             if moment.state == .anniversaryToday {
                 Text(moment.years > 0 ? "今天 · 第 \(moment.years) 周年" : "今天，故事开始的第一天")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(LumiTheme.font(size: 30, weight: .bold, design: .rounded))
                     .foregroundStyle(event.color.primary)
             } else if moment.state == .anniversaryNotStarted {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("还有").font(.system(size: 17, weight: .semibold, design: .rounded))
-                    Text("\(moment.days)").font(.system(size: 58, weight: .bold, design: .rounded)).monospacedDigit()
-                    Text("天开始").font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text("还有").font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
+                    Text("\(moment.days)").font(LumiTheme.font(size: 58, weight: .bold, design: .rounded)).monospacedDigit()
+                    Text("天开始").font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
                 .foregroundStyle(event.color.primary)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("已经走过").font(.system(size: 15, weight: .semibold, design: .rounded))
+                    Text("已经走过").font(LumiTheme.font(size: 15, weight: .semibold, design: .rounded))
                     Text("\(moment.elapsedDays)")
-                        .font(.system(size: 58, weight: .bold, design: .rounded))
+                        .font(LumiTheme.font(size: 58, weight: .bold, design: .rounded))
                         .tracking(-1.4)
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: false))
-                    Text("天").font(.system(size: 17, weight: .semibold, design: .rounded))
+                    Text("天").font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
                 .foregroundStyle(event.color.primary)
                 Text(moment.years > 0 ? "距离 \(moment.years) 周年，还有 \(moment.days) 天" : "距离第一个纪念日，还有 \(moment.days) 天")
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(LumiTheme.font(size: 12.5, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
         }
@@ -343,11 +343,11 @@ struct EventCardView: View {
     private func timeUnit(_ value: Int, _ label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
             Text(String(format: "%02d", value))
-                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 14, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText(countsDown: true))
             Text(label)
-                .font(.system(size: 10.5, weight: .medium))
+                .font(LumiTheme.font(size: 10.5, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
         }
     }
@@ -356,11 +356,11 @@ struct EventCardView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Label(footerDate, systemImage: "calendar")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(LumiTheme.font(size: 11, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer(minLength: 4)
                 Text(footerLabel)
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(event.color.primary)
             }
             if event.kind == .countdown && moment.state == .countdown {
@@ -458,23 +458,23 @@ struct EventEditorSheet: View {
                     .tint(LumiTheme.accent)
 
                     Text(kind == .countdown ? "给未来的某个日子，留一份期待。" : "记住一个起点，拾光帮你数着第几天。")
-                        .font(.system(size: 12))
+                        .font(LumiTheme.font(size: 12))
                         .foregroundStyle(LumiTheme.secondaryLabel)
 
                     VStack(alignment: .leading, spacing: 8) {
                         fieldLabel("名字")
                         TextField(kind == .countdown ? "比如：2027 · 新年" : "比如：与美好相遇", text: $title)
-                            .font(.system(size: 18, weight: .semibold, design: .rounded))
+                            .font(LumiTheme.font(size: 18, weight: .semibold, design: .rounded))
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .submitLabel(.done)
                         Divider().overlay(LumiTheme.stroke)
                         HStack(spacing: 8) {
                             Image(systemName: "calendar")
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(LumiTheme.font(size: 14, weight: .semibold))
                                 .foregroundStyle(LumiTheme.accent)
                             Text("日期与时间")
-                                .font(.system(size: 14, weight: .medium))
+                                .font(LumiTheme.font(size: 14, weight: .medium))
                             Spacer(minLength: 4)
                             DatePicker("", selection: $date, displayedComponents: [.date, .hourAndMinute])
                                 .labelsHidden()
@@ -498,7 +498,7 @@ struct EventEditorSheet: View {
                                             .frame(width: 34, height: 34)
                                         if color == swatch {
                                             Image(systemName: "checkmark")
-                                                .font(.system(size: 12, weight: .bold))
+                                                .font(LumiTheme.font(size: 12, weight: .bold))
                                                 .foregroundStyle(.white)
                                                 .shadow(color: .black.opacity(0.25), radius: 2)
                                         }
@@ -516,7 +516,7 @@ struct EventEditorSheet: View {
                             }
                         }
                         Text("已选：\(color.name)")
-                            .font(.system(size: 11, weight: .medium))
+                            .font(LumiTheme.font(size: 11, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                     .padding(16)
@@ -527,21 +527,21 @@ struct EventEditorSheet: View {
                             fieldLabel("备注（可选）")
                             Spacer()
                             Text("\(note.count)/180")
-                                .font(.system(size: 10, weight: .medium))
+                                .font(LumiTheme.font(size: 10, weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                         }
                         ZStack(alignment: .topLeading) {
                             if note.isEmpty {
                                 Text("写下一点想记住的细节…")
-                                    .font(.system(size: 14))
+                                    .font(LumiTheme.font(size: 14))
                                     .foregroundStyle(LumiTheme.tertiaryLabel)
                                     .padding(.top, 8)
                                     .padding(.leading, 5)
                                     .allowsHitTesting(false)
                             }
                             TextEditor(text: $note)
-                                .font(.system(size: 14))
+                                .font(LumiTheme.font(size: 14))
                                 .frame(minHeight: 78, maxHeight: 112)
                                 .scrollContentBackground(.hidden)
                                 .background(Color.clear)
@@ -552,7 +552,7 @@ struct EventEditorSheet: View {
 
                     if let errorText {
                         Label(errorText, systemImage: "exclamationmark.circle.fill")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(LumiTheme.font(size: 12, weight: .medium))
                             .foregroundStyle(Color.red)
                             .transition(.opacity.combined(with: .offset(y: -3)))
                     }
@@ -606,7 +606,7 @@ struct EventEditorSheet: View {
 
     private func fieldLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold, design: .rounded))
+            .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
             .tracking(0.6)
             .foregroundStyle(LumiTheme.secondaryLabel)
     }
@@ -689,24 +689,24 @@ struct FeaturedPickerSheet: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: event?.kind.symbol ?? "wand.and.stars")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(LumiTheme.font(size: 15, weight: .semibold))
                     .foregroundStyle(tint)
                     .frame(width: 38, height: 38)
                     .background(Circle().fill(tint.opacity(0.13)))
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(event?.title ?? "自动挑选")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(LumiTheme.font(size: 15, weight: .semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(event == nil ? "展示最近的一个值得期待的日子" : "\(event?.kind.title ?? "") · \(relativeDate(event))")
-                        .font(.system(size: 11.5))
+                        .font(LumiTheme.font(size: 11.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 6)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(LumiTheme.font(size: 20, weight: .semibold))
                     .foregroundStyle(selected ? LumiTheme.accent : LumiTheme.tertiaryLabel)
             }
             .padding(.horizontal, 12)

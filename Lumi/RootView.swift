@@ -26,11 +26,9 @@ struct RootView: View {
                             FocusView()
                         }
                     }
-                    .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                .animation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.22), value: store.tab)
             }
 
             VStack {
@@ -55,10 +53,10 @@ struct RootView: View {
                     VStack(spacing: 14) {
                         BrandTile(size: 78)
                         Text("拾光 Lumi")
-                            .font(.system(size: 25, weight: .bold, design: .rounded))
+                            .font(LumiTheme.font(size: 25, weight: .bold, design: .rounded))
                             .foregroundStyle(.primary)
                         Text("把日子，过成闪闪发光的纪念。")
-                            .font(.system(size: 13, weight: .medium))
+                            .font(LumiTheme.font(size: 13, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                 }
@@ -69,6 +67,7 @@ struct RootView: View {
         }
         .preferredColorScheme(store.state.settings.appearance.colorScheme)
         .tint(LumiTheme.accent)
+        .environment(\.locale, Locale(identifier: "zh-Hans"))
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
                 .environmentObject(store)
@@ -97,10 +96,10 @@ struct TopBar: View {
             BrandTile(size: 31)
             VStack(alignment: .leading, spacing: 0) {
                 Text("拾光")
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .font(LumiTheme.font(size: 17, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
                 Text("LUMI")
-                    .font(.system(size: 8, weight: .bold, design: .rounded))
+                    .font(LumiTheme.font(size: 8, weight: .bold, design: .rounded))
                     .tracking(2.0)
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
@@ -113,7 +112,7 @@ struct TopBar: View {
                     HStack(spacing: 5) {
                         LiveDot(color: store.state.timer.mode.colors[0])
                         Text(LumiLogic.clockString(store.currentRemaining))
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
+                            .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
                             .monospacedDigit()
                     }
                     .foregroundStyle(store.state.timer.mode.colors[0])
@@ -141,7 +140,7 @@ struct TopBar: View {
                 }
             } label: {
                 Image(systemName: store.state.settings.appearance.symbol)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(LumiTheme.font(size: 15, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(LumiTheme.card.opacity(0.86)))
@@ -155,7 +154,7 @@ struct TopBar: View {
                 showSettings = true
             } label: {
                 Image(systemName: "gearshape")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(LumiTheme.font(size: 16, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(LumiTheme.card.opacity(0.86)))
@@ -179,16 +178,13 @@ struct FloatingTabBar: View {
         HStack(spacing: 2) {
             ForEach(LumiTab.allCases) { tab in
                 Button {
-                    withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.32, extraBounce: 0.03)) {
-                        store.select(tab)
-                    }
+                    store.select(tab)
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: tab.symbol)
-                            .font(.system(size: 18, weight: .semibold))
-                            .symbolEffect(.bounce, value: reduceMotion ? false : store.tab == tab)
+                            .font(LumiTheme.font(size: 18, weight: .semibold))
                         Text(tab.title)
-                            .font(.system(size: 10, weight: .semibold, design: .rounded))
+                            .font(LumiTheme.font(size: 10, weight: .semibold, design: .rounded))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
@@ -208,6 +204,7 @@ struct FloatingTabBar: View {
             }
         }
         .padding(6)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: store.tab)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -224,9 +221,9 @@ struct ToastView: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: toast.isError ? "exclamationmark.triangle.fill" : toast.symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(LumiTheme.font(size: 14, weight: .semibold))
             Text(toast.text)
-                .font(.system(size: 13, weight: .medium))
+                .font(LumiTheme.font(size: 13, weight: .medium))
                 .multilineTextAlignment(.leading)
                 .lineLimit(3)
         }

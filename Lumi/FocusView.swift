@@ -43,14 +43,14 @@ struct FocusTimerCard: View {
         VStack(spacing: 14) {
             HStack(spacing: 6) {
                 Image(systemName: mode.symbol)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(LumiTheme.font(size: 13, weight: .semibold))
                     .foregroundStyle(mode.colors[0])
                 Text(mode.kicker)
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer()
                 Text("\(timer.cycleDone) / \(store.state.settings.cycles) 轮")
-                    .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                    .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .monospacedDigit()
             }
@@ -58,7 +58,7 @@ struct FocusTimerCard: View {
             modeSwitcher
             if running {
                 Text("计时进行中，先暂停或重置后再切换模式")
-                    .font(.system(size: 10, weight: .medium))
+                    .font(LumiTheme.font(size: 10, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .transition(.opacity)
             }
@@ -76,7 +76,7 @@ struct FocusTimerCard: View {
                         .monospacedDigit()
                 }
             }
-            .font(.system(size: 10.5, weight: .medium))
+            .font(LumiTheme.font(size: 10.5, weight: .medium))
             .foregroundStyle(LumiTheme.secondaryLabel)
 
             ZStack {
@@ -99,11 +99,11 @@ struct FocusTimerCard: View {
 
                 VStack(spacing: 5) {
                     Text(mode == .focus ? "专 注" : mode.title)
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .font(LumiTheme.font(size: 10, weight: .bold, design: .rounded))
                         .tracking(1.5)
                         .foregroundStyle(LumiTheme.secondaryLabel)
                     Text(LumiLogic.clockString(store.currentRemaining))
-                        .font(.system(size: 54, weight: .bold, design: .rounded))
+                        .font(LumiTheme.font(size: 54, weight: .bold, design: .rounded))
                         .tracking(-1.6)
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
@@ -113,13 +113,13 @@ struct FocusTimerCard: View {
                             LiveDot(color: mode.colors[0])
                             Text(mode.runningTitle)
                         } else if paused {
-                            Image(systemName: "pause.fill").font(.system(size: 8, weight: .bold))
+                            Image(systemName: "pause.fill").font(LumiTheme.font(size: 8, weight: .bold))
                             Text("已暂停 · 轻轻继续")
                         } else {
                             Text("准备好了吗")
                         }
                     }
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(running ? mode.colors[0] : LumiTheme.secondaryLabel)
                 }
             }
@@ -133,7 +133,7 @@ struct FocusTimerCard: View {
                     store.resetTimer()
                 } label: {
                     Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(LumiTheme.font(size: 15, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 46, height: 46)
                         .background(Circle().fill(LumiTheme.card.opacity(0.76)))
@@ -153,7 +153,7 @@ struct FocusTimerCard: View {
                     store.skipTimer()
                 } label: {
                     Image(systemName: "forward.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(LumiTheme.font(size: 14, weight: .semibold))
                         .foregroundStyle(.primary)
                         .frame(width: 46, height: 46)
                         .background(Circle().fill(LumiTheme.card.opacity(0.76)))
@@ -166,7 +166,7 @@ struct FocusTimerCard: View {
             cycleDots(mode: mode, timer: timer)
 
             Text(mode.note)
-                .font(.system(size: 12))
+                .font(LumiTheme.font(size: 12))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -186,7 +186,7 @@ struct FocusTimerCard: View {
                     store.setMode(mode)
                 } label: {
                     Text(mode.title)
-                        .font(.system(size: 12.5, weight: .semibold, design: .rounded))
+                        .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(selected ? Color.primary : LumiTheme.secondaryLabel)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 9)
@@ -220,7 +220,7 @@ struct FocusTimerCard: View {
                     .animation(.snappy(duration: 0.28, extraBounce: 0.02), value: timer.cycleDone)
             }
             Text("已完成 \(timer.cycleDone) 个专注")
-                .font(.system(size: 10, weight: .medium))
+                .font(LumiTheme.font(size: 10, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .padding(.leading, 3)
         }
@@ -256,23 +256,23 @@ struct FocusStatsCard: View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
                 Text("专注记录")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
                 Spacer()
                 Text("近 7 天")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(LumiTheme.font(size: 11, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(todayMinutes)")
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(LumiTheme.font(size: 32, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Text("今日专注（分钟）")
-                    .font(.system(size: 11))
+                    .font(LumiTheme.font(size: 11))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer(minLength: 4)
                 Text("本周 \(weekMinutes) 分钟")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(LumiTheme.font(size: 11, weight: .semibold))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .monospacedDigit()
             }
@@ -280,7 +280,7 @@ struct FocusStatsCard: View {
                 ForEach(bars) { bar in
                     VStack(spacing: 5) {
                         Text("\(bar.minutes)")
-                            .font(.system(size: 9, weight: .medium))
+                            .font(LumiTheme.font(size: 9, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                             .monospacedDigit()
                             .opacity(bar.minutes > 0 ? 1 : 0)
@@ -296,7 +296,7 @@ struct FocusStatsCard: View {
                             .frame(width: 16, height: max(5, CGFloat(bar.minutes) / CGFloat(maximum) * 56))
                             .animation(.smooth(duration: 0.36), value: bar.minutes)
                         Text(bar.label)
-                            .font(.system(size: 10, weight: bar.isToday ? .bold : .medium, design: .rounded))
+                            .font(LumiTheme.font(size: 10, weight: bar.isToday ? .bold : .medium, design: .rounded))
                             .foregroundStyle(bar.isToday ? LumiTheme.accent : LumiTheme.secondaryLabel)
                     }
                     .frame(maxWidth: .infinity)
@@ -328,12 +328,12 @@ struct FocusSettingsCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label("专注与休息", systemImage: "slider.horizontal.3")
-                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .font(LumiTheme.font(size: 16, weight: .semibold, design: .rounded))
                 Spacer()
                 Button("恢复默认") {
                     store.resetDurations()
                 }
-                .font(.system(size: 11, weight: .semibold))
+                .font(LumiTheme.font(size: 11, weight: .semibold))
                 .foregroundStyle(LumiTheme.accent)
                 .buttonStyle(LumiPressStyle())
             }
@@ -352,7 +352,7 @@ struct FocusSettingsCard: View {
             toggleRow("完成通知", subtitle: "App 在后台时，也会按时提醒你。", isOn: settings.notifications, key: .notifications)
 
             Text("时长会在下一轮生效；计时进行中，可以先暂停或重置再调整。")
-                .font(.system(size: 10.5))
+                .font(LumiTheme.font(size: 10.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -362,13 +362,13 @@ struct FocusSettingsCard: View {
     private func durationRow(_ title: String, value: Int, unit: String, kind: DurationAdjustment, minimum: Int, maximum: Int) -> some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 14, weight: .medium))
+                .font(LumiTheme.font(size: 14, weight: .medium))
             Spacer(minLength: 6)
             Button {
                 store.adjustDuration(kind, by: -1)
             } label: {
                 Image(systemName: "minus")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(LumiTheme.font(size: 11, weight: .bold))
                     .frame(width: 30, height: 30)
                     .background(Circle().fill(LumiTheme.raised.opacity(0.86)))
             }
@@ -378,13 +378,13 @@ struct FocusSettingsCard: View {
             .accessibilityLabel("减少\(title)")
 
             Text("\(value)")
-                .font(.system(size: 15, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .frame(minWidth: 30)
                 .contentTransition(.numericText(countsDown: false))
 
             Text(unit)
-                .font(.system(size: 11))
+                .font(LumiTheme.font(size: 11))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .frame(width: 28, alignment: .leading)
 
@@ -392,7 +392,7 @@ struct FocusSettingsCard: View {
                 store.adjustDuration(kind, by: 1)
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(LumiTheme.font(size: 11, weight: .bold))
                     .frame(width: 30, height: 30)
                     .background(Circle().fill(LumiTheme.raised.opacity(0.86)))
             }
@@ -410,9 +410,9 @@ struct FocusSettingsCard: View {
         )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(LumiTheme.font(size: 14, weight: .medium))
                 Text(subtitle)
-                    .font(.system(size: 10.5))
+                    .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }

@@ -46,6 +46,38 @@ enum LumiTheme {
         return Color(red: min(1, value.r * 0.67 + 0.19), green: min(1, value.g * 0.70 + 0.16), blue: min(1, value.b * 0.67 + 0.25))
     }
 
+    static let fontDefaultsKey = "LumiFontChoice"
+
+    static func setFontChoice(_ choice: LumiFontChoice) {
+        UserDefaults.standard.set(choice.rawValue, forKey: fontDefaultsKey)
+    }
+
+    static var fontChoice: LumiFontChoice {
+        LumiFontChoice(rawValue: UserDefaults.standard.string(forKey: fontDefaultsKey) ?? "") ?? .system
+    }
+
+    /// All UI text goes through this helper so the Settings > Font picker can
+    /// switch between readable Chinese typefaces without rewriting every view.
+    static func font(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default, choice: LumiFontChoice? = nil) -> Font {
+        let selected = choice ?? fontChoice
+        if selected == .rounded {
+            return .system(size: size, weight: weight, design: .rounded)
+        }
+        guard let keyword = selected.familyKeyword else {
+            return .system(size: size, weight: weight, design: design)
+        }
+        let families = UIFont.familyNames.filter { $0.localizedCaseInsensitiveContains(keyword) }
+        for family in families {
+            let names = UIFont.fontNames(forFamilyName: family)
+            if let name = names.first(where: { $0.localizedCaseInsensitiveContains("Regular") }) ?? names.first(where: { !$0.localizedCaseInsensitiveContains("Bold") && !$0.localizedCaseInsensitiveContains("Black") }) ?? names.first {
+                return .custom(name, size: size).weight(weight)
+            }
+        }
+        // The chosen face is not installed on this iPhone: fall through to the
+        // readable system face instead of showing blank glyphs.
+        return .system(size: size, weight: weight, design: design)
+    }
+
     static let background = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.055, green: 0.058, blue: 0.074, alpha: 1)
@@ -85,9 +117,9 @@ enum LumiTheme {
     static let secondaryLabel = Color(uiColor: .secondaryLabel)
     static let tertiaryLabel = Color(uiColor: .tertiaryLabel)
 
-    static let displayFont = Font.system(size: 36, weight: .bold, design: .rounded)
-    static let sectionFont = Font.system(size: 20, weight: .bold, design: .rounded)
-    static let cardTitleFont = Font.system(size: 21, weight: .semibold, design: .rounded)
+    static let displayFont = LumiTheme.font(size: 36, weight: .bold, design: .rounded)
+    static let sectionFont = LumiTheme.font(size: 20, weight: .bold, design: .rounded)
+    static let cardTitleFont = LumiTheme.font(size: 21, weight: .semibold, design: .rounded)
 
     static func tint(_ color: LumiColor) -> LinearGradient {
         LinearGradient(colors: color.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -199,7 +231,7 @@ struct LumiPrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 15, weight: .semibold, design: .rounded))
+            .font(LumiTheme.font(size: 15, weight: .semibold, design: .rounded))
             .foregroundStyle(.white)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, 20)
@@ -226,7 +258,7 @@ struct LumiSecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 14, weight: .semibold, design: .rounded))
+            .font(LumiTheme.font(size: 14, weight: .semibold, design: .rounded))
             .foregroundStyle(.primary)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .padding(.horizontal, 16)
@@ -252,7 +284,7 @@ struct LumiIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: size * 0.42, weight: .semibold))
+                .font(LumiTheme.font(size: size * 0.42, weight: .semibold))
                 .foregroundStyle(tint ?? Color.primary)
                 .frame(width: size, height: size)
                 .background(Circle().fill(LumiTheme.card.opacity(0.86)))
@@ -313,7 +345,7 @@ struct BrandTile: View {
             RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
                 .fill(LinearGradient(colors: [Color(red: 0.87, green: 0.43, blue: 0.54), Color(red: 0.91, green: 0.60, blue: 0.50), Color(red: 0.95, green: 0.77, blue: 0.57)], startPoint: .topLeading, endPoint: .bottomTrailing))
             Image(systemName: "heart.fill")
-                .font(.system(size: size * 0.43, weight: .semibold))
+                .font(LumiTheme.font(size: size * 0.43, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.96))
                 .overlay(alignment: .trailing) {
                     Capsule().fill(.white).frame(width: 2, height: size * 0.19).offset(x: 1, y: -size * 0.01)
@@ -370,7 +402,7 @@ struct SectionTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(kicker.uppercased())
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(1.7)
                 .foregroundStyle(LumiTheme.accent)
             Text(title)
@@ -378,7 +410,7 @@ struct SectionTitle: View {
                 .tracking(-1.2)
                 .foregroundStyle(.primary)
             Text(subtitle)
-                .font(.system(size: 14, weight: .regular))
+                .font(LumiTheme.font(size: 14, weight: .regular))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -399,14 +431,14 @@ struct EmptyStateView<Action: View>: View {
                     .fill(LinearGradient(colors: [LumiTheme.accent.opacity(0.25), LumiTheme.accentWarm.opacity(0.25)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: 84, height: 84)
                 Image(systemName: symbol)
-                    .font(.system(size: 32, weight: .medium))
+                    .font(LumiTheme.font(size: 32, weight: .medium))
                     .foregroundStyle(LumiTheme.accent)
             }
             Text(title)
-                .font(.system(size: 21, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 21, weight: .bold, design: .rounded))
                 .multilineTextAlignment(.center)
             Text(message)
-                .font(.system(size: 14))
+                .font(LumiTheme.font(size: 14))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

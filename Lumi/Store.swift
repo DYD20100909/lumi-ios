@@ -15,6 +15,7 @@ final class LumiStore: ObservableObject {
     @Published var state: AppState {
         didSet {
             LumiTheme.setAccentHex(state.settings.accentHex ?? "")
+            LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
             if !isLoading { save() }
         }
     }
@@ -51,6 +52,7 @@ final class LumiStore: ObservableObject {
             save()
         }
         LumiTheme.setAccentHex(state.settings.accentHex ?? "")
+        LumiTheme.setFontChoice(state.settings.fontChoice ?? .system)
         startClock()
     }
 
@@ -115,6 +117,12 @@ final class LumiStore: ObservableObject {
         let normalized = hex.flatMap { LumiTheme.parseHex($0) == nil ? nil : $0.uppercased() }
         LumiTheme.setAccentHex(normalized ?? "")
         state.settings.accentHex = normalized
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func setFontChoice(_ choice: LumiFontChoice) {
+        LumiTheme.setFontChoice(choice)
+        state.settings.fontChoice = choice
         if state.settings.haptics { LumiFeedback.selection() }
     }
 

@@ -163,6 +163,33 @@ enum LumiAppearance: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum LumiFontChoice: String, Codable, CaseIterable, Identifiable {
+    case system, rounded, songti, kaiti, yuanti, heiti
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: return "系统"
+        case .rounded: return "圆润"
+        case .songti: return "宋体"
+        case .kaiti: return "楷体"
+        case .yuanti: return "圆体"
+        case .heiti: return "黑体"
+        }
+    }
+
+    var familyKeyword: String? {
+        switch self {
+        case .system, .rounded: return nil
+        case .songti: return "Songti"
+        case .kaiti: return "Kaiti"
+        case .yuanti: return "Yuanti"
+        case .heiti: return "Heiti"
+        }
+    }
+}
+
 struct LumiSettings: Codable, Equatable {
     var focusMinutes: Int = 25
     var shortMinutes: Int = 5
@@ -175,6 +202,7 @@ struct LumiSettings: Codable, Equatable {
     var appearance: LumiAppearance = .system
     var hotEnabled: Bool = false
     var accentHex: String? = nil
+    var fontChoice: LumiFontChoice? = nil
 }
 
 struct OnlineQuote: Codable, Equatable {

@@ -56,12 +56,12 @@ struct SettingsSheet: View {
             .pickerStyle(.segmented)
             .tint(LumiTheme.accent)
             Text("跟随系统会在浅色与深色之间自动切换；也可以随时固定一种喜欢的模样。")
-                .font(.system(size: 11.5))
+                .font(LumiTheme.font(size: 11.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Divider().overlay(LumiTheme.stroke)
             Text("强调色")
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
             HStack(spacing: 6) {
@@ -76,7 +76,7 @@ struct SettingsSheet: View {
                                 .frame(width: 30, height: 30)
                             if selected {
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(LumiTheme.font(size: 11, weight: .bold))
                                     .foregroundStyle(.white)
                                     .shadow(color: .black.opacity(0.25), radius: 2)
                             }
@@ -97,10 +97,45 @@ struct SettingsSheet: View {
                 ),
                 supportsOpacity: false
             )
-            .font(.system(size: 13, weight: .medium))
+            .font(LumiTheme.font(size: 13, weight: .medium))
             .tint(LumiTheme.accent)
             Text("底色会跟随浅色 / 深色自动适配；你选的颜色会用在按钮、进度环、专注光和今日热点上。")
-                .font(.system(size: 10.5))
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider().overlay(LumiTheme.stroke)
+            Text("界面字体")
+                .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
+                .tracking(0.6)
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(LumiFontChoice.allCases) { choice in
+                        let selected = (store.state.settings.fontChoice ?? .system) == choice
+                        Button {
+                            store.setFontChoice(choice)
+                        } label: {
+                            VStack(spacing: 2) {
+                                Text(choice.title)
+                                    .font(LumiTheme.font(size: 16, weight: .semibold, choice: choice))
+                                Text("拾光 日子")
+                                    .font(LumiTheme.font(size: 9.5, choice: choice))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                            .foregroundStyle(selected ? LumiTheme.accent : Color.primary)
+                            .padding(.horizontal, 12)
+                            .frame(minWidth: 68, minHeight: 50)
+                            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accent.opacity(0.12) : LumiTheme.raised.opacity(0.65)))
+                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(selected ? LumiTheme.accent.opacity(0.55) : Color.clear, lineWidth: 1.4))
+                        }
+                        .buttonStyle(LumiPressStyle(scale: 0.94))
+                        .accessibilityLabel("界面字体：\(choice.title)\(selected ? "，已选中" : "")")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            Text("宋体、楷体等字体来自系统字体库；机身上没有的字体自动回退到系统字体，不会出现方框。")
+                .font(LumiTheme.font(size: 10.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -125,9 +160,9 @@ struct SettingsSheet: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("触感反馈")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(LumiTheme.font(size: 14, weight: .medium))
                     Text("选择、完成、保存时，用细腻的触感回应你。")
-                        .font(.system(size: 10.5))
+                        .font(LumiTheme.font(size: 10.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
@@ -140,7 +175,7 @@ struct SettingsSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionLabel("数据与备份", symbol: "externaldrive.fill")
             Text("你的日子、专注记录和设置只保存在这台 iPhone 上。导出一份备份，可以把这段拾光好好留住。")
-                .font(.system(size: 12.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             if let url = store.exportFileURL() {
@@ -150,10 +185,10 @@ struct SettingsSheet: View {
                         Text("导出备份")
                         Spacer()
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(LumiTheme.font(size: 11, weight: .semibold))
                             .foregroundStyle(LumiTheme.tertiaryLabel)
                     }
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(LumiTheme.font(size: 14, weight: .semibold))
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 14)
                     .frame(height: 46)
@@ -169,7 +204,7 @@ struct SettingsSheet: View {
                     Text("重置所有数据")
                     Spacer()
                 }
-                .font(.system(size: 14, weight: .semibold))
+                .font(LumiTheme.font(size: 14, weight: .semibold))
                 .foregroundStyle(Color.red)
                 .padding(.horizontal, 14)
                 .frame(height: 46)
@@ -183,15 +218,15 @@ struct SettingsSheet: View {
     private var onlineCard: some View {
         HStack(alignment: .top, spacing: 11) {
             Image(systemName: "globe")
-                .font(.system(size: 15, weight: .semibold))
+                .font(LumiTheme.font(size: 15, weight: .semibold))
                 .foregroundStyle(LumiTheme.accent)
                 .frame(width: 32, height: 32)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 4) {
                 Text("关于联网功能")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(LumiTheme.font(size: 12, weight: .semibold))
                 Text("「今日热点」默认关闭，开启后每 30 分钟从 60s API 读取微博热搜并过滤明显负面词；「联网拾句」从 Hitokoto 取一句诗词；「联网校时」访问 timeapi.io 校准此刻时钟。只发送通用请求，不携带你的日子、专注记录或账号信息。")
-                    .font(.system(size: 11.5))
+                    .font(LumiTheme.font(size: 11.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -201,9 +236,9 @@ struct SettingsSheet: View {
                 )) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("今日热点（微博热搜）")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(LumiTheme.font(size: 12, weight: .medium))
                         Text(store.state.settings.hotEnabled ? "已开启 · 可在今天页查看" : "默认关闭 · 需要时再开启")
-                            .font(.system(size: 10.5))
+                            .font(LumiTheme.font(size: 10.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                 }
@@ -220,15 +255,15 @@ struct SettingsSheet: View {
                 BrandTile(size: 46)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
                     Text("v1.3.0 · 为 iOS 18 打造")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
                 Spacer()
             }
             Text("记下想见的未来，也珍惜正在发生的今天。愿你珍惜每一个值得记住的日子。")
-                .font(.system(size: 12.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -238,10 +273,10 @@ struct SettingsSheet: View {
     private func sectionLabel(_ title: String, symbol: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
+                .font(LumiTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(LumiTheme.accent)
             Text(title)
-                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
         }
