@@ -266,6 +266,7 @@ struct AnniversariesView: View {
 struct EventCardView: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.colorScheme) private var scheme
+    @State private var detailOpen = false
     let event: DayEvent
     let moment: Moment
     let onEdit: () -> Void
@@ -327,10 +328,26 @@ struct EventCardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if let entries = event.entries, !entries.isEmpty {
+                Button {
+                    detailOpen = true
+                } label: {
+                    Label("查看照片与日记 · \(entries.count)", systemImage: "photo.on.rectangle")
+                        .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                        .foregroundStyle(event.color.primary)
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.96))
+            }
+
             footer
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .onTapGesture { detailOpen = true }
         .lumiTintedCard([event.color.primary, event.color.secondary], corner: 26, padding: 18)
+        .sheet(isPresented: $detailOpen) {
+            EventDetailSheet(eventID: event.id).environmentObject(store)
+        }
     }
 
     @ViewBuilder
@@ -483,6 +500,7 @@ struct EventEditorSheet: View {
     @State private var note: String
     @State private var category: LumiEventCategory
     @State private var strongReminder: Bool
+    @State private var annual: Bool
     @State private var errorText: String?
     @State private var entries: [DiaryEntry]
     @State private var diaryDraft = ""
@@ -504,6 +522,7 @@ struct EventEditorSheet: View {
             _note = State(initialValue: event.note)
             _category = State(initialValue: event.resolvedCategory)
             _strongReminder = State(initialValue: event.strongReminder ?? false)
+            _annual = State(initialValue: event.annual ?? false)
             _entries = State(initialValue: event.entries ?? [])
         case .create(let kind):
             _title = State(initialValue: "")
@@ -514,6 +533,7 @@ struct EventEditorSheet: View {
             _note = State(initialValue: "")
             _category = State(initialValue: kind == .anniversary ? .anniversary : .life)
             _strongReminder = State(initialValue: false)
+            _annual = State(initialValue: false)
             _entries = State(initialValue: [])
         }
     }
@@ -538,6 +558,19 @@ struct EventEditorSheet: View {
                     Text(kind == .countdown ? "给未来的某个日子，留一份期待。" : "记住一个起点，拾光帮你数着第几天。")
                         .font(LumiTheme.font(size: 12))
                         .foregroundStyle(LumiTheme.secondaryLabel)
+
+                    if kind == .countdown {
+                        Toggle(isOn: $annual) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("每年重复").font(LumiTheme.font(size: 13.5, weight: .semibold))
+                                Text("例如新年：1 月 1 日过去后，自动倒数下一年的 1 月 1 日。")
+                                    .font(LumiTheme.font(size: 10.5))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                        }
+                        .tint(LumiTheme.accent)
+                        .padding(.horizontal, 4)
+                    }
 
                     VStack(alignment: .leading, spacing: 8) {
                         fieldLabel("分类")
@@ -919,7 +952,7 @@ struct EventEditorSheet: View {
         var event: DayEvent
         switch route {
         case .create:
-            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category, entries: entries.isEmpty ? nil : entries, strongReminder: strongReminder)
+            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category, entries: entries.isEmpty ? nil : entries, strongReminder: strongReminder, annual: annual)
         case .edit(let existing):
             event = existing
             event.title = trimmed
@@ -930,6 +963,7 @@ struct EventEditorSheet: View {
             event.category = category
             event.entries = entries.isEmpty ? nil : entries
             event.strongReminder = strongReminder
+            event.annual = annual
         }
         store.saveEvent(event, isNew: isNew)
         dismiss()
@@ -1028,5 +1062,98 @@ struct FeaturedPickerSheet: View {
         if moment.state == .anniversaryToday { return "今天" }
         if moment.state == .passed { return moment.days > 0 ? "已过 \(moment.days) 天" : "已抵达" }
         return moment.days > 0 ? "还有 \(moment.days) 天" : "就在今天"
+    }
+}
+
+struct EventDetailSheet: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+    let eventID: UUID
+
+    private var event: DayEvent? {
+        store.state.events.first { $0.id == eventID }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let event {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(event.kind.title + " · " + event.resolvedCategory.title)
+                                .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
+                                .foregroundStyle(event.color.primary)
+                            Text(event.title)
+                                .font(LumiTheme.font(size: 28, weight: .bold, design: .rounded))
+                            Text(event.date.formatted(date: .long, time: .shortened))
+                                .font(LumiTheme.font(size: 13))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                            if !event.note.isEmpty {
+                                Text(event.note)
+                                    .font(LumiTheme.font(size: 14))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                            if let entries = event.entries, !entries.isEmpty {
+                                ForEach(entries) { entry in
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        if let image = entryImage(entry) {
+                                            Image(uiImage: image)
+                                                .resizable()
+                                                .scaledToFill()
+                                                .frame(maxWidth: .infinity)
+                                                .frame(height: 220)
+                                                .clipped()
+                                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                        }
+                                        if !entry.text.isEmpty {
+                                            Text(entry.text)
+                                                .font(LumiTheme.font(size: 14))
+                                                .fixedSize(horizontal: false, vertical: true)
+                                        }
+                                        Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                                            .font(LumiTheme.font(size: 10))
+                                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                                    }
+                                    .padding(12)
+                                    .lumiCard(corner: 20, padding: 0)
+                                }
+                            } else {
+                                Text("还没有照片或日记。点编辑可以补上这一天的照片和文字。")
+                                    .font(LumiTheme.font(size: 13))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                        }
+                        .padding(20)
+                    }
+                } else {
+                    Text("这个日子已经不存在了。")
+                        .font(LumiTheme.font(size: 15))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+            }
+            .background(LumiTheme.background.ignoresSafeArea())
+            .navigationTitle("日子详情")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(LumiTheme.accent)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+
+    private func entryImage(_ entry: DiaryEntry) -> UIImage? {
+        if let assetID = entry.photoAssetID {
+            return LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 900, height: 900))
+        }
+        if let name = entry.photoFileName {
+            return LumiPhotoStore.image(named: name)
+        }
+        return nil
     }
 }

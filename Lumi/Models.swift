@@ -199,9 +199,14 @@ struct DayEvent: Identifiable, Codable, Equatable {
     var category: LumiEventCategory? = nil
     var entries: [DiaryEntry]? = nil
     var strongReminder: Bool? = nil
+    var annual: Bool? = nil
 
     var resolvedCategory: LumiEventCategory {
         category ?? (kind == .anniversary ? .anniversary : .life)
+    }
+
+    var isAnnualCountdown: Bool {
+        kind == .countdown && (annual == true || (isSample && title.contains("新年")))
     }
 }
 
@@ -499,6 +504,22 @@ enum LumiLogic {
         let cal = calendar
         let target = event.date
         if event.kind == .countdown {
+            if event.isAnnualCountdown {
+                let month = cal.component(.month, from: target)
+                let day = cal.component(.day, from: target)
+                let hour = cal.component(.hour, from: target)
+                let minute = cal.component(.minute, from: target)
+                let startYear = cal.component(.year, from: now)
+                for year in startYear...(startYear + 1) {
+                    let first = cal.date(from: DateComponents(year: year, month: month, day: 1)) ?? target
+                    let range = cal.range(of: .day, in: .month, for: first)
+                    let safeDay = min(day, range?.count ?? day)
+                    if let candidate = cal.date(from: DateComponents(year: year, month: month, day: safeDay, hour: hour, minute: minute)),
+                       candidate >= now {
+                        return parts(state: .countdown, diff: candidate.timeIntervalSince(now), target: candidate, sort: candidate, years: 0, elapsed: 0, now: now)
+                    }
+                }
+            }
             let diff = target.timeIntervalSince(now)
             if diff > 0 {
                 return parts(state: .countdown, diff: diff, target: target, sort: target, years: 0, elapsed: 0, now: now)
@@ -678,7 +699,8 @@ enum LumiLogic {
         let anniversaryYear = thisMay > now ? year - 1 : year
         let anniversaryDate = cal.date(from: DateComponents(year: anniversaryYear, month: 5, day: 20)) ?? now
 
-        let newYear = DayEvent(title: "\(nextNewYear) · 新年", kind: .countdown, date: newYearDate, color: .rose, note: "把新的愿望，写进新的一年。", isSample: true)
+        var newYear = DayEvent(title: "\(nextNewYear) · 新年", kind: .countdown, date: newYearDate, color: .rose, note: "把新的愿望，写进新的一年。", isSample: true)
+        newYear.annual = true
         let meet = DayEvent(title: "与美好相遇", kind: .anniversary, date: anniversaryDate, color: .peach, note: "从这一天开始，把日子过成喜欢的样子。", isSample: true)
         var state = AppState()
         state.events = [newYear, meet]
