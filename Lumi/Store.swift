@@ -1022,8 +1022,18 @@ final class LumiStore: ObservableObject {
     }
 
     private func performHotLoad(manual: Bool) async {
+        let requestFeed = state.settings.hotFeed ?? .weibo
         do {
-            let result = try await OnlineService.fetchHot(feed: state.settings.hotFeed ?? .weibo)
+            let result = try await OnlineService.fetchHot(feed: requestFeed)
+            if (state.settings.hotFeed ?? .weibo) != requestFeed {
+                isHotLoading = false
+                await refreshHot(manual: manual)
+                return
+            }
+            guard state.settings.hotEnabled else {
+                isHotLoading = false
+                return
+            }
             let filteredItems = result.items.filter { isGentleHotTitle($0.title) }
             guard !filteredItems.isEmpty else { throw OnlineServiceError.empty }
             var online = state.online
@@ -1035,6 +1045,11 @@ final class LumiStore: ObservableObject {
             hotNextAttempt = Date().addingTimeInterval(hotLifetime)
             if manual { showToast("今日热点已经刷新。", symbol: "flame.fill") }
         } catch {
+            if (state.settings.hotFeed ?? .weibo) != requestFeed {
+                isHotLoading = false
+                await refreshHot(manual: manual)
+                return
+            }
             hotError = true
             hotNextAttempt = Date().addingTimeInterval(120)
             if manual { showToast("这次没连上热点服务，稍后再试试。", symbol: "wifi.exclamationmark", error: true) }
