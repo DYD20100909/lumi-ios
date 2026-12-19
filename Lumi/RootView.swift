@@ -97,6 +97,7 @@ struct RootView: View {
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.28)) {
                 showSplash = false
             }
+            await store.verifyClockIfNeeded()
         }
     }
 
@@ -328,15 +329,16 @@ struct AIChatSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("关闭") { dismiss() }
-                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    LumiToolbarAction(title: "关闭", symbol: "xmark", kind: .neutral) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(L10n(showKeyEditor ? "返回" : "Key")) {
+                    LumiToolbarAction(
+                        title: showKeyEditor ? "返回" : "Key",
+                        symbol: showKeyEditor ? "arrow.uturn.backward" : "key.fill",
+                        kind: .primary
+                    ) {
                         withAnimation(.easeOut(duration: 0.18)) { showKeyEditor.toggle() }
                     }
-                    .fontWeight(.semibold)
-                    .foregroundStyle(LumiTheme.accent)
                 }
             }
         }
@@ -353,7 +355,7 @@ struct AIChatSheet: View {
                         .font(LumiTheme.font(size: 22, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accent))
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accentSolid))
                     VStack(alignment: .leading, spacing: 3) {
                         Text("小光 · 拾光智能助手")
                             .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
@@ -588,7 +590,7 @@ struct AIChatSheet: View {
                             .font(LumiTheme.font(size: 15, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 38, height: 38)
-                            .background(Circle().fill(LumiTheme.accent.opacity(sendDisabled ? 0.35 : 1)))
+                            .background(Circle().fill(LumiTheme.accentSolid.opacity(sendDisabled ? 0.35 : 1)))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.9))
                     .disabled(sendDisabled)

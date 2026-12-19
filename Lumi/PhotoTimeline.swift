@@ -178,8 +178,7 @@ struct PhotoTimelineView: View {
         .toolbar {
             if isSheetRoot {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("关闭") { dismiss() }
-                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    LumiToolbarAction(title: "关闭", symbol: "xmark", kind: .neutral) { dismiss() }
                 }
             }
         }
@@ -522,13 +521,10 @@ struct PhotoNoteDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("关闭") { dismiss() }
-                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    LumiToolbarAction(title: "关闭", symbol: "xmark", kind: .neutral) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("保存") { save() }
-                        .fontWeight(.semibold)
-                        .foregroundStyle(LumiTheme.accent)
+                    LumiToolbarAction(title: "保存", symbol: "checkmark", kind: .primary) { save() }
                 }
             }
         }

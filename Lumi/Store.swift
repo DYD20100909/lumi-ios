@@ -38,6 +38,7 @@ final class LumiStore: ObservableObject {
     @Published var aiError: String?
     @Published var passcodeEnabled = LumiPasscodeStore.isEnabled
     @Published var passcodeKind: LumiPasscodeKind = LumiPasscodeStore.kind
+    @Published var faceIDEnabled = UserDefaults.standard.bool(forKey: "LumiFaceIDEnabled")
     @Published var isLocked = false
     @Published var isSettingsPresented = false
 
@@ -73,6 +74,7 @@ final class LumiStore: ObservableObject {
             aiMessages = Array(messages.suffix(60))
         }
         isLocked = passcodeEnabled
+        if !passcodeEnabled || !LumiBiometric.isAvailable { faceIDEnabled = false }
         startClock()
         rescheduleEventNotifications()
     }
@@ -97,7 +99,7 @@ final class LumiStore: ObservableObject {
                     title: event.title,
                     targetDate: moment.targetDate,
                     kind: event.kind.rawValue,
-                    colorHex: widgetColorHex(for: event.color),
+                    colorHex: event.colorHex,
                     note: event.note
                 )
             }
@@ -287,6 +289,8 @@ final class LumiStore: ObservableObject {
     func disablePasscode(current: String) -> Bool {
         guard LumiPasscodeStore.verify(current), LumiPasscodeStore.clear() else { return false }
         passcodeEnabled = false
+        faceIDEnabled = false
+        UserDefaults.standard.set(false, forKey: "LumiFaceIDEnabled")
         isLocked = false
         showToast("锁屏密码已关闭。", symbol: "lock.open.fill")
         return true
@@ -294,6 +298,40 @@ final class LumiStore: ObservableObject {
 
     func lockIfNeeded() {
         if passcodeEnabled { isLocked = true }
+    }
+
+    func setFaceIDEnabled(_ enabled: Bool) {
+        guard enabled else {
+            faceIDEnabled = false
+            UserDefaults.standard.set(false, forKey: "LumiFaceIDEnabled")
+            return
+        }
+        guard passcodeEnabled else {
+            showToast("先开启锁屏密码，才能使用面容 ID。", symbol: "faceid", error: true)
+            return
+        }
+        guard LumiBiometric.isAvailable else {
+            showToast("此设备尚未设置面容 ID，请先在系统设置里录入。", symbol: "faceid", error: true)
+            return
+        }
+        Task { [weak self] in
+            let ok = await LumiBiometric.authenticate(reason: L10n("启用面容 ID 解锁拾光"))
+            guard let self, !Task.isCancelled else { return }
+            if ok {
+                self.faceIDEnabled = true
+                UserDefaults.standard.set(true, forKey: "LumiFaceIDEnabled")
+                self.showToast("面容 ID 已开启，下次解锁可以直接使用。", symbol: "faceid")
+            } else {
+                self.showToast("面容 ID 验证没有通过，仍可使用密码解锁。", symbol: "faceid", error: true)
+            }
+        }
+    }
+
+    func unlockWithFaceID() async -> Bool {
+        guard passcodeEnabled, faceIDEnabled, LumiBiometric.isAvailable else { return false }
+        let ok = await LumiBiometric.authenticate(reason: L10n("使用面容 ID 解锁拾光"))
+        if ok { isLocked = false }
+        return ok
     }
 
     // MARK: - Photo timeline notes
@@ -979,24 +1017,39 @@ final class LumiStore: ObservableObject {
         }
     }
 
-    func syncClock() async {
+    func syncClock(silent: Bool = false) async {
         guard !isTimeSyncing else { return }
         isTimeSyncing = true
-        let started = Date()
         defer { isTimeSyncing = false }
         do {
-            let remote = try await OnlineService.fetchTime()
-            let received = Date()
-            let midpoint = started.addingTimeInterval(received.timeIntervalSince(started) / 2)
-            let offset = max(-86_400, min(86_400, remote.timeIntervalSince(midpoint)))
+            let result = try await OnlineService.syncTime()
+            let offset = result.offset
             state.online.clockOffset = offset
-            state.online.clockSyncedAt = received
+            state.online.clockSyncedAt = Date()
+            state.online.clockSource = result.source
+            state.online.clockUncertainty = result.uncertainty
+            state.online.clockRoundTrip = result.roundTrip
+            guard !silent else { return }
             let sign = offset >= 0 ? "+" : "−"
             let text = sign + String(format: "%.2f", abs(offset)) + " 秒"
-            showToast(L10nFormat("联网校时完成，本机时钟偏差约 %@。", text), symbol: "clock.arrow.circlepath")
+            let errorText = "±" + String(format: "%.2f", result.uncertainty) + " 秒"
+            if abs(offset) < 0.05 {
+                showToast(L10nFormat("联网核对完成：系统时间与网络一致，误差约 %@。", errorText), symbol: "clock.badge.checkmark")
+            } else {
+                showToast(L10nFormat("联网核对完成：系统时间偏差约 %@，误差约 %@。", text, errorText), symbol: "clock.arrow.circlepath")
+            }
         } catch {
-            showToast("这次没能联网校时，仍使用本机时间。", symbol: "wifi.exclamationmark", error: true)
+            guard !silent else { return }
+            showToast("这次没能联网校时，仍直接使用手机系统时间。", symbol: "wifi.exclamationmark", error: true)
         }
+    }
+
+    /// System time is always the display base. This lightweight check runs at
+    /// most every 6 hours, silently, so "now" is verified against the network
+    /// without making the user wait for a slow timezone API.
+    func verifyClockIfNeeded() async {
+        if let synced = state.online.clockSyncedAt, Date().timeIntervalSince(synced) < 6 * 3600 { return }
+        await syncClock(silent: true)
     }
 
     func exportFileURL() -> URL? {

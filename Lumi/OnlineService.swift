@@ -12,24 +12,45 @@ private struct HitokotoPayload: Decodable {
     let from_who: String?
 }
 
-private struct TimePayload: Decodable {
-    let year: Int
-    let month: Int
-    let day: Int
-    let hour: Int
-    let minute: Int
-    let seconds: Int
-    let milliSeconds: Double?
-    let timeZone: String?
+struct TimeSyncResult {
+    let offset: TimeInterval
+    let roundTrip: TimeInterval
+    let uncertainty: TimeInterval
+    let source: String
+    let sampleCount: Int
+}
+
+private struct TimeSample {
+    let offset: TimeInterval
+    let roundTrip: TimeInterval
+    let uncertainty: TimeInterval
+    let source: String
 }
 
 /// The three optional online abilities of Lumi. Only generic GET requests are
 /// sent; no journal entries, settings, or personal identifiers are included.
 enum OnlineService {
     private static let quoteBase = "https://v1.hitokoto.cn/?encode=json&c=i&min_length=8&max_length=32"
-    private static let timeBase = "https://timeapi.io/api/Time/current/zone?timeZone=Asia%2FShanghai"
     private static let hotSources = ["https://60s.crystelf.top/v2/weibo", "https://60s.7se.cn/v2/weibo"]
     private static let gentleGuard: Set<Character> = Set("杀戳血尸鬼死病穷哭泪悲哀愁恨苦战乱饥灾亡墓棺狱刑囚淫毒赌枪炮叹涕".map { $0 })
+    private static let timeSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        configuration.timeoutIntervalForRequest = 2.3
+        configuration.timeoutIntervalForResource = 2.7
+        configuration.waitsForConnectivity = false
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        return URLSession(configuration: configuration)
+    }()
+
+    private enum TimeSource: String {
+        case suning
+        case cloudflare
+        case icloud
+        case baidu
+        case qq
+    }
 
     static func isGentle(_ text: String) -> Bool {
         text.count >= 4 && !text.contains(where: { gentleGuard.contains($0) })
@@ -72,35 +93,128 @@ enum OnlineService {
         throw lastError ?? OnlineServiceError.unavailable
     }
 
-    static func fetchTime() async throws -> Date {
-        var lastError: Error?
-        for attempt in 0..<2 {
-            do {
-                let stamp = Int(Date().timeIntervalSince1970 * 1000)
-                guard let url = URL(string: "\(timeBase)&_=\(stamp)\(attempt)") else { throw OnlineServiceError.unavailable }
-                let data = try await get(url)
-                let value = try JSONDecoder().decode(TimePayload.self, from: data)
-                guard value.timeZone == "Asia/Shanghai" else { throw OnlineServiceError.invalidTime }
-                var gregorian = Calendar(identifier: .gregorian)
-                guard let zone = TimeZone(identifier: "Asia/Shanghai") else { throw OnlineServiceError.invalidTime }
-                gregorian.timeZone = zone
-                var components = DateComponents()
-                components.year = value.year
-                components.month = value.month
-                components.day = value.day
-                components.hour = value.hour
-                components.minute = value.minute
-                components.second = value.seconds
-                let millis = min(999, max(0, Int(value.milliSeconds ?? 0)))
-                components.nanosecond = millis * 1_000_000
-                guard let date = gregorian.date(from: components) else { throw OnlineServiceError.invalidTime }
-                return date
-            } catch {
-                lastError = error
-                if attempt == 0 { try? await Task.sleep(nanoseconds: 550_000_000) }
+    /// Fast, system-clock-first check: five public time sources are probed in
+    /// parallel (millisecond JSON where available, HTTP Date otherwise). All
+    /// requests share a ~2.3s timeout so the clock never waits for a slow
+    /// timezone API; the median rejects stale/outlier servers and the lowest
+    /// latency samples are combined with RTT-midpoint compensation.
+    static func syncTime() async throws -> TimeSyncResult {
+        let nonce = String(Int(Date().timeIntervalSince1970 * 1000))
+        let samples: [TimeSample] = await withTaskGroup(of: TimeSample?.self) { group in
+            for source in [TimeSource.suning, .cloudflare, .icloud, .baidu, .qq] {
+                for attempt in 0..<2 {
+                    group.addTask {
+                        try? await probeTime(source, nonce: "\(nonce)-\(attempt)")
+                    }
+                }
             }
+            var found: [TimeSample] = []
+            for await sample in group {
+                if let sample { found.append(sample) }
+            }
+            return found
         }
-        throw lastError ?? OnlineServiceError.unavailable
+
+        let plausible = samples.filter { abs($0.offset) <= 86_400 }
+        guard !plausible.isEmpty else { throw OnlineServiceError.invalidTime }
+        let ordered = plausible.map(\.offset).sorted()
+        let median = ordered[ordered.count / 2]
+        let coherent = plausible.filter { abs($0.offset - median) <= 1.5 }
+        guard !coherent.isEmpty else { throw OnlineServiceError.invalidTime }
+        let bestUncertainty = coherent.map(\.uncertainty).min() ?? 0.5
+        let elite = coherent.filter { $0.uncertainty <= max(bestUncertainty * 2.5, bestUncertainty + 0.12) }
+        guard !elite.isEmpty else { throw OnlineServiceError.invalidTime }
+
+        let totalWeight = elite.reduce(0.0) { $0 + 1.0 / max(0.02, $1.uncertainty * $1.uncertainty) }
+        let offset = elite.reduce(0.0) { partial, sample in
+            let weight = 1.0 / max(0.02, sample.uncertainty * sample.uncertainty)
+            return partial + sample.offset * weight
+        } / max(0.0001, totalWeight)
+        let rms = sqrt(elite.reduce(0.0) { $0 + $1.uncertainty * $1.uncertainty } / Double(elite.count))
+        let sources = Array(Set(elite.map(\.source))).sorted().joined(separator: " + ")
+        let roundTrip = elite.map(\.roundTrip).min() ?? 0
+        return TimeSyncResult(
+            offset: max(-86_400, min(86_400, offset)),
+            roundTrip: roundTrip,
+            uncertainty: max(0.03, min(1.0, rms)),
+            source: sources,
+            sampleCount: elite.count
+        )
+    }
+
+    private static func durationSeconds(_ duration: Duration) -> TimeInterval {
+        let parts = duration.components
+        return Double(parts.seconds) + Double(parts.attoseconds) / 1_000_000_000_000_000_000
+    }
+
+    private static func timedRequest(_ url: URL, method: String = "GET") async throws -> (data: Data, response: HTTPURLResponse, midpoint: TimeInterval, rtt: TimeInterval) {
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = 2.3
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        let monoStart = ContinuousClock.now
+        let systemStart = Date().timeIntervalSince1970
+        let (data, response) = try await timeSession.data(for: request)
+        let rtt = max(0, durationSeconds(monoStart.duration(to: ContinuousClock.now)))
+        guard let http = response as? HTTPURLResponse, (200..<400).contains(http.statusCode) else {
+            throw OnlineServiceError.unavailable
+        }
+        return (data, http, systemStart + rtt / 2, rtt)
+    }
+
+    private static func probeTime(_ source: TimeSource, nonce: String) async throws -> TimeSample {
+        switch source {
+        case .suning:
+            guard let url = URL(string: "https://f.m.suning.com/api/ct.do?_=\(nonce)") else { throw OnlineServiceError.unavailable }
+            let result = try await timedRequest(url)
+            guard let object = try JSONSerialization.jsonObject(with: result.data) as? [String: Any],
+                  let raw = object["currentTime"],
+                  let millis = Double("\(raw)"),
+                  millis > 1_500_000_000_000 else { throw OnlineServiceError.invalidTime }
+            return TimeSample(
+                offset: millis / 1000 - result.midpoint,
+                roundTrip: result.rtt,
+                uncertainty: result.rtt / 2 + 0.01,
+                source: "苏宁授时"
+            )
+        case .cloudflare:
+            guard let url = URL(string: "https://www.cloudflare.com/cdn-cgi/trace?_=\(nonce)") else { throw OnlineServiceError.unavailable }
+            let result = try await timedRequest(url)
+            let text = String(data: result.data, encoding: .utf8) ?? ""
+            let line = text.split(separator: "\n").first { $0.hasPrefix("ts=") }
+            let raw = line.map { String($0.dropFirst(3)) } ?? ""
+            guard let epoch = Double(raw), epoch > 1_500_000_000 else { throw OnlineServiceError.invalidTime }
+            return TimeSample(
+                offset: epoch - result.midpoint,
+                roundTrip: result.rtt,
+                uncertainty: result.rtt / 2 + 0.005,
+                source: "Cloudflare"
+            )
+        case .icloud, .baidu, .qq:
+            let address: String
+            let name: String
+            switch source {
+            case .icloud: address = "https://www.icloud.com/"; name = "iCloud"
+            case .baidu: address = "https://www.baidu.com/"; name = "百度"
+            default: address = "https://www.qq.com/"; name = "腾讯"
+            }
+            guard let url = URL(string: address + "?_=\(nonce)") else { throw OnlineServiceError.unavailable }
+            let result = try await timedRequest(url, method: "HEAD")
+            guard let raw = result.response.value(forHTTPHeaderField: "Date") else { throw OnlineServiceError.invalidTime }
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(secondsFromGMT: 0)
+            formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+            guard let date = formatter.date(from: raw) else { throw OnlineServiceError.invalidTime }
+            return TimeSample(
+                offset: date.timeIntervalSince1970 - result.midpoint,
+                roundTrip: result.rtt,
+                uncertainty: result.rtt / 2 + 0.5,
+                source: name
+            )
+        }
     }
 
     static func fetchHot(feed: LumiHotFeed = .weibo) async throws -> (items: [HotItem], source: String) {

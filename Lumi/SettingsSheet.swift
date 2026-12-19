@@ -28,9 +28,7 @@ struct SettingsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
-                        .foregroundStyle(LumiTheme.accent)
+                    LumiToolbarAction(title: "完成", symbol: "checkmark", kind: .primary) { dismiss() }
                 }
             }
         }
@@ -76,7 +74,7 @@ struct SettingsSheet: View {
                 .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
-            HStack(spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 8) {
                 ForEach(Array(accentPresets.enumerated()), id: \.offset) { _, preset in
                     let selected = (store.state.settings.accentHex ?? LumiTheme.defaultAccentHex).uppercased() == preset.hex
                     Button {
@@ -98,7 +96,7 @@ struct SettingsSheet: View {
                         .overlay(Circle().strokeBorder(selected ? presetColor(preset.hex) : Color.clear, lineWidth: 2))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.88))
-                    .accessibilityLabel(L10nFormat("强调色：%@%@", preset.name, selected ? L10n("，已选中") : ""))
+                    .accessibilityLabel(L10nFormat("强调色：%@%@", L10n(preset.name), selected ? L10n("，已选中") : ""))
                 }
             }
             ColorPicker(
@@ -155,8 +153,10 @@ struct SettingsSheet: View {
     }
 
     private let accentPresets: [(name: String, hex: String)] = [
-        ("蔷薇", "#DB6382"), ("薄荷", "#3DA88A"), ("海盐", "#4D86D9"),
+        ("蔷薇", "#DB6382"), ("薄荷绿", "#4FBE9B"), ("海盐", "#4D86D9"),
         ("紫藤", "#8B6FD6"), ("琥珀", "#D58A2E"), ("石墨", "#6E7A89"),
+        ("蜜桃", "#F08E76"), ("樱花", "#EC8EAC"), ("青柠", "#8CB84A"),
+        ("天空", "#55B3D9"),
     ]
 
     private func presetColor(_ hex: String) -> Color {
@@ -280,7 +280,7 @@ struct SettingsSheet: View {
                         }
                         .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
                         .frame(maxWidth: .infinity, minHeight: 54)
-                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
+                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.72)))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.94))
                     .accessibilityLabel(L10nFormat("完成铃声：%@%@", style.title, selected ? L10n("，已选中") : ""))
@@ -413,7 +413,7 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("关于联网功能")
                     .font(LumiTheme.font(size: 12, weight: .semibold))
-                Text("「今日热点」默认关闭，开启后每 30 分钟从 60s API 读取微博热搜或小红书热点，并过滤明显负面词；「联网拾句」从 Hitokoto 取一句诗词；「联网校时」访问 timeapi.io 校准此刻时钟。只发送通用请求，不携带你的日子、专注记录或账号信息。")
+                Text("「今日热点」默认关闭，开启后每 30 分钟从 60s API 读取微博热搜或小红书热点，并过滤明显负面词；「联网拾句」从 Hitokoto 取一句诗词；「联网校时」直接使用手机系统时间，并行向多个公共时间源快速核对偏差（约 3 秒超时），不会上传你的日子、专注记录或账号信息。")
                     .font(LumiTheme.font(size: 11.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(2)
@@ -444,7 +444,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.8 · 为 iOS 18 打造")
+                    Text("v1.5.9 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -749,7 +749,7 @@ struct EventLibraryView: View {
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
                         .frame(height: 34)
-                        .background(Capsule().fill(LumiTheme.accent))
+                        .background(Capsule().fill(LumiTheme.accentSolid))
                         .buttonStyle(LumiPressStyle(scale: 0.94))
                         .accessibilityLabel(L10nFormat("把%@加入我的日子", L10n(template.title)))
                     }
@@ -860,9 +860,7 @@ struct ToolsSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("完成") { dismiss() }
-                            .fontWeight(.semibold)
-                            .foregroundStyle(LumiTheme.accent)
+                        LumiToolbarAction(title: "完成", symbol: "checkmark", kind: .primary) { dismiss() }
                     }
                 }
         }

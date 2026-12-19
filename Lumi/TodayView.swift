@@ -51,7 +51,7 @@ struct TodayView: View {
                             .font(LumiTheme.font(size: 14, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
-                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent))
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accentSolid))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("照片时间轴")
                                 .font(LumiTheme.font(size: 14, weight: .semibold))
@@ -176,13 +176,13 @@ struct NowCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     HStack(spacing: 4) {
-                        Circle().fill(LumiTheme.accent).frame(width: 4, height: 4)
+                        Circle().fill(LumiTheme.accentSolid).frame(width: 4, height: 4)
                         Text("此刻")
                             .font(LumiTheme.font(size: 10, weight: .semibold, design: .rounded))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                     Spacer()
-                    Text(L10n(store.state.online.clockSyncedAt == nil ? "本机时间" : "已联网校时"))
+                    Text(L10n(store.state.online.clockSyncedAt == nil ? "手机时间" : "已联网核对"))
                         .font(LumiTheme.font(size: 9, weight: .semibold, design: .rounded))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .padding(.horizontal, 7)
@@ -254,10 +254,16 @@ struct NowCard: View {
     }
 
     private var clockNote: String {
-        guard store.state.online.clockSyncedAt != nil else { return L10n("联网可校准此刻") }
+        guard store.state.online.clockSyncedAt != nil else { return L10n("直接使用手机系统时间 · 点联网核对") }
         let offset = store.state.online.clockOffset
         let sign = offset >= 0 ? "+" : "−"
-        return L10nFormat("本机时钟偏差 %@ 秒", sign + String(format: "%.2f", abs(offset)))
+        let offText = sign + String(format: "%.2f", abs(offset)) + " 秒"
+        let uncertainty = max(0.01, store.state.online.clockUncertainty ?? 0)
+        let errorText = "±" + String(format: "%.2f", uncertainty) + " 秒"
+        if abs(offset) < 0.05 {
+            return L10nFormat("系统时间与网络一致 · 误差约 %@", errorText)
+        }
+        return L10nFormat("系统偏差 %@ · 已校正 · 误差约 %@", offText, errorText)
     }
 }
 
@@ -524,7 +530,7 @@ struct HeroCard: View {
         .background { heroBackdrop }
         .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.white.opacity(scheme == .dark ? 0.12 : 0.55), lineWidth: 0.8))
-        .shadow(color: event.color.primary.opacity(scheme == .dark ? 0.13 : 0.19), radius: 22, x: 0, y: 12)
+        .shadow(color: event.primaryColor.opacity(scheme == .dark ? 0.13 : 0.19), radius: 22, x: 0, y: 12)
     }
 
     private var heroBackdrop: some View {
@@ -532,8 +538,8 @@ struct HeroCard: View {
             RoundedRectangle(cornerRadius: 30, style: .continuous).fill(LumiTheme.card)
             LinearGradient(
                 colors: [
-                    event.color.primary.opacity(scheme == .dark ? 0.42 : 0.34),
-                    event.color.secondary.opacity(scheme == .dark ? 0.26 : 0.28),
+                    event.primaryColor.opacity(scheme == .dark ? 0.42 : 0.34),
+                    event.secondaryColor.opacity(scheme == .dark ? 0.26 : 0.28),
                     Color(red: 0.48, green: 0.62, blue: 0.92).opacity(scheme == .dark ? 0.16 : 0.21),
                 ],
                 startPoint: .topLeading, endPoint: .bottomTrailing
@@ -858,7 +864,7 @@ struct HotTopicsContent: View {
                             .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
                             .padding(.horizontal, 10)
                             .frame(height: 30)
-                            .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.8)))
+                            .background(Capsule().fill(selected ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.8)))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.94))
                     .accessibilityLabel(L10nFormat("切换热点来源：%@%@", feed.title, selected ? L10n("，已选中") : ""))
@@ -1073,9 +1079,9 @@ struct DaysCompactCard: View {
         return HStack(spacing: 11) {
             Image(systemName: event.kind.symbol)
                 .font(LumiTheme.font(size: 15, weight: .semibold))
-                .foregroundStyle(event.color.primary)
+                .foregroundStyle(event.primaryColor)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(event.color.primary.opacity(0.14)))
+                .background(Circle().fill(event.primaryColor.opacity(0.14)))
             VStack(alignment: .leading, spacing: 1) {
                 Text(event.title)
                     .font(LumiTheme.font(size: 14, weight: .semibold))
@@ -1088,7 +1094,7 @@ struct DaysCompactCard: View {
             Spacer(minLength: 6)
             Text(right)
                 .font(LumiTheme.font(size: 11.5, weight: .semibold, design: .rounded))
-                .foregroundStyle(event.color.primary)
+                .foregroundStyle(event.primaryColor)
                 .monospacedDigit()
             Image(systemName: "chevron.right")
                 .font(LumiTheme.font(size: 10, weight: .semibold))

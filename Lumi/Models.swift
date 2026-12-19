@@ -222,6 +222,7 @@ enum LumiEventCategory: String, Codable, CaseIterable, Identifiable {
 
 enum LumiColor: String, Codable, CaseIterable, Identifiable {
     case rose, peach, sage, ocean, violet, gold
+    case mint, sky, lemon, sakura, lavender, coral
 
     var id: String { rawValue }
 
@@ -233,6 +234,12 @@ enum LumiColor: String, Codable, CaseIterable, Identifiable {
         case .ocean: return L10n("海盐")
         case .violet: return L10n("紫藤")
         case .gold: return L10n("晨曦")
+        case .mint: return L10n("薄荷绿")
+        case .sky: return L10n("晴空")
+        case .lemon: return L10n("柠檬")
+        case .sakura: return L10n("樱花")
+        case .lavender: return L10n("薰衣草")
+        case .coral: return L10n("珊瑚")
         }
     }
 
@@ -250,11 +257,39 @@ enum LumiColor: String, Codable, CaseIterable, Identifiable {
             return [Color(red: 0.56, green: 0.47, blue: 0.81), Color(red: 0.77, green: 0.71, blue: 0.94)]
         case .gold:
             return [Color(red: 0.77, green: 0.59, blue: 0.27), Color(red: 0.93, green: 0.82, blue: 0.59)]
+        case .mint:
+            return [Color(red: 0.25, green: 0.74, blue: 0.58), Color(red: 0.61, green: 0.89, blue: 0.82)]
+        case .sky:
+            return [Color(red: 0.27, green: 0.64, blue: 0.88), Color(red: 0.64, green: 0.84, blue: 0.96)]
+        case .lemon:
+            return [Color(red: 0.85, green: 0.69, blue: 0.20), Color(red: 0.96, green: 0.88, blue: 0.52)]
+        case .sakura:
+            return [Color(red: 0.91, green: 0.49, blue: 0.65), Color(red: 0.98, green: 0.76, blue: 0.83)]
+        case .lavender:
+            return [Color(red: 0.61, green: 0.52, blue: 0.86), Color(red: 0.81, green: 0.75, blue: 0.95)]
+        case .coral:
+            return [Color(red: 0.93, green: 0.47, blue: 0.37), Color(red: 0.98, green: 0.73, blue: 0.61)]
         }
     }
 
     var primary: Color { colors[0] }
     var secondary: Color { colors[1] }
+    var hex: String {
+        switch self {
+        case .rose: return "#DB6382"
+        case .peach: return "#E38F54"
+        case .sage: return "#5E9980"
+        case .ocean: return "#5C8FC4"
+        case .violet: return "#8F78CF"
+        case .gold: return "#C49645"
+        case .mint: return "#40BD94"
+        case .sky: return "#45A3E0"
+        case .lemon: return "#D9B034"
+        case .sakura: return "#E87DA6"
+        case .lavender: return "#9C85DB"
+        case .coral: return "#ED7860"
+        }
+    }
 }
 
 struct DayEvent: Identifiable, Codable, Equatable {
@@ -270,6 +305,18 @@ struct DayEvent: Identifiable, Codable, Equatable {
     var entries: [DiaryEntry]? = nil
     var strongReminder: Bool? = nil
     var annual: Bool? = nil
+    var customColorHex: String? = nil
+
+    var primaryColor: Color {
+        if let hex = customColorHex, let custom = Color(hex: hex) { return custom }
+        return color.primary
+    }
+    var secondaryColor: Color {
+        if let hex = customColorHex, let custom = Color(hex: hex) { return custom.opacity(0.58) }
+        return color.secondary
+    }
+    var displayColors: [Color] { [primaryColor, secondaryColor] }
+    var colorHex: String { customColorHex ?? color.hex }
 
     var resolvedCategory: LumiEventCategory {
         category ?? (kind == .anniversary ? .anniversary : .life)
@@ -513,6 +560,9 @@ struct OnlineState: Codable, Equatable {
     var hotSource: String = ""
     var clockOffset: TimeInterval = 0
     var clockSyncedAt: Date? = nil
+    var clockSource: String? = nil
+    var clockUncertainty: TimeInterval? = nil
+    var clockRoundTrip: TimeInterval? = nil
 }
 
 struct DayStat: Codable, Equatable {

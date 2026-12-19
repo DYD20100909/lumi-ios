@@ -48,6 +48,36 @@ enum LumiTheme {
         return Color(red: min(1, value.r * 0.67 + 0.19), green: min(1, value.g * 0.70 + 0.16), blue: min(1, value.b * 0.67 + 0.25))
     }
 
+    private static func relativeLuminance(_ value: (r: Double, g: Double, b: Double)) -> Double {
+        func channel(_ component: Double) -> Double {
+            component <= 0.03928 ? component / 12.92 : pow((component + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(value.r) + 0.7152 * channel(value.g) + 0.0722 * channel(value.b)
+    }
+
+    /// Filled buttons keep white text legible even when a light accent such as
+    /// mint or lemon is selected: darken only as much as WCAG AA requires.
+    private static func legibleSolid(_ source: (r: Double, g: Double, b: Double)) -> Color {
+        var red = source.r, green = source.g, blue = source.b
+        for _ in 0..<24 {
+            let luminance = relativeLuminance((red, green, blue))
+            if 1.05 / (luminance + 0.05) >= 4.5 { break }
+            red *= 0.91; green *= 0.91; blue *= 0.91
+        }
+        return Color(red: red, green: green, blue: blue)
+    }
+
+    static var accentSolid: Color { legibleSolid(accentRGB) }
+
+    static var accentWarmSolid: Color {
+        let value = accentRGB
+        return legibleSolid((
+            min(1, value.r * 0.58 + 0.39),
+            min(1, value.g * 0.58 + 0.36),
+            min(1, value.b * 0.58 + 0.36)
+        ))
+    }
+
     static let fontDefaultsKey = "LumiFontChoice"
     private static var cachedFontChoice: LumiFontChoice = .system
     private static var cachedFontNames: [LumiFontChoice: String] = [:]
@@ -300,13 +330,13 @@ struct LumiPrimaryButtonStyle: ButtonStyle {
                 Capsule(style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [LumiTheme.accent, LumiTheme.accentWarm],
+                            colors: [LumiTheme.accentSolid, LumiTheme.accentWarmSolid],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     )
             )
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
-            .shadow(color: LumiTheme.accent.opacity(configuration.isPressed ? 0.12 : 0.25), radius: configuration.isPressed ? 5 : 13, y: configuration.isPressed ? 2 : 6)
+            .shadow(color: LumiTheme.accentSolid.opacity(configuration.isPressed ? 0.12 : 0.25), radius: configuration.isPressed ? 5 : 13, y: configuration.isPressed ? 2 : 6)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
@@ -331,6 +361,60 @@ struct LumiSecondaryButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.82 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+struct LumiToolbarAction: View {
+    enum Kind { case primary, neutral, destructive }
+    let title: String
+    var symbol: String? = nil
+    var kind: Kind = .primary
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let symbol {
+                    Image(systemName: symbol)
+                        .font(LumiTheme.font(size: 12, weight: .bold))
+                }
+                Text(L10n(title))
+            }
+            .font(LumiTheme.font(size: 13, weight: .semibold, design: .rounded))
+            .foregroundStyle(foreground)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 34)
+            .background(Capsule().fill(background))
+            .overlay(Capsule().strokeBorder(border, lineWidth: 0.8))
+            .shadow(color: shadow, radius: kind == .primary ? 5 : 0, y: kind == .primary ? 2 : 0)
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.95))
+        .contentShape(Capsule())
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .primary: return .white
+        case .neutral: return LumiTheme.secondaryLabel
+        case .destructive: return Color.red
+        }
+    }
+    private var background: Color {
+        switch kind {
+        case .primary: return LumiTheme.accentSolid
+        case .neutral: return LumiTheme.raised.opacity(0.86)
+        case .destructive: return Color.red.opacity(0.11)
+        }
+    }
+    private var border: Color {
+        switch kind {
+        case .primary: return Color.white.opacity(0.2)
+        case .neutral: return LumiTheme.stroke
+        case .destructive: return Color.red.opacity(0.22)
+        }
+    }
+    private var shadow: Color {
+        kind == .primary ? LumiTheme.accentSolid.opacity(0.24) : .clear
     }
 }
 

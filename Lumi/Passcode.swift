@@ -1,6 +1,40 @@
 import CryptoKit
+import LocalAuthentication
 import Security
 import SwiftUI
+
+enum LumiBiometric {
+    static var info: (available: Bool, label: String, icon: String) {
+        let context = LAContext()
+        var error: NSError?
+        let canUse = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error)
+        switch context.biometryType {
+        case .faceID:
+            return (canUse, L10n("面容 ID"), "faceid")
+        case .touchID:
+            return (canUse, L10n("触控 ID"), "touchid")
+        case .opticID:
+            return (canUse, L10n("光学 ID"), "opticid")
+        default:
+            return (false, L10n("面容 ID"), "faceid")
+        }
+    }
+
+    static var isAvailable: Bool { info.available }
+    static var label: String { info.label }
+    static var icon: String { info.icon }
+
+    static func authenticate(reason: String) async -> Bool {
+        let context = LAContext()
+        var error: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) else { return false }
+        return await withCheckedContinuation { continuation in
+            context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { success, _ in
+                continuation.resume(returning: success)
+            }
+        }
+    }
+}
 
 enum LumiPasscodeKind: String, CaseIterable, Identifiable {
     case sixDigits
@@ -116,6 +150,7 @@ struct PasscodeLockView: View {
     @State private var input = ""
     @State private var errorMessage = ""
     @State private var shakes: CGFloat = 0
+    @State private var didTryFaceID = false
     @FocusState private var customFocused: Bool
 
     private let keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete.left"]
@@ -131,6 +166,21 @@ struct PasscodeLockView: View {
                 Text(store.passcodeKind.hint)
                     .font(LumiTheme.font(size: 13, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
+                if store.faceIDEnabled && LumiBiometric.isAvailable {
+                    Button {
+                        attemptFaceID()
+                    } label: {
+                        Label(L10nFormat("使用%@解锁", LumiBiometric.label), systemImage: LumiBiometric.icon)
+                            .font(LumiTheme.font(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(LumiTheme.accent)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 44)
+                            .background(Capsule().fill(LumiTheme.accent.opacity(0.12)))
+                            .overlay(Capsule().strokeBorder(LumiTheme.accent.opacity(0.26), lineWidth: 0.8))
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.95))
+                    .padding(.top, 2)
+                }
                 if store.passcodeKind == .sixDigits {
                     dots
                         .padding(.top, 8)
@@ -175,6 +225,10 @@ struct PasscodeLockView: View {
         }
         .interactiveDismissDisabled(true)
         .onAppear {
+            if store.faceIDEnabled && LumiBiometric.isAvailable && !didTryFaceID {
+                didTryFaceID = true
+                attemptFaceID()
+            }
             if store.passcodeKind == .custom { customFocused = true }
         }
     }
@@ -248,6 +302,10 @@ struct PasscodeLockView: View {
         withAnimation(.easeInOut(duration: 0.08).repeatCount(3, autoreverses: true)) { shakes = 8 }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { shakes = 0 }
     }
+
+    private func attemptFaceID() {
+        Task { _ = await store.unlockWithFaceID() }
+    }
 }
 
 struct PasscodeSettingsView: View {
@@ -267,7 +325,7 @@ struct PasscodeSettingsView: View {
                         .font(LumiTheme.font(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 48, height: 48)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accent))
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accentSolid))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n(store.passcodeEnabled ? "锁屏密码已开启" : "锁屏密码未开启"))
                             .font(LumiTheme.font(size: 19, weight: .bold, design: .rounded))
@@ -279,6 +337,8 @@ struct PasscodeSettingsView: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .lumiCard(corner: 22, padding: 0)
+
+                faceIDCard
 
                 if store.passcodeEnabled {
                     field(title: "当前密码", text: $current, placeholder: "先验证当前密码")
@@ -354,6 +414,53 @@ struct PasscodeSettingsView: View {
                 .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.card))
                 .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
         }
+    }
+
+    private var faceIDCard: some View {
+        let biometric = LumiBiometric.info
+        return VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(
+                get: { store.faceIDEnabled },
+                set: { store.setFaceIDEnabled($0) }
+            )) {
+                HStack(spacing: 11) {
+                    Image(systemName: biometric.icon)
+                        .font(LumiTheme.font(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 42, height: 42)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.accentSolid))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10nFormat("使用%@解锁", biometric.label))
+                            .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
+                        Text(store.faceIDEnabled ? "已开启 · 上锁后可直接刷脸，也可输入密码。" : "开启后，上锁页面可直接使用生物识别解锁。")
+                            .font(LumiTheme.font(size: 11.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .tint(LumiTheme.accent)
+            .disabled(!store.passcodeEnabled || !biometric.available)
+            .opacity(store.passcodeEnabled && biometric.available ? 1 : 0.55)
+
+            if !biometric.available {
+                Text("此设备尚未设置面容 ID，请先在系统设置里录入。")
+                    .font(LumiTheme.font(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if !store.passcodeEnabled {
+                Text("先开启锁屏密码，才能使用面容 ID。")
+                    .font(LumiTheme.font(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            } else {
+                Text("面容 ID 只用于本机解锁验证，不会上传，也不会写进备份。")
+                    .font(LumiTheme.font(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .lumiCard(corner: 20, padding: 0)
     }
 
     private func saveOrEnable() {

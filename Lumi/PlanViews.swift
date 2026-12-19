@@ -54,7 +54,7 @@ struct EventCategoryChips: View {
             .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
             .padding(.horizontal, 12)
             .frame(minHeight: 36)
-            .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.8)))
+            .background(Capsule().fill(selected ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.8)))
         }
         .buttonStyle(LumiPressStyle(scale: 0.94))
         .accessibilityLabel(L10nFormat("分类：%@，%lld 个日子%@", title, count, selected ? L10n("，已选中") : ""))
@@ -65,19 +65,48 @@ struct EventCategoryChips: View {
 /// bar can give a dedicated slot to the system Photos timeline.
 struct DaysView: View {
     @EnvironmentObject private var store: LumiStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var segmentAnimation
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("日子类型", selection: Binding(
-                get: { store.daysSegment },
-                set: { store.setDaysSegment($0) }
-            )) {
+            HStack(spacing: 4) {
                 ForEach(LumiDaysSegment.allCases) { segment in
-                    Label(segment.title, systemImage: segment.symbol).tag(segment)
+                    let selected = store.daysSegment == segment
+                    Button {
+                        if reduceMotion {
+                            store.setDaysSegment(segment)
+                        } else {
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.84)) {
+                                store.setDaysSegment(segment)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: segment.symbol)
+                                .font(LumiTheme.font(size: 13, weight: .semibold))
+                            Text(segment.title)
+                        }
+                        .font(LumiTheme.font(size: 14, weight: .semibold, design: .rounded))
+                        .foregroundStyle(selected ? Color.primary : LumiTheme.secondaryLabel)
+                        .frame(maxWidth: .infinity, minHeight: 40)
+                        .background {
+                            if selected {
+                                Capsule()
+                                    .fill(LumiTheme.card)
+                                    .shadow(color: Color.black.opacity(0.09), radius: 6, x: 0, y: 2)
+                                    .matchedGeometryEffect(id: "days-segment-pill", in: segmentAnimation)
+                            }
+                        }
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .pickerStyle(.segmented)
-            .tint(LumiTheme.accent)
+            .padding(4)
+            .background(Capsule().fill(LumiTheme.raised.opacity(0.82)))
+            .overlay(Capsule().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
             .padding(.horizontal, 20)
             .padding(.top, 6)
             .padding(.bottom, 2)
@@ -185,7 +214,7 @@ struct CountdownsView: View {
                     .font(LumiTheme.font(size: 17, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 42, height: 42)
-                    .background(Circle().fill(LumiTheme.accent))
+                    .background(Circle().fill(LumiTheme.accentSolid))
                     .shadow(color: LumiTheme.accent.opacity(0.28), radius: 10, y: 5)
             }
             .buttonStyle(LumiPressStyle(scale: 0.9))
@@ -216,7 +245,7 @@ struct AnniversariesView: View {
                             .font(LumiTheme.font(size: 17, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 42, height: 42)
-                            .background(Circle().fill(LumiTheme.accent))
+                            .background(Circle().fill(LumiTheme.accentSolid))
                             .shadow(color: LumiTheme.accent.opacity(0.28), radius: 10, y: 5)
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.9))
@@ -315,10 +344,10 @@ struct EventCardView: View {
                     Text(event.kind.title + (event.isSample ? L10n(" · 示例") : ""))
                         .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                 }
-                .foregroundStyle(event.color.primary)
+                .foregroundStyle(event.primaryColor)
                 .padding(.horizontal, 10)
                 .frame(height: 27)
-                .background(Capsule().fill(event.color.primary.opacity(0.14)))
+                .background(Capsule().fill(event.primaryColor.opacity(0.14)))
 
                 Spacer()
 
@@ -368,7 +397,7 @@ struct EventCardView: View {
                 } label: {
                     Label(L10nFormat("查看照片与日记 · %lld", entries.count), systemImage: "photo.on.rectangle")
                         .font(LumiTheme.font(size: 11.5, weight: .semibold))
-                        .foregroundStyle(event.color.primary)
+                        .foregroundStyle(event.primaryColor)
                 }
                 .buttonStyle(LumiPressStyle(scale: 0.96))
             }
@@ -378,7 +407,7 @@ struct EventCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .onTapGesture { detailOpen = true }
-        .lumiTintedCard([event.color.primary, event.color.secondary], corner: 26, padding: 18)
+        .lumiTintedCard([event.primaryColor, event.secondaryColor], corner: 26, padding: 18)
         .sheet(isPresented: $detailOpen) {
             EventDetailSheet(eventID: event.id).environmentObject(store)
         }
@@ -415,7 +444,7 @@ struct EventCardView: View {
                             .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     }
                 }
-                .foregroundStyle(event.color.primary)
+                .foregroundStyle(event.primaryColor)
                 HStack(spacing: 12) {
                     timeUnit(moment.hours, "时")
                     timeUnit(moment.minutes, "分")
@@ -427,14 +456,14 @@ struct EventCardView: View {
             if moment.state == .anniversaryToday {
                 Text(moment.years > 0 ? L10nFormat("今天 · 第 %lld 周年", moment.years) : L10n("今天，故事开始的第一天"))
                     .font(LumiTheme.font(size: 30, weight: .bold, design: .rounded))
-                    .foregroundStyle(event.color.primary)
+                    .foregroundStyle(event.primaryColor)
             } else if moment.state == .anniversaryNotStarted {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("还有").font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     Text("\(moment.days)").font(LumiTheme.font(size: 58, weight: .bold, design: .rounded)).monospacedDigit()
                     Text("天开始").font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
-                .foregroundStyle(event.color.primary)
+                .foregroundStyle(event.primaryColor)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("已经走过").font(LumiTheme.font(size: 15, weight: .semibold, design: .rounded))
@@ -445,7 +474,7 @@ struct EventCardView: View {
                         .contentTransition(.numericText(countsDown: false))
                     Text("天").font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
-                .foregroundStyle(event.color.primary)
+                .foregroundStyle(event.primaryColor)
                 Text(moment.years > 0 ? L10nFormat("距离 %lld 周年，还有 %lld 天", moment.years, moment.days) : L10nFormat("距离第一个纪念日，还有 %lld 天", moment.days))
                     .font(LumiTheme.font(size: 12.5, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
@@ -474,14 +503,14 @@ struct EventCardView: View {
                 Spacer(minLength: 4)
                 Text(footerLabel)
                     .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
-                    .foregroundStyle(event.color.primary)
+                    .foregroundStyle(event.primaryColor)
             }
             if event.kind == .countdown && moment.state == .countdown {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(event.color.primary.opacity(0.13))
+                        Capsule().fill(event.primaryColor.opacity(0.13))
                         Capsule()
-                            .fill(LinearGradient(colors: event.color.colors, startPoint: .leading, endPoint: .trailing))
+                            .fill(LinearGradient(colors: event.displayColors, startPoint: .leading, endPoint: .trailing))
                             .frame(width: max(4, proxy.size.width * countdownFraction))
                     }
                 }
@@ -531,6 +560,8 @@ struct EventEditorSheet: View {
     @State private var kind: EventKind
     @State private var date: Date
     @State private var color: LumiColor
+    @State private var customColor: Color
+    @State private var usesCustomColor: Bool
     @State private var note: String
     @State private var category: LumiEventCategory
     @State private var strongReminder: Bool
@@ -553,6 +584,8 @@ struct EventEditorSheet: View {
             _kind = State(initialValue: event.kind)
             _date = State(initialValue: event.date)
             _color = State(initialValue: event.color)
+            _usesCustomColor = State(initialValue: event.customColorHex != nil)
+            _customColor = State(initialValue: event.customColorHex.flatMap { Color(hex: $0) } ?? event.color.primary)
             _note = State(initialValue: event.note)
             _category = State(initialValue: event.resolvedCategory)
             _strongReminder = State(initialValue: event.strongReminder ?? false)
@@ -564,6 +597,8 @@ struct EventEditorSheet: View {
             let base = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
             _date = State(initialValue: kind == .countdown ? base : Date())
             _color = State(initialValue: .rose)
+            _usesCustomColor = State(initialValue: false)
+            _customColor = State(initialValue: LumiColor.rose.primary)
             _note = State(initialValue: "")
             _category = State(initialValue: kind == .anniversary ? .anniversary : .life)
             _strongReminder = State(initialValue: false)
@@ -624,7 +659,7 @@ struct EventEditorSheet: View {
                                         .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
                                         .padding(.horizontal, 12)
                                         .frame(minHeight: 36)
-                                        .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
+                                        .background(Capsule().fill(selected ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.72)))
                                     }
                                     .buttonStyle(LumiPressStyle(scale: 0.94))
                                     .accessibilityLabel(L10nFormat("分类：%@%@", item.title, selected ? L10n("，已选中") : ""))
@@ -673,17 +708,19 @@ struct EventEditorSheet: View {
 
                     VStack(alignment: .leading, spacing: 10) {
                         fieldLabel("颜色")
-                        HStack(spacing: 0) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 8) {
                             ForEach(LumiColor.allCases) { swatch in
                                 Button {
                                     color = swatch
+                                    customColor = swatch.primary
+                                    usesCustomColor = false
                                     if store.state.settings.haptics { LumiFeedback.selection() }
                                 } label: {
                                     ZStack {
                                         Circle()
                                             .fill(LinearGradient(colors: swatch.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
                                             .frame(width: 34, height: 34)
-                                        if color == swatch {
+                                        if !usesCustomColor && color == swatch {
                                             Image(systemName: "checkmark")
                                                 .font(LumiTheme.font(size: 12, weight: .bold))
                                                 .foregroundStyle(.white)
@@ -692,17 +729,40 @@ struct EventEditorSheet: View {
                                     }
                                     .padding(5)
                                     .background(
-                                        Circle().strokeBorder(color == swatch ? swatch.primary : Color.clear, lineWidth: 2)
+                                        Circle().strokeBorder(!usesCustomColor && color == swatch ? swatch.primary : Color.clear, lineWidth: 2)
                                     )
-                                    .scaleEffect(color == swatch ? 1.06 : 1)
+                                    .scaleEffect(!usesCustomColor && color == swatch ? 1.06 : 1)
                                     .animation(.spring(response: 0.26, dampingFraction: 0.72), value: color)
-                                    .frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(LumiPressStyle(scale: 0.9))
-                                .accessibilityLabel(L10nFormat("颜色：%@%@", swatch.name, color == swatch ? L10n("，已选中") : ""))
+                                .accessibilityLabel(L10nFormat("颜色：%@%@", swatch.name, !usesCustomColor && color == swatch ? L10n("，已选中") : ""))
                             }
                         }
-                        Text(L10nFormat("已选：%@", color.name))
+                        HStack(spacing: 10) {
+                            ColorPicker(
+                                "自定义日子颜色",
+                                selection: Binding(
+                                    get: { customColor },
+                                    set: {
+                                        customColor = $0
+                                        usesCustomColor = true
+                                        if store.state.settings.haptics { LumiFeedback.selection() }
+                                    }
+                                ),
+                                supportsOpacity: false
+                            )
+                            .font(LumiTheme.font(size: 13, weight: .semibold))
+                            .tint(LumiTheme.accent)
+                            if usesCustomColor {
+                                Button("恢复预设") {
+                                    usesCustomColor = false
+                                    customColor = color.primary
+                                }
+                                .font(LumiTheme.font(size: 12, weight: .semibold))
+                                .foregroundStyle(LumiTheme.accent)
+                            }
+                        }
+                        Text(usesCustomColor ? L10n("已选：自定义颜色") : L10nFormat("已选：%@", color.name))
                             .font(LumiTheme.font(size: 11, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -847,13 +907,10 @@ struct EventEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("取消") { dismiss() }
-                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    LumiToolbarAction(title: "取消", symbol: "xmark", kind: .neutral) { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("保存", action: save)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(LumiTheme.accent)
+                    LumiToolbarAction(title: "保存", symbol: "checkmark", kind: .primary) { save() }
                 }
             }
         }
@@ -971,10 +1028,12 @@ struct EventEditorSheet: View {
             LumiFeedback.warning(enabled: store.state.settings.haptics)
             return
         }
+        let customHex: String? = usesCustomColor ? customColor.hexString() : nil
         var event: DayEvent
         switch route {
         case .create:
             event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category, entries: entries.isEmpty ? nil : entries, strongReminder: strongReminder, annual: annual)
+            event.customColorHex = customHex
         case .edit(let existing):
             event = existing
             event.title = trimmed
@@ -986,6 +1045,7 @@ struct EventEditorSheet: View {
             event.entries = entries.isEmpty ? nil : entries
             event.strongReminder = strongReminder
             event.annual = annual
+            event.customColorHex = customHex
         }
         store.saveEvent(event, isNew: isNew)
         dismiss()
@@ -1016,9 +1076,7 @@ struct FeaturedPickerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
-                        .foregroundStyle(LumiTheme.accent)
+                    LumiToolbarAction(title: "完成", symbol: "checkmark", kind: .primary) { dismiss() }
                 }
             }
         }
@@ -1038,7 +1096,7 @@ struct FeaturedPickerSheet: View {
     @ViewBuilder
     private func pickerRow(_ event: DayEvent?) -> some View {
         let selected = event == nil ? store.state.featuredEventID == nil : store.state.featuredEventID == event?.id
-        let tint: Color = event?.color.primary ?? LumiTheme.accent
+        let tint: Color = event?.primaryColor ?? LumiTheme.accent
 
         Button {
             store.chooseFeatured(event)
@@ -1105,7 +1163,7 @@ struct EventDetailSheet: View {
                         VStack(alignment: .leading, spacing: 14) {
                             Text(event.kind.title + " · " + event.resolvedCategory.title)
                                 .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
-                                .foregroundStyle(event.color.primary)
+                                .foregroundStyle(event.primaryColor)
                             Text(event.title)
                                 .font(LumiTheme.font(size: 28, weight: .bold, design: .rounded))
                             Text(LumiLogic.localizedDateTime(event.date, dateStyle: .long, timeStyle: .short))
@@ -1173,9 +1231,7 @@ struct EventDetailSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
-                        .foregroundStyle(LumiTheme.accent)
+                    LumiToolbarAction(title: "完成", symbol: "checkmark", kind: .primary) { dismiss() }
                 }
             }
         }
