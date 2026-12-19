@@ -132,7 +132,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.8 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过，并已通过 Sideloadly 安装到已连接的 iPhone（2026-12-19 12:39，记录无错误）。1.5.9 为联网校时 / 按钮配色 / 面容 ID / 日子自定义颜色修订版。源码在 Windows 上维护，安装时如遇签名或设备相关提示，请按上面的 Mac / Sideloadly 步骤处理。
+1.5.9 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50445556039`，BUILD SUCCEEDED），并通过 Sideloadly 安装到已连接的 iPhone（2026-12-19 12:53，安装进度 100%，IPA hash `8f736487…` 与本次 1.5.9 成品一致）。1.5.6 / 1.5.8 先前的安装也成功。1.5.9 为联网校时 / 按钮配色 / 面容 ID / 日子自定义颜色修订版。源码在 Windows 上维护，安装时如遇签名或设备相关提示，请按上面的 Mac / Sideloadly 步骤处理。
 
 ---
 
