@@ -392,6 +392,14 @@ extension LumiStore {
             )
         }
     }
+
+    private func aiPreviewDiaryEntry(_ args: [String: Any]) -> (event: DayEvent, entry: DiaryEntry)? {
+        guard let match = aiResolveEvent(args),
+              let raw = args["entry_id"] as? String,
+              let id = UUID(uuidString: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let entry = match.event.entries?.first(where: { $0.id == id }) else { return nil }
+        return (match.event, entry)
+    }
 }
 
 private func aiApprovalText(_ args: [String: Any], _ key: String) -> String {
@@ -422,12 +430,4 @@ private func aiApprovalMinutes(_ seconds: Int) -> String {
     let minutes = Double(seconds) / 60.0
     if minutes.rounded() == minutes { return String(Int(minutes)) }
     return String(format: "%.1f", minutes)
-}
-
-private func aiPreviewDiaryEntry(_ args: [String: Any]) -> (event: DayEvent, entry: DiaryEntry)? {
-    guard let match = aiResolveEvent(args),
-          let raw = args["entry_id"] as? String,
-          let id = UUID(uuidString: raw.trimmingCharacters(in: .whitespacesAndNewlines)),
-          let entry = match.event.entries?.first(where: { $0.id == id }) else { return nil }
-    return (match.event, entry)
 }
