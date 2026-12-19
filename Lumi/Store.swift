@@ -359,7 +359,7 @@ final class LumiStore: ObservableObject {
         let key = LumiKeychain.apiKey()
         guard !key.isEmpty else {
             aiKeyConfigured = false
-            aiError = "先在下面填入 DeepSeek API Key，再开始聊天。"
+            aiError = L10n("先在下面填入 DeepSeek API Key，再开始聊天。")
             return
         }
         aiError = nil
@@ -422,21 +422,21 @@ final class LumiStore: ObservableObject {
                 let (data, response) = try await URLSession.shared.data(for: request)
                 let status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status == 401 {
-                    aiError = "DeepSeek API Key 没有通过验证，请检查或换一个 Key。"
+                    aiError = L10n("DeepSeek API Key 没有通过验证，请检查或换一个 Key。")
                     return
                 }
                 if status == 402 {
-                    aiError = "DeepSeek 账户余额不足，请先到开放平台充值。"
+                    aiError = L10n("DeepSeek 账户余额不足，请先到开放平台充值。")
                     return
                 }
                 guard (200..<300).contains(status) else {
-                    aiError = "DeepSeek 暂时没有回应（\(status)），稍后再试。"
+                    aiError = L10nFormat("DeepSeek 暂时没有回应（%lld），稍后再试。", status)
                     return
                 }
                 guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                       let choices = object["choices"] as? [[String: Any]],
                       let message = choices.first?["message"] as? [String: Any] else {
-                    aiError = "DeepSeek 返回了看不懂的格式，请再试一次。"
+                    aiError = L10n("DeepSeek 返回了看不懂的格式，请再试一次。")
                     return
                 }
                 if let toolCalls = message["tool_calls"] as? [[String: Any]], !toolCalls.isEmpty {
@@ -458,14 +458,14 @@ final class LumiStore: ObservableObject {
                 break
             }
             guard let finalAnswer else {
-                if aiError == nil { aiError = "小光这次没有组织好回答，请再发一次试试。" }
+                if aiError == nil { aiError = L10n("小光这次没有组织好回答，请再发一次试试。") }
                 return
             }
             aiMessages.append(AIMessage(role: "assistant", text: finalAnswer))
             if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
             persistAIHistory()
         } catch {
-            aiError = "这次没连上 DeepSeek，请检查网络后再试。"
+            aiError = L10n("这次没连上 DeepSeek，请检查网络后再试。")
         }
     }
 
@@ -511,7 +511,7 @@ final class LumiStore: ObservableObject {
     func chooseFeatured(_ event: DayEvent?) {
         state.featuredEventID = event?.id
         if let event {
-            showToast("首页主卡已换成「\(event.title)」。", symbol: "rectangle.on.rectangle.angled")
+            showToast(L10nFormat("首页主卡已换成「%@」。", event.title), symbol: "rectangle.on.rectangle.angled")
         } else {
             showToast("已恢复自动挑选，展示最近的日子。", symbol: "wand.and.stars")
         }
@@ -632,7 +632,7 @@ final class LumiStore: ObservableObject {
         state.timer.totalDuration = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
         state.timer.remaining = state.timer.totalDuration
         cancelTimerNotification()
-        showToast("已切换到「\(state.timer.mode.title)」，本轮不计入统计。", symbol: "forward.fill")
+        showToast(L10nFormat("已切换到「%@」，本轮不计入统计。", state.timer.mode.title), symbol: "forward.fill")
         endLiveActivity()
     }
 
@@ -686,10 +686,10 @@ final class LumiStore: ObservableObject {
         if settings.haptics { LumiFeedback.success(enabled: true) }
         if settings.sound { LumiFeedback.chime(settings.chimeStyle ?? .soft) }
         let overdueNote = date.timeIntervalSince(completedAt) > 60
-            ? " 这一轮在 \(LumiLogic.cnDateTime(completedAt)) 已经结束，已补记到当天。"
+            ? L10nFormat(" 这一轮在 %@ 已经结束，已补记到当天。", LumiLogic.cnDateTime(completedAt))
             : ""
-        let doneCopy = (doneMode == .focus ? "专注完成。做得很好，起身走走，喝口水吧。" : "休息结束。带着好心情继续出发吧。") + overdueNote
-        let nextCopy = settings.autoNext ? "下一段「\(nextMode.title)」已经开始。" : "下一段「\(nextMode.title)」已经准备好。"
+        let doneCopy = L10n(doneMode == .focus ? "专注完成。做得很好，起身走走，喝口水吧。" : "休息结束。带着好心情继续出发吧。") + overdueNote
+        let nextCopy = settings.autoNext ? L10nFormat("下一段「%@」已经开始。", nextMode.title) : L10nFormat("下一段「%@」已经准备好。", nextMode.title)
         showToast(doneCopy + " " + nextCopy, symbol: "sparkles")
         syncLiveActivity()
     }
@@ -980,7 +980,7 @@ final class LumiStore: ObservableObject {
             state.online.clockSyncedAt = received
             let sign = offset >= 0 ? "+" : "−"
             let text = sign + String(format: "%.2f", abs(offset)) + " 秒"
-            showToast("联网校时完成，本机时钟偏差约 \(text)。", symbol: "clock.arrow.circlepath")
+            showToast(L10nFormat("联网校时完成，本机时钟偏差约 %@。", text), symbol: "clock.arrow.circlepath")
         } catch {
             showToast("这次没能联网校时，仍使用本机时间。", symbol: "wifi.exclamationmark", error: true)
         }

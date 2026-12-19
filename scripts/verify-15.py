@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Static regression checks for the Lumi 1.5 iPhone final source tree.
+
+The Windows build machine cannot run SwiftUI or XCTest. This script guards the
+source-level contracts that are easy to regress while the Xcode cloud runner
+does the real compiler pass.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+APP = ROOT / "Lumi"
+WIDGETS = ROOT / "LumiWidgets"
+SHARED = ROOT / "LumiShared"
+errors: list[str] = []
+checks = 0
+
+
+def check(condition: bool, name: str) -> None:
+    global checks
+    checks += 1
+    if not condition:
+        errors.append(name)
+        print("FAIL " + name)
+    else:
+        print("ok   " + name)
+
+
+def read_tree(directory: pathlib.Path) -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(directory.rglob("*.swift")))
+
+
+def swift_unescape(raw: str) -> str:
+    return (
+        raw.replace("\\n", "\n")
+        .replace("\\t", "\t")
+        .replace('\\"', '"')
+        .replace("\\\\", "\\")
+    )
+
+
+def parse_strings(path: pathlib.Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8-sig")
+    result: dict[str, str] = {}
+    pattern = re.compile(r'"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)"\s*;', re.S)
+    for key, value in pattern.findall(text):
+        normalized = (
+            key.replace("\\n", "\n")
+            .replace("\\t", "\t")
+            .replace('\\"', '"')
+            .replace("\\\\", "\\")
+        )
+        result[normalized] = value
+    return result
+
+
+all_swift = read_tree(APP)
+widget_swift = read_tree(WIDGETS) + "\n" + read_tree(SHARED)
+check("struct LumiCountdownWidget" in widget_swift, "countdown widget exists")
+check("struct LumiDaysWidget" in widget_swift, "multi-day widget exists")
+check("struct LumiFocusWidget" in widget_swift, "focus widget exists")
+check("LumiCountdownConfiguration" in widget_swift, "countdown widget is configurable")
+check("LumiDaysConfiguration" in widget_swift, "multi-day widget is configurable")
+check("AppIntentConfiguration(" in widget_swift, "widgets use AppIntentConfiguration")
+check("LumiWidgetEntityQuery" in widget_swift, "widget day picker query exists")
+check("LumiWidgetStore.save" in all_swift and "LumiWidgetStore.load" in widget_swift, "App Group snapshot round-trip exists")
+check("LumiFocusLiveActivity" in widget_swift and "DynamicIsland" in widget_swift, "Live Activity and Dynamic Island retained")
+check(widget_swift.count("Daniel") >= 5 and "Daniel" in all_swift, "Daniel credit appears in widgets and app")
+
+check("photoNotes" in all_swift and "struct LumiPhotoNote" in all_swift, "private photo note model exists")
+check("struct PhotoTimelineView" in all_swift, "system photo timeline view exists")
+check("PHAsset.fetchAssets" in all_swift and "requestImage" in all_swift, "timeline reads PHAsset library")
+check("LumiPhotoLibrary.image(for: assetID" in (APP / "PlanViews.swift").read_text(encoding="utf-8"), "new diary photo entries reference Photos assets")
+check("LumiPhotoStore.save" not in (APP / "PlanViews.swift").read_text(encoding="utf-8"), "new diary flow does not copy a second photo")
+check("LumiPhotoNote" in all_swift and "photoNotes = notes" in all_swift, "notes persist in AppState")
+
+check("enum LumiPasscodeStore" in all_swift and "SHA256.hash" in all_swift, "passcode uses salted hash")
+check("SecItemAdd" in all_swift and "SecItemCopyMatching" in all_swift, "passcode digest is stored in Keychain")
+check("struct PasscodeLockView" in all_swift and "fullScreenCover" in all_swift, "passcode lock gate exists")
+check("case sixDigits" in all_swift and "case custom" in all_swift, "six-digit and custom passcode modes exist")
+check("lockIfNeeded" in all_swift, "app locks after background")
+
+check("aiToolDefinitions" in all_swift and "performAIToolCall" in all_swift, "AI tool definitions and executor exist")
+for tool in ["create_event", "update_event", "set_featured_event", "set_sticky_note", "calculate_days", "list_events"]:
+    check('"' + tool + '"' in all_swift, "AI tool exists: " + tool)
+check('"tool_calls"' in all_swift and '"tool_choice"' in all_swift, "DeepSeek function-calling loop exists")
+check("LumiSpeechRecognizer" in all_swift and "SFSpeechRecognizer" in all_swift, "voice input exists")
+check("attachmentImage" in all_swift and "PhotosPicker" in all_swift, "AI accepts a photo attachment")
+check("VNClassifyImageRequest" in all_swift and "VNRecognizeTextRequest" in all_swift, "photo is analyzed locally")
+check("NSSpeechRecognitionUsageDescription" in (APP / "Info.plist").read_text(encoding="utf-8"), "speech permission text is declared")
+check("NSMicrophoneUsageDescription" in (APP / "Info.plist").read_text(encoding="utf-8"), "microphone permission text is declared")
+
+check("TimelineView(.animation" in all_swift, "clock uses display-linked TimelineView")
+check("Canvas {" in all_swift and "strokeHand" in all_swift, "analog clock is drawn smoothly")
+check("isSettingsPresented" in all_swift and "setSettingsPresented" in all_swift, "settings freezes background clock publications")
+check("paused: store.isSettingsPresented" in all_swift, "clock animation pauses behind Settings")
+check("startHotLoadIfNeeded" in all_swift and "guard !isSettingsPresented" in all_swift, "hot refresh does not churn Settings")
+
+check("case zhHans" in all_swift and "case zhHant" in all_swift and "case en" in all_swift, "three language choices are modeled")
+check("LumiLocalization.current" in all_swift, "code-driven strings use selected language")
+check("store.language.localeIdentifier" in all_swift, "root environment locale follows selected language")
+check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift, "language settings are backward-compatible")
+
+plist = (APP / "Info.plist").read_text(encoding="utf-8")
+project = (ROOT / "project.yml").read_text(encoding="utf-8")
+widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
+check("<string>1.5.6</string>" in plist and "<string>20</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.6"' in project and 'CURRENT_PROJECT_VERSION: "20"' in project, "project.yml version/build is final")
+check("<string>1.5.6</string>" in widget_plist and "<string>20</string>" in widget_plist, "widget version/build matches app")
+check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
+check("v1.5.6" in all_swift, "about page displays final version")
+check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
+
+en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
+zh_hant_strings = parse_strings(APP / "Localization" / "zh-Hant.lproj" / "Localizable.strings")
+check(len(en_strings) >= 500, "English localization has substantial coverage")
+check(len(zh_hant_strings) >= 500, "Traditional Chinese localization has substantial coverage")
+
+literal_keys = set()
+format_keys = set()
+for match in re.finditer(r'L10n(Format)?\("((?:[^"\\]|\\.)*)"', all_swift):
+    key = swift_unescape(match.group(2))
+    if match.group(1):
+        format_keys.add(key)
+    else:
+        literal_keys.add(key)
+
+missing_en = sorted(k for k in literal_keys if k not in en_strings)
+missing_hant = sorted(k for k in literal_keys if k not in zh_hant_strings)
+check(not missing_en, "every L10n literal key is translated to English" + (": " + repr(missing_en[:8]) if missing_en else ""))
+check(not missing_hant, "every L10n literal key is translated to Traditional Chinese" + (": " + repr(missing_hant[:8]) if missing_hant else ""))
+
+missing_format_en = sorted(k for k in format_keys if k not in en_strings)
+missing_format_hant = sorted(k for k in format_keys if k not in zh_hant_strings)
+check(not missing_format_en, "every L10nFormat key is translated to English" + (": " + repr(missing_format_en[:8]) if missing_format_en else ""))
+check(not missing_format_hant, "every L10nFormat key is translated to Traditional Chinese" + (": " + repr(missing_format_hant[:8]) if missing_format_hant else ""))
+for key in sorted(format_keys):
+    if key in en_strings:
+        check(en_strings[key].count("%") >= key.count("%") - key.count("%%"), "format specifiers preserved: " + key)
+
+# SwiftUI literal string keys should be covered too. Interpolated literals are
+# excluded because SwiftUI synthesizes their format specifiers at compile time.
+ui_literal_keys = set()
+for match in re.finditer(
+    r'(?:Text|Label|Button|TextField|SecureField|Toggle|ProgressView|Picker|navigationTitle|alert)\(\s*"((?:[^"\\\n]|\\.)*)"',
+    all_swift,
+):
+    raw = match.group(1)
+    if "\\(" in raw:
+        continue
+    value = swift_unescape(raw)
+    if re.search(r"[\u4e00-\u9fff]", value):
+        ui_literal_keys.add(value)
+ui_missing_en = sorted(k for k in ui_literal_keys if k not in en_strings)
+ui_missing_hant = sorted(k for k in ui_literal_keys if k not in zh_hant_strings)
+check(not ui_missing_en, "every plain SwiftUI literal key has an English entry" + (": " + repr(ui_missing_en[:8]) if ui_missing_en else ""))
+check(not ui_missing_hant, "every plain SwiftUI literal key has a Traditional Chinese entry" + (": " + repr(ui_missing_hant[:8]) if ui_missing_hant else ""))
+
+print()
+print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")
+if errors:
+    print("FAILED:")
+    for item in errors:
+        print(" - " + item)
+    sys.exit(1)
+print("LUMI iOS 1.5 static regression: PASS")

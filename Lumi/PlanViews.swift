@@ -904,15 +904,8 @@ struct EventEditorSheet: View {
 
     private func addDiaryEntry() {
         let text = diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty || pendingPhotoData != nil || pendingAssetID != nil else { return }
-        var fileName: String?
-        if pendingAssetID == nil, let data = pendingPhotoData {
-            guard let saved = LumiPhotoStore.save(data: data) else {
-                diaryError = L10n("照片没能保存到本机，请再试一次。")
-                return
-            }
-            fileName = saved
-        }
+        guard !text.isEmpty || pendingAssetID != nil else { return }
+        let fileName: String? = nil
         let assetID = pendingAssetID
         entries.append(DiaryEntry(text: text, photoFileName: fileName, photoAssetID: assetID))
         diaryDraft = ""
