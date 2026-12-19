@@ -11,6 +11,14 @@ struct RootView: View {
     @Namespace private var tabNamespace
     @State private var showSettings = false
     @State private var showSplash = true
+    /// Tabs are created lazily, then kept alive. Re-creating a ScrollView on
+    /// every tab switch made it start at the top and jump to the remembered
+    /// offset one frame later. Keeping the visited hierarchy preserves both
+    /// the scroll offset and its navigation state with no visible jump.
+    @State private var visitedTabs: Set<LumiTab> = [.today]
+    /// Hidden tabs receive this frozen clock so they don't recompute their
+    /// time-dependent leaves every second while another tab is visible.
+    @StateObject private var inactiveClock = LumiClock()
 
     var body: some View {
         ZStack {
@@ -19,18 +27,15 @@ struct RootView: View {
             VStack(spacing: 0) {
                 TopBar(showSettings: $showSettings)
                 ZStack(alignment: .top) {
-                    Group {
-                        switch store.tab {
-                        case .today:
-                            TodayView()
-                        case .days:
-                            DaysView()
-                        case .timeline:
-                            PhotoTimelineView(asTab: true)
-                        case .tools:
-                            ToolsTabView()
-                        case .focus:
-                            FocusView()
+                    ForEach(LumiTab.allCases) { tab in
+                        if visitedTabs.contains(tab) {
+                            tabContent(tab)
+                                .opacity(store.tab == tab ? 1 : 0)
+                                .allowsHitTesting(store.tab == tab)
+                                .accessibilityHidden(store.tab != tab)
+                                .environment(\.lumiTabActive, store.tab == tab)
+                                .environmentObject(store.tab == tab ? store.clock : inactiveClock)
+                                .zIndex(store.tab == tab ? 1 : 0)
                         }
                     }
                 }
@@ -78,9 +83,14 @@ struct RootView: View {
         .onChange(of: showSettings) { _, presented in
             store.setSettingsPresented(presented)
         }
+        .onChange(of: store.tab) { _, next in
+            if visitedTabs.contains(next) { return }
+            visitedTabs.insert(next)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
                 scrollMemory.persistNow()
+                store.flushPendingSave()
                 store.lockIfNeeded()
             }
         }
@@ -96,6 +106,7 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             store.tick()
+            store.refreshWidgets()
         }
         .task {
             try? await Task.sleep(nanoseconds: 280_000_000)
@@ -103,6 +114,21 @@ struct RootView: View {
                 showSplash = false
             }
             await store.verifyClockIfNeeded()
+        }
+    }
+
+    @ViewBuilder private func tabContent(_ tab: LumiTab) -> some View {
+        switch tab {
+        case .today:
+            TodayView()
+        case .days:
+            DaysView()
+        case .timeline:
+            PhotoTimelineView(asTab: true)
+        case .tools:
+            ToolsTabView()
+        case .focus:
+            FocusView()
         }
     }
 
@@ -315,17 +341,27 @@ struct AIChatSheet: View {
     @FocusState private var inputFocused: Bool
     @State private var showClearConfirm = false
 
-    private let suggestions = [
-        "帮我创建 12 月 31 日的跨年倒数日",
-        "把「新年」的备注改得温柔一点",
-        "把专注时长改成 30 分钟，并开启自动开始下一段",
-        "把首页今日纸条换成：慢慢来，一切都在变好",
-    ]
+    private var suggestions: [String] {
+        if store.aiMode == .local {
+            return [
+                "最近有什么值得期待的日子？",
+                "我今天还有什么待办？",
+                "今天专注了多久？",
+                "这个 App 怎么用？",
+            ]
+        }
+        return [
+            "帮我创建 12 月 31 日的跨年倒数日",
+            "帮我加一件明天要交的待办",
+            "把专注时长改成 30 分钟，并开启自动开始下一段",
+            "把首页今日纸条换成：慢慢来，一切都在变好",
+        ]
+    }
 
     var body: some View {
         NavigationStack {
             Group {
-                if showKeyEditor || !store.aiKeyConfigured {
+                if showKeyEditor {
                     keySetup
                 } else {
                     chatArea
@@ -344,6 +380,9 @@ struct AIChatSheet: View {
                         symbol: showKeyEditor ? "arrow.uturn.backward" : "key.fill",
                         kind: .primary
                     ) {
+                        if showKeyEditor, !store.aiKeyConfigured, store.aiMode == .deepSeek {
+                            store.setAIMode(.local)
+                        }
                         withAnimation(.easeOut(duration: 0.18)) { showKeyEditor.toggle() }
                     }
                 }
@@ -407,7 +446,7 @@ struct AIChatSheet: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("小光 · 拾光智能助手")
                             .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
-                        Text("用 deepseek-chat 模型，能读你的全部拾光数据，并在你确认后帮你添加、修改或删除。")
+                        Text("本机模式不需要 Key，也不上传；填入 Key 后可额外使用 deepseek-chat 生成文案，并在确认后修改数据。")
                             .font(LumiTheme.font(size: 12))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -420,14 +459,14 @@ struct AIChatSheet: View {
                         Text("小光已获得的权限")
                             .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
                     }
-                    aiPermissionRow(symbol: "eye.fill", text: "读取：日子、日记、照片备注、专注统计、计时器、外观与偏好设置")
+                    aiPermissionRow(symbol: "eye.fill", text: "读取：日子、日记、照片备注、待办、专注统计、计时器、设置与小组件选择")
                     aiPermissionRow(symbol: "pencil.and.outline", text: "修改：新增、修改、删除，每次都需要你在确认卡片上点确认")
                     aiPermissionRow(symbol: "lock.fill", text: "不开放：锁屏密码、面容 ID、DeepSeek API Key")
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LumiTheme.card))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
-                Text("聊天需要你自己的 DeepSeek API Key。它只保存在这台 iPhone 的钥匙串里，不会写入日子数据，也不会显示在聊天记录中。没配 Key 时不会发出任何 AI 请求。")
+                Text("DeepSeek 模式需要你自己的 API Key；它只保存在这台 iPhone 的钥匙串里，不会写入日子数据或聊天记录。不填 Key 也可以返回使用本机模式，本机模式不会发出任何网络请求。")
                     .font(LumiTheme.font(size: 12.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
@@ -472,7 +511,7 @@ struct AIChatSheet: View {
                         .font(LumiTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(LumiTheme.accent)
                 }
-                Text("只有你主动发送消息或照片时，小光才会读取你的日子、日记、照片备注、专注统计、计时器与设置来回答并执行操作。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会真正执行。照片先在 iPhone 本地用 Vision 提取场景与文字，再把描述交给 DeepSeek；照片原图不会上传。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
+                Text("只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要和对话发给 DeepSeek。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地用 Vision 提取场景与文字；照片原图不会上传。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
@@ -525,17 +564,60 @@ struct AIChatSheet: View {
         }
     }
 
+    private var modeBar: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 4) {
+                ForEach([LumiAIEngine.local, .deepSeek], id: \.self) { engine in
+                    let selected = store.aiMode == engine
+                    Button {
+                        if store.state.settings.haptics { LumiFeedback.selection() }
+                        if engine == .deepSeek && !store.aiKeyConfigured {
+                            store.setAIMode(.deepSeek)
+                            showKeyEditor = true
+                        } else {
+                            store.setAIMode(engine)
+                        }
+                    } label: {
+                        Label(
+                            L10n(engine == .local ? "本机" : "DeepSeek"),
+                            systemImage: engine == .local ? "iphone.gen3" : "cloud.fill"
+                        )
+                        .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(Capsule().fill(selected ? LumiTheme.accentSolid : Color.clear))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(4)
+            .background(Capsule().fill(LumiTheme.raised.opacity(0.8)))
+            Text(L10n(store.aiMode == .local
+                 ? "不上传 · 只读本机数据问答"
+                 : "联网发送文字 · 修改前由你确认"))
+                .font(LumiTheme.font(size: 10, weight: .medium))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(LumiTheme.background.opacity(0.96))
+    }
+
     private var chatArea: some View {
         VStack(spacing: 0) {
             aiPermissionHeader
+            modeBar
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         if store.aiMessages.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("今天想让小光帮你做什么？")
+                                Text(L10n(store.aiMode == .local ? "本地小光，能帮你看什么？" : "今天想让小光帮你做什么？"))
                                     .font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
-                                Text("我能读取你的全部拾光数据，也能在得到你确认后帮你新增、修改或删除内容。下面这些可以先试试：")
+                                Text(L10n(store.aiMode == .local
+                                     ? "本地模式会读取此刻的拾光数据，直接回答日子、待办、专注、照片备注和 App 用法。不上传，也不会修改数据。"
+                                     : "DeepSeek 模式能读取你的全部拾光数据，也能在得到你确认后新增、修改或删除内容。下面这些可以先试试："))
                                     .font(LumiTheme.font(size: 12))
                                     .foregroundStyle(LumiTheme.secondaryLabel)
                                 ForEach(suggestions, id: \.self) { suggestion in
@@ -567,7 +649,7 @@ struct AIChatSheet: View {
                         if store.isAISending {
                             HStack(spacing: 8) {
                                 ProgressView().controlSize(.mini).tint(LumiTheme.accent)
-                                Text("小光正在想…")
+                                Text(L10n(store.aiMode == .local ? "正在查看本机数据…" : "小光正在想…"))
                                     .font(LumiTheme.font(size: 12))
                                     .foregroundStyle(LumiTheme.secondaryLabel)
                             }
@@ -792,6 +874,12 @@ struct AIBubble: View {
                 Label(L10n(label), systemImage: "photo.fill")
                     .font(LumiTheme.font(size: 10.5, weight: .semibold))
                     .foregroundStyle(isUser ? Color.white.opacity(0.82) : LumiTheme.secondaryLabel)
+                    .padding(.horizontal, 4)
+            }
+            if !isUser, message.engine == .local {
+                Label("本机回答 · 未上传", systemImage: "iphone.gen3")
+                    .font(LumiTheme.font(size: 9.5, weight: .semibold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
                     .padding(.horizontal, 4)
             }
             Text(message.text)

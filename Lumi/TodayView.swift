@@ -5,6 +5,7 @@ struct TodayView: View {
     @State private var editorRoute: EventEditorRoute?
     @State private var showingFeaturedPicker = false
     @State private var showTools = false
+    @State private var showTodos = false
 
     var body: some View {
         ScrollView {
@@ -13,6 +14,7 @@ struct TodayView: View {
                 NowCard()
                 featuredHero
                 quickLinks
+                TodoSummaryCard(onOpen: { showTodos = true })
                 CheerBanner()
                 QuoteCard()
                 HotTopicsCard()
@@ -43,6 +45,20 @@ struct TodayView: View {
         .sheet(isPresented: $showTools) {
             ToolsSheet()
                 .environmentObject(store)
+        }
+        .sheet(isPresented: $showTodos) {
+            NavigationStack {
+                TodoListView(autofocusComposer: true)
+                    .environmentObject(store)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            LumiToolbarAction(title: "关闭", symbol: "xmark", kind: .neutral) { showTodos = false }
+                        }
+                    }
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(32)
         }
     }
 
@@ -131,11 +147,13 @@ private struct TodayGreeting: View {
 
 struct NowCard: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var clock: LumiClock
+    @Environment(\.lumiTabActive) private var tabActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0, paused: store.isSettingsPresented)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0, paused: !tabActive || clock.isCovered)) { timeline in
             clockContent(timeline.date.addingTimeInterval(store.state.online.clockOffset))
         }
         .padding(.horizontal, 18)
@@ -234,7 +252,7 @@ struct NowCard: View {
                 }
                 .layoutPriority(1)
                 Spacer(minLength: 0)
-                AnalogClock(date: date, paused: store.isSettingsPresented, size: 88)
+                AnalogClock(date: date, paused: !tabActive || clock.isCovered, size: 88)
             }
 
             HStack(spacing: 8) {
@@ -804,10 +822,14 @@ struct HotTopicsCard: View {
 
 struct HotTopicsContent: View {
     @EnvironmentObject private var store: LumiStore
+    @State private var editorialShift = 0
 
     var body: some View {
         let hot = store.state.online.hot
         VStack(alignment: .leading, spacing: 10) {
+            if (store.state.settings.hotFeed ?? .weibo) == .rednote {
+                LumiEditorialBanner(shift: $editorialShift)
+            }
             HStack(alignment: .bottom, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
@@ -930,6 +952,73 @@ struct HotTopicsContent: View {
             .minimumScaleFactor(0.72)
         }
         .lumiCard(corner: 24, padding: 18)
+    }
+}
+
+/// A more considered, magazine-like note above the Xiaohongshu feed. The
+/// short "微光" card on the home page stays casual; this one is intentionally
+/// a little slower, like a line worth saving.
+struct LumiEditorialBanner: View {
+    @EnvironmentObject private var store: LumiStore
+    @Binding var shift: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
+                Rectangle()
+                    .fill(LumiTheme.accent)
+                    .frame(width: 18, height: 2)
+                Text("LUMI EDIT · 今日灵感")
+                    .font(LumiTheme.font(size: 9.5, weight: .bold, design: .rounded))
+                    .tracking(1.6)
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer(minLength: 0)
+                Button {
+                    withAnimation(.smooth(duration: 0.3)) { shift += 1 }
+                    if store.state.settings.haptics { LumiFeedback.tap() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .frame(width: 30, height: 30)
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.86))
+                .accessibilityLabel("换一句今日灵感")
+            }
+            Text("写给今天的你")
+                .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(LumiTheme.accent)
+            Text(LumiLogic.editorial(at: store.now, shift: shift))
+                .font(LumiTheme.font(size: 18, weight: .semibold, design: .rounded))
+                .tracking(-0.2)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+                .id(shift)
+                .transition(.opacity.combined(with: .offset(y: 4)))
+            HStack(spacing: 6) {
+                Image(systemName: "quote.opening")
+                    .font(LumiTheme.font(size: 9, weight: .bold))
+                Text("把喜欢的句子，留给正在发光的你。")
+                    .font(LumiTheme.font(size: 10.5, weight: .medium))
+                    .lineLimit(2)
+            }
+            .foregroundStyle(LumiTheme.secondaryLabel)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            LinearGradient(
+                colors: [
+                    LumiTheme.accent.opacity(0.19),
+                    LumiTheme.accentWarm.opacity(0.10),
+                    LumiTheme.card.opacity(0.72),
+                ],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ),
+            in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(LumiTheme.accent.opacity(0.18), lineWidth: 0.8))
+        .animation(.smooth(duration: 0.3), value: shift)
     }
 }
 

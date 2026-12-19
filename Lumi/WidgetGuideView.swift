@@ -16,11 +16,12 @@ struct WidgetGuideView: View {
                 Text("把重要的日子，放在抬眼就能看见的地方")
                     .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。添加后再次长按组件并点「编辑小组件」，就能自己挑选日子、显示数量和样式。")
+        Text("添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。添加后再次长按组件并点「编辑小组件」，就能自己挑选日子、显示数量和样式。")
                     .font(LumiTheme.font(size: 13))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
+                widgetSyncStatus
                 NavigationLink {
                     WidgetSelectionView()
                         .environmentObject(store)
@@ -48,7 +49,7 @@ struct WidgetGuideView: View {
                     .padding(14)
                     .lumiCard(corner: 21, padding: 0)
                 }
-                Text("小组件由 Daniel 设计开发。若使用免费 Apple ID 签名且系统不提供 App Group，静态桌面组件可能无法读取 App 的数据；App 内倒数、提醒与实况框仍可正常使用。")
+                Text("小组件由 Daniel 设计开发。免费 Apple ID 重新签名时，部分侧载工具会移除 App Group，桌面组件就只能显示默认占位；上面的状态会如实告诉你。App 内倒数、提醒与实况框不受影响。")
                     .font(LumiTheme.font(size: 11))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(2)
@@ -59,6 +60,26 @@ struct WidgetGuideView: View {
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("小组件")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var widgetSyncStatus: some View {
+        let available = LumiWidgetStore.isSharedContainerAvailable
+        return HStack(spacing: 11) {
+            Image(systemName: available ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .font(LumiTheme.font(size: 18, weight: .semibold))
+                .foregroundStyle(available ? Color.green : Color.orange)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n(available ? "小组件数据通道已连通" : "小组件数据通道不可用"))
+                    .font(LumiTheme.font(size: 13, weight: .semibold))
+                Text(L10n(available ? "桌面组件会读取这里的日子与选日设置，并在回到 App 时刷新。" : "当前签名没有保留 App Group，桌面组件只能显示默认占位。请换用支持 App Group 的签名方式后重装。"))
+                    .font(LumiTheme.font(size: 10.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(13)
+        .lumiCard(corner: 18, padding: 0)
     }
 }
 

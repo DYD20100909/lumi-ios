@@ -55,6 +55,16 @@ extension LumiWidgetEvent {
         return calendar.dateComponents([.day], from: from, to: to).day ?? 0
     }
 
+    /// Completed calendar days since the original saved date. For a
+    /// first-day anniversary this is 0; the widget uses +1 for "第 N 天".
+    func elapsedDays(at date: Date) -> Int? {
+        guard isAnniversary, let startDate else { return nil }
+        let calendar = Calendar.current
+        let from = calendar.startOfDay(for: startDate)
+        let to = calendar.startOfDay(for: date)
+        return calendar.dateComponents([.day], from: from, to: to).day
+    }
+
     var tint: Color {
         Color(lumiHex: colorHex) ?? Color(red: 0.86, green: 0.39, blue: 0.51)
     }
@@ -72,6 +82,14 @@ extension LumiWidgetEvent {
 
     func statusLine(at date: Date, strings: LumiWidgetStrings) -> String {
         let value = days(from: date)
+        if isAnniversary, let elapsed = elapsedDays(at: date) {
+            if elapsed < 0 {
+                return strings.pick("还有 \(abs(value)) 天开始", "還有 \(abs(value)) 天開始", "starts in \(abs(value)) days")
+            }
+            let dayNumber = elapsed + 1
+            if elapsed == 0 { return strings.pick("从今天开始记录", "從今天開始記錄", "day 1") }
+            return strings.pick("相伴第 \(dayNumber) 天", "相伴第 \(dayNumber) 天", "day \(dayNumber) together")
+        }
         if value == 0 { return strings.today }
         if isAnniversary {
             return strings.pick("相伴 \(abs(value)) 天", "相伴 \(abs(value)) 天", "\(abs(value)) days together")
@@ -304,6 +322,20 @@ struct LumiCountdownWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     private var days: Int { entry.event.days(from: entry.date) }
+    private var anniversaryDays: Int? {
+        guard let elapsed = entry.event.elapsedDays(at: entry.date) else { return nil }
+        return elapsed >= 0 ? elapsed + 1 : nil
+    }
+    private var countdownToday: Bool { !entry.event.isAnniversary && days == 0 }
+    private var mainNumber: Int { anniversaryDays ?? abs(days) }
+    private var leadText: String {
+        if entry.event.isAnniversary {
+            return entry.strings.pick("相伴第", "相伴第", "day")
+        }
+        if days > 0 { return entry.strings.pick("距离", "距離", "in") }
+        if days < 0 { return entry.strings.pick("已过", "已過", "since") }
+        return ""
+    }
     private var accent: Color { entry.event.tint }
     private var isAccessory: Bool {
         family == .accessoryCircular || family == .accessoryRectangular || family == .accessoryInline
@@ -317,7 +349,7 @@ struct LumiCountdownWidgetView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 0) {
-                    if days == 0 {
+                    if countdownToday {
                         Image(systemName: "sparkles")
                             .font(.system(size: 17, weight: .bold))
                         Text(entry.strings.today)
@@ -325,7 +357,7 @@ struct LumiCountdownWidgetView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     } else {
-                        Text("\(abs(days))")
+                        Text("\(mainNumber)")
                             .font(.system(size: 25, weight: .bold, design: .rounded))
                             .minimumScaleFactor(0.65)
                             .lineLimit(1)
@@ -366,15 +398,21 @@ struct LumiCountdownWidgetView: View {
                     .font(.system(size: 15, weight: .bold, design: .rounded))
                     .lineLimit(2)
                     .minimumScaleFactor(0.74)
-                if days == 0 {
+                if countdownToday {
                     Text(entry.strings.today)
                         .font(.system(size: 25, weight: .bold, design: .rounded))
                         .foregroundStyle(accent)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 } else {
+                    if !leadText.isEmpty {
+                        Text(leadText)
+                            .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                     HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text("\(abs(days))")
+                        Text("\(mainNumber)")
                             .font(.system(size: 36, weight: .bold, design: .rounded))
                             .foregroundStyle(accent)
                             .minimumScaleFactor(0.65)
@@ -385,7 +423,7 @@ struct LumiCountdownWidgetView: View {
                     }
                     .lineLimit(1)
                 }
-                Text(days == 0 ? entry.event.dateLine(entry.strings) : statusDetail)
+                Text(countdownToday ? entry.event.dateLine(entry.strings) : statusDetail)
                     .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -396,15 +434,21 @@ struct LumiCountdownWidgetView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     brandFooter(entry.strings)
                     Spacer(minLength: 2)
-                    if days == 0 {
+                    if countdownToday {
                         Text(entry.strings.today)
                             .font(.system(size: 29, weight: .bold, design: .rounded))
                             .foregroundStyle(accent)
                             .minimumScaleFactor(0.65)
                             .lineLimit(1)
                     } else {
+                        if !leadText.isEmpty {
+                            Text(leadText)
+                                .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(abs(days))")
+                            Text("\(mainNumber)")
                                 .font(.system(size: 44, weight: .bold, design: .rounded))
                                 .foregroundStyle(accent)
                                 .minimumScaleFactor(0.65)
@@ -434,6 +478,10 @@ struct LumiCountdownWidgetView: View {
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                         .lineLimit(2)
                         .minimumScaleFactor(0.78)
+                    Text(entry.event.isAnniversary ? entry.strings.pick("纪念日", "紀念日", "Anniversary") : entry.strings.pick("倒数日", "倒數日", "Countdown"))
+                        .font(.system(size: 9.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(accent)
+                        .lineLimit(1)
                     Text(entry.event.dateLine(entry.strings))
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -456,10 +504,13 @@ struct LumiCountdownWidgetView: View {
     }
 
     private var statusDetail: String {
-        if days == 0 { return entry.event.dateLine(entry.strings) }
-        if entry.event.isAnniversary { return entry.strings.pick("相伴的日子", "相伴的日子", "together") }
-        if days > 0 { return entry.strings.pick("离那一天越来越近", "離那一天越來越近", "getting closer") }
-        return entry.strings.pick("已经好好走过的日子", "已經好好走過的日子", "already lived") 
+        if countdownToday { return entry.event.dateLine(entry.strings) }
+        if let anniversaryDays {
+            if days == 0 { return entry.strings.pick("今天就是周年纪念日", "今天就是週年紀念日", "anniversary today") }
+            return entry.strings.pick("相伴第 \(anniversaryDays) 天 · 距下次 \(max(0, days)) 天", "相伴第 \(anniversaryDays) 天 · 距下次 \(max(0, days)) 天", "day \(anniversaryDays) · \(max(0, days)) to next")
+        }
+        if days > 0 { return entry.strings.pick("距离那一天还有 \(days) 天", "距離那一天還有 \(days) 天", "\(days) days to go") }
+        return entry.strings.pick("已经好好走过 \(abs(days)) 天", "已經好好走過 \(abs(days)) 天", "\(abs(days)) days since")
     }
 
     var body: some View {

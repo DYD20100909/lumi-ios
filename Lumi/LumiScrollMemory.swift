@@ -23,10 +23,14 @@ final class LumiScrollMemory: ObservableObject {
         let value = max(0, offset)
         if let old = offsets[key], abs(old - value) < 0.5 { return }
         offsets[key] = value
-        persistTask?.cancel()
+        // Geometry changes arrive on every display frame. Never cancel and
+        // recreate a Task for each one: the already-pending debounce will
+        // persist the latest value in `offsets` when it wakes.
+        guard persistTask == nil else { return }
         persistTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 240_000_000)
             guard !Task.isCancelled, let self else { return }
+            self.persistTask = nil
             self.persistNow()
         }
     }
@@ -45,7 +49,7 @@ private struct LumiScrollMemoryModifier: ViewModifier {
     var ready: Bool = true
     @EnvironmentObject private var memory: LumiScrollMemory
     @State private var position = ScrollPosition(edge: .top)
-    @State private var restoring = true
+    @State private var restoring = false
     @State private var didRequestRestore = false
 
     func body(content: Content) -> some View {
@@ -68,24 +72,30 @@ private struct LumiScrollMemoryModifier: ViewModifier {
                 // `memory`; persisting here also catches a final sub-0.5px move.
                 memory.persistNow()
             }
+            .opacity(restoring ? 0 : 1)
+            .allowsHitTesting(!restoring)
     }
 
     private func restoreOffsetIfReady() {
         guard ready, !didRequestRestore else { return }
         didRequestRestore = true
         let saved = memory.offset(for: key)
-        restoring = true
         guard saved > 0.5 else {
             restoring = false
             return
         }
+        restoring = true
         // Give the lazy stack one layout pass to know its real content height
         // before asking ScrollPosition to jump back to the remembered offset.
+        // Keep the list hidden during that short layout pass so the user never
+        // sees a flash of row 0 followed by a jump.
         Task { @MainActor in
             await Task.yield()
-            try? await Task.sleep(nanoseconds: 60_000_000)
+            try? await Task.sleep(nanoseconds: 40_000_000)
+            guard !Task.isCancelled else { return }
             position.scrollTo(y: saved)
-            try? await Task.sleep(nanoseconds: 120_000_000)
+            try? await Task.sleep(nanoseconds: 24_000_000)
+            guard !Task.isCancelled else { return }
             restoring = false
         }
     }

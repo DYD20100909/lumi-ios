@@ -930,10 +930,16 @@ struct EventEditorSheet: View {
 
     private func diaryEntryRow(_ entry: DiaryEntry) -> some View {
         HStack(alignment: .top, spacing: 10) {
-            if let image = entryImage(entry) {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFill()
+            if entry.photoAssetID != nil || entry.photoFileName != nil {
+                LumiStoredImage(
+                    assetID: entry.photoAssetID,
+                    fileName: entry.photoFileName,
+                    targetSize: CGSize(width: 180, height: 180)
+                ) { image in
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                }
                     .frame(width: 62, height: 62)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
@@ -976,23 +982,13 @@ struct EventEditorSheet: View {
             diaryError = "这张照片没有可引用的相册标识，请换一张系统相册照片。"
             return
         }
-        guard let image = LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 900, height: 900)) else {
+        guard let image = await LumiPhotoLibrary.requestImage(for: assetID, targetSize: CGSize(width: 900, height: 900)) else {
             diaryError = "需要允许拾光访问系统相册才能引用这张照片；不会在应用内另存副本。"
             return
         }
         pendingAssetID = assetID
         pendingPhoto = image
         pendingPhotoData = nil
-    }
-
-    private func entryImage(_ entry: DiaryEntry) -> UIImage? {
-        if let assetID = entry.photoAssetID {
-            return LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 180, height: 180))
-        }
-        if let name = entry.photoFileName {
-            return LumiPhotoStore.image(named: name)
-        }
-        return nil
     }
 
     private func addDiaryEntry() {
@@ -1179,28 +1175,35 @@ struct EventDetailSheet: View {
                             if let entries = event.entries, !entries.isEmpty {
                                 ForEach(entries) { entry in
                                     VStack(alignment: .leading, spacing: 8) {
-                                        if let image = entryImage(entry) {
-                                            Button {
-                                                viewerItem = PhotoViewerItem(image: image)
-                                            } label: {
-                                                Image(uiImage: image)
-                                                    .resizable()
-                                                    .scaledToFill()
-                                                    .frame(maxWidth: .infinity)
-                                                    .frame(height: 220)
-                                                    .clipped()
-                                                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                                    .overlay(alignment: .bottomTrailing) {
-                                                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                                            .font(LumiTheme.font(size: 10, weight: .bold))
-                                                            .foregroundStyle(.white)
-                                                            .padding(7)
-                                                            .background(Circle().fill(Color.black.opacity(0.45)))
-                                                            .padding(8)
-                                                    }
+                                        if entry.photoAssetID != nil || entry.photoFileName != nil {
+                                            LumiStoredImage(
+                                                assetID: entry.photoAssetID,
+                                                fileName: entry.photoFileName,
+                                                targetSize: CGSize(width: 900, height: 900)
+                                            ) { image in
+                                                Button {
+                                                    viewerItem = PhotoViewerItem(image: image)
+                                                } label: {
+                                                    Image(uiImage: image)
+                                                        .resizable()
+                                                        .scaledToFill()
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel("查看大图")
                                             }
-                                            .buttonStyle(.plain)
-                                            .accessibilityLabel("查看大图")
+                                            .frame(maxWidth: .infinity)
+                                            .frame(height: 220)
+                                            .clipped()
+                                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                            .overlay(alignment: .bottomTrailing) {
+                                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                                    .font(LumiTheme.font(size: 10, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                                    .padding(7)
+                                                    .background(Circle().fill(Color.black.opacity(0.45)))
+                                                    .padding(8)
+                                                    .allowsHitTesting(false)
+                                            }
                                         }
                                         if !entry.text.isEmpty {
                                             Text(entry.text)
@@ -1245,13 +1248,4 @@ struct EventDetailSheet: View {
         }
     }
 
-    private func entryImage(_ entry: DiaryEntry) -> UIImage? {
-        if let assetID = entry.photoAssetID {
-            return LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 900, height: 900))
-        }
-        if let name = entry.photoFileName {
-            return LumiPhotoStore.image(named: name)
-        }
-        return nil
-    }
 }

@@ -308,6 +308,7 @@ struct PhotoTimelineView: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.lumiTabActive) private var tabActive
     @StateObject private var model = LumiPhotoTimelineModel()
     @State private var selection: TimelinePhotoSelection?
     @State private var selectedCalendarDay: TimelineCalendarDaySelection?
@@ -384,8 +385,23 @@ struct PhotoTimelineView: View {
             model.rebuild(from: store.state)
             didLoadTimeline = true
         }
-        .onChange(of: store.state) { _, newState in
+        .onChange(of: store.state) { oldState, newState in
+            // Keep a hidden cached tab quiet. Only the handful of fields the
+            // timeline actually renders can change this snapshot; a focus
+            // stepper tap or a todo checkbox must not rebuild thousands of
+            // photo rows behind another tab.
+            guard tabActive else { return }
+            guard oldState.events != newState.events
+                || oldState.photoNotes != newState.photoNotes
+                || oldState.settings.language != newState.settings.language else { return }
             model.rebuild(from: newState)
+        }
+        .onChange(of: tabActive) { _, active in
+            if active {
+                model.rebuild(from: store.state)
+            } else {
+                model.resetPrefetch()
+            }
         }
         .onChange(of: filter) { _, _ in
             model.resetPrefetch()
@@ -993,6 +1009,18 @@ struct TimelineVideoPlayerView: View {
 
     private func load() async {
         didFail = false
+        // A recording session left behind by voice input, or the default
+        // ambient category, can mute a VideoPlayer. Explicitly use the
+        // playback/movie category so the video's own soundtrack is audible
+        // even when the ring/silent switch is set to silent.
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .moviePlayback, options: [.allowAirPlay, .allowBluetoothA2DP])
+            try session.setActive(true)
+        } catch {
+            // Keep the player usable; it may still play through the current
+            // route if the session cannot be changed.
+        }
         let options = PHVideoRequestOptions()
         options.isNetworkAccessAllowed = true
         options.deliveryMode = .automatic
@@ -1003,7 +1031,10 @@ struct TimelineVideoPlayerView: View {
         }
         guard !Task.isCancelled else { return }
         if let avAsset {
-            player = AVPlayer(playerItem: AVPlayerItem(asset: avAsset))
+            let nextPlayer = AVPlayer(playerItem: AVPlayerItem(asset: avAsset))
+            nextPlayer.isMuted = false
+            nextPlayer.volume = 1
+            player = nextPlayer
         } else {
             didFail = true
         }

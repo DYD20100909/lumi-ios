@@ -20,6 +20,21 @@ struct LumiPhotoNote: Codable, Equatable {
     var updatedAt: Date = Date()
 }
 
+/// A small, private to-do item that belongs beside the user's days. Optional
+/// dates are deliberately plain dates instead of repeating notifications: a
+/// to-do is a gentle intention, not another source of pressure.
+struct LumiTodo: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var note: String = ""
+    var dueDate: Date? = nil
+    var isCompleted: Bool = false
+    var createdAt: Date = Date()
+    var completedAt: Date? = nil
+    /// 0 = ordinary, 1 = important. Kept as an Int so future data can evolve.
+    var priority: Int = 0
+}
+
 enum LumiPhotoLibrary {
     /// Photos shown in the timeline are decoded at about 600 px.  A previous
     /// plain dictionary kept up to 180 images (plus full-resolution detail
@@ -200,6 +215,11 @@ enum LumiPhotoStore {
     }
 }
 
+enum LumiAIEngine: String, Codable, Equatable, Hashable {
+    case local
+    case deepSeek
+}
+
 struct AIMessage: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
     var role: String
@@ -207,6 +227,9 @@ struct AIMessage: Identifiable, Codable, Equatable {
     var createdAt: Date = Date()
     var attachmentLabel: String? = nil
     var attachmentSummary: String? = nil
+    /// Optional for backward compatibility with chat history saved before
+    /// 1.5.21. `nil` means the source was not recorded (legacy DeepSeek chat).
+    var engine: LumiAIEngine? = nil
 }
 
 /// A human-readable description of one data-changing tool call. 小光 never
@@ -376,6 +399,9 @@ struct DayEvent: Identifiable, Codable, Equatable {
     var strongReminder: Bool? = nil
     var annual: Bool? = nil
     var customColorHex: String? = nil
+    /// Stable identifier of the Event Library template that created this day.
+    /// Optional so pre-1.5.21 saved days continue to decode unchanged.
+    var templateID: String? = nil
 
     var primaryColor: Color {
         if let hex = customColorHex, let custom = Color(hex: hex) { return custom }
@@ -701,6 +727,10 @@ struct AppState: Codable, Equatable {
     var stickyNote: String? = nil
     var online = OnlineState()
     var photoNotes: [String: LumiPhotoNote]? = nil
+    /// Optional on purpose: older state.json files do not contain this key,
+    /// and Swift's synthesized Decodable requires optional properties for
+    /// backward-compatible additions.
+    var todos: [LumiTodo]? = nil
 }
 
 struct ToastMessage: Identifiable, Equatable {
@@ -736,10 +766,22 @@ enum LumiLogic {
     static let hour: TimeInterval = 3_600
     static let minute: TimeInterval = 60
 
-    static var calendar: Calendar {
+    private static var cachedCalendar = makeCalendar()
+    private static var cachedCalendarTimeZone = TimeZone.current
+
+    private static func makeCalendar() -> Calendar {
         var value = Calendar(identifier: .gregorian)
         value.timeZone = .current
         return value
+    }
+
+    static var calendar: Calendar {
+        let zone = TimeZone.current
+        if zone != cachedCalendarTimeZone {
+            cachedCalendarTimeZone = zone
+            cachedCalendar = makeCalendar()
+        }
+        return cachedCalendar
     }
 
     static func moment(for event: DayEvent, at now: Date) -> Moment {
@@ -982,6 +1024,10 @@ enum LumiLogic {
         return L10n(LumiCopy.encouragements[positiveMod(bucket + shift, LumiCopy.encouragements.count)])
     }
 
+    static func editorial(at date: Date, shift: Int) -> String {
+        L10n(LumiCopy.editorials[positiveMod(dayOfYear(date) + shift, LumiCopy.editorials.count)])
+    }
+
     static func positiveMod(_ value: Int, _ length: Int) -> Int {
         guard length > 0 else { return 0 }
         let result = value % length
@@ -1091,5 +1137,20 @@ enum LumiCopy {
         "你不需要证明什么，你的存在本身就很好。",
         "把今天过好，明天自然会来敲门。",
         "感到迷茫的时候，就先点亮离你最近的那盏灯。",
+    ]
+
+    /// A slower, more editorial voice used above the Xiaohongshu feed. Kept
+    /// separate from the short "微光" card so the two never feel repetitive.
+    static let editorials: [String] = [
+        "不必把自己折叠成别人喜欢的样子。舒展一点，你的光才有地方落下来。",
+        "把期待放回自己身上。你认真生活的每一天，都在替未来铺一条亮着的路。",
+        "慢不是落后，是你终于愿意听一听自己的节奏。",
+        "别急着向世界证明什么。把今天过得笃定，答案会自己走过来。",
+        "真正的松弛，不是什么都不做，而是知道什么值得全力以赴。",
+        "你可以一边笨拙地向前，一边认真地喜欢现在的自己。",
+        "生活不是等待暴风雨过去，而是学会在雨里认出自己的轮廓。",
+        "把能量留给让你眼睛发亮的事，把时间留给会回应你的人。",
+        "你身上最好的部分，正在被那些你认真坚持的小事慢慢照亮。",
+        "愿你有往前走的勇气，也有停下来抱抱自己的温柔。",
     ]
 }

@@ -157,71 +157,53 @@ struct PasscodeLockView: View {
 
     var body: some View {
         ZStack {
-            LumiTheme.background.ignoresSafeArea()
-            VStack(spacing: 18) {
-                Spacer(minLength: 16)
-                BrandTile(size: 68)
+            LumiBackground()
+            VStack(spacing: 0) {
+                Spacer(minLength: 12)
+                lockEmblem
                 Text("拾光已锁定")
-                    .font(LumiTheme.font(size: 25, weight: .bold, design: .rounded))
-                Text(store.passcodeKind.hint)
+                    .font(LumiTheme.font(size: 26, weight: .bold, design: .rounded))
+                    .tracking(-0.3)
+                    .padding(.top, 16)
+                Text(store.passcodeKind == .sixDigits
+                     ? L10n("输入 6 位密码，回到你的拾光。")
+                     : L10n("输入密码，回到你的拾光。"))
                     .font(LumiTheme.font(size: 13, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
-                if store.faceIDEnabled && LumiBiometric.isAvailable {
-                    Button {
-                        attemptFaceID()
-                    } label: {
-                        Label(L10nFormat("使用%@解锁", LumiBiometric.label), systemImage: LumiBiometric.icon)
-                            .font(LumiTheme.font(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(LumiTheme.accent)
-                            .padding(.horizontal, 18)
-                            .frame(minHeight: 44)
-                            .background(Capsule().fill(LumiTheme.accent.opacity(0.12)))
-                            .overlay(Capsule().strokeBorder(LumiTheme.accent.opacity(0.26), lineWidth: 0.8))
-                    }
-                    .buttonStyle(LumiPressStyle(scale: 0.95))
-                    .padding(.top, 2)
-                }
+                    .padding(.top, 6)
+
                 if store.passcodeKind == .sixDigits {
                     dots
-                        .padding(.top, 8)
+                        .padding(.top, 20)
+                        .offset(x: shakes)
+                    errorSlot
                     keypad
                         .padding(.top, 8)
+                    if store.faceIDEnabled && LumiBiometric.isAvailable {
+                        faceIDButton
+                            .padding(.top, 12)
+                    }
                 } else {
-                    SecureField("输入密码", text: $input)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .focused($customFocused)
-                        .submitLabel(.done)
-                        .onSubmit { attempt() }
-                        .font(LumiTheme.font(size: 17, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 16)
-                        .frame(height: 52)
-                        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(LumiTheme.card))
-                        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 1))
-                        .padding(.horizontal, 34)
-                        .padding(.top, 12)
+                    customField
+                        .padding(.top, 20)
+                    errorSlot
                     Button("解锁拾光") { attempt() }
                         .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
                         .padding(.horizontal, 34)
                         .disabled(input.isEmpty)
+                        .opacity(input.isEmpty ? 0.6 : 1)
+                    if store.faceIDEnabled && LumiBiometric.isAvailable {
+                        faceIDButton
+                            .padding(.top, 12)
+                    }
                 }
-                if !errorMessage.isEmpty {
-                    Text(errorMessage)
-                        .font(LumiTheme.font(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.red)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 28)
-                        .transition(.opacity)
-                }
-                Text("密码只保存在这台设备上，不会上传，也不会写进备份。")
-                    .font(LumiTheme.font(size: 10.5))
+                Spacer(minLength: 12)
+                Label("只属于这台 iPhone", systemImage: "lock.shield.fill")
+                    .font(LumiTheme.font(size: 10.5, weight: .medium))
                     .foregroundStyle(LumiTheme.tertiaryLabel)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 30)
-                Spacer(minLength: 20)
+                    .padding(.bottom, 10)
             }
-            .offset(x: shakes)
+            .padding(.horizontal, 24)
         }
         .interactiveDismissDisabled(true)
         .onAppear {
@@ -233,13 +215,87 @@ struct PasscodeLockView: View {
         }
     }
 
+    private var lockEmblem: some View {
+        ZStack {
+            Circle()
+                .fill(LumiTheme.card.opacity(0.72))
+                .frame(width: 106, height: 106)
+                .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                .shadow(color: LumiTheme.accent.opacity(0.14), radius: 20, y: 10)
+            BrandTile(size: 64)
+            Image(systemName: "lock.fill")
+                .font(LumiTheme.font(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(LumiTheme.accentSolid))
+                .overlay(Circle().strokeBorder(LumiTheme.background, lineWidth: 2.5))
+                .offset(x: 39, y: 39)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var errorSlot: some View {
+        Group {
+            if !errorMessage.isEmpty {
+                Label(errorMessage, systemImage: "exclamationmark.circle.fill")
+                    .font(LumiTheme.font(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.red)
+                    .multilineTextAlignment(.center)
+                    .transition(.opacity)
+            } else {
+                Text(" ")
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(height: 24)
+        .padding(.top, 4)
+    }
+
+    private var faceIDButton: some View {
+        Button {
+            attemptFaceID()
+        } label: {
+            Label(L10nFormat("使用%@解锁", LumiBiometric.label), systemImage: LumiBiometric.icon)
+                .font(LumiTheme.font(size: 13.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(LumiTheme.accent)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(LumiTheme.accent.opacity(0.10)))
+                .overlay(Capsule().strokeBorder(LumiTheme.accent.opacity(0.24), lineWidth: 0.8))
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.95))
+    }
+
+    private var customField: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "lock.fill")
+                .font(LumiTheme.font(size: 13, weight: .semibold))
+                .foregroundStyle(LumiTheme.accent)
+            SecureField("输入密码", text: $input)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .focused($customFocused)
+                .submitLabel(.done)
+                .onSubmit { attempt() }
+                .font(LumiTheme.font(size: 17, weight: .semibold))
+                .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 54)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LumiTheme.card))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LumiTheme.strokeStrong, lineWidth: 1))
+        .padding(.horizontal, 10)
+    }
+
     private var dots: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 17) {
             ForEach(0..<6, id: \.self) { index in
                 Circle()
-                    .fill(index < input.count ? LumiTheme.accent : LumiTheme.raised)
-                    .frame(width: 12, height: 12)
-                    .overlay(Circle().strokeBorder(index < input.count ? LumiTheme.accent : LumiTheme.strokeStrong, lineWidth: 1))
+                    .fill(index < input.count ? LumiTheme.accentSolid : LumiTheme.raised)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().strokeBorder(index < input.count ? Color.clear : LumiTheme.strokeStrong, lineWidth: 1))
+                    .scaleEffect(index < input.count ? 1.0 : 0.9)
+                    .animation(.snappy(duration: 0.16, extraBounce: 0.08), value: input.count)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -247,10 +303,10 @@ struct PasscodeLockView: View {
     }
 
     private var keypad: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(72), spacing: 18), count: 3), spacing: 13) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(76), spacing: 20), count: 3), spacing: 12) {
             ForEach(keys, id: \.self) { key in
                 if key.isEmpty {
-                    Color.clear.frame(width: 72, height: 58)
+                    Color.clear.frame(width: 76, height: 66)
                 } else {
                     Button {
                         press(key)
@@ -258,25 +314,29 @@ struct PasscodeLockView: View {
                         Group {
                             if key == "delete.left" {
                                 Image(systemName: key)
-                                    .font(LumiTheme.font(size: 18, weight: .semibold))
+                                    .font(LumiTheme.font(size: 19, weight: .semibold))
                             } else {
                                 Text(key)
-                                    .font(LumiTheme.font(size: 26, weight: .semibold, design: .rounded))
+                                    .font(LumiTheme.font(size: 27, weight: .medium, design: .rounded))
                             }
                         }
                         .foregroundStyle(.primary)
-                        .frame(width: 72, height: 58)
-                        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LumiTheme.card))
-                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                        .frame(width: 76, height: 66)
+                        .background(Circle().fill(LumiTheme.card.opacity(0.88)))
+                        .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                        .shadow(color: Color.black.opacity(0.045), radius: 8, y: 4)
+                        .contentShape(Circle())
                     }
-                    .buttonStyle(LumiPressStyle(scale: 0.92))
+                    .buttonStyle(LumiPressStyle(scale: 0.9))
                     .accessibilityLabel(key == "delete.left" ? "删除一位" : key)
+                    .accessibilityHint(key == "delete.left" ? "删除刚输入的一位" : "输入数字 \(key)")
                 }
             }
         }
     }
 
     private func press(_ key: String) {
+        if store.state.settings.haptics { LumiFeedback.tap() }
         if key == "delete.left" {
             if !input.isEmpty { input.removeLast() }
             errorMessage = ""
@@ -299,8 +359,8 @@ struct PasscodeLockView: View {
         errorMessage = L10n("密码不对，再试一次。")
         input = ""
         if store.state.settings.haptics { LumiFeedback.warning(enabled: true) }
-        withAnimation(.easeInOut(duration: 0.08).repeatCount(3, autoreverses: true)) { shakes = 8 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { shakes = 0 }
+        withAnimation(.easeInOut(duration: 0.07).repeatCount(3, autoreverses: true)) { shakes = 7 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { shakes = 0 }
     }
 
     private func attemptFaceID() {

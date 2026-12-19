@@ -28,6 +28,7 @@ struct FocusView: View {
 struct FocusTimerCard: View {
     @EnvironmentObject private var store: LumiStore
     @EnvironmentObject private var clock: LumiClock
+    @Environment(\.lumiTabActive) private var tabActive
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var modeSpace
     @State private var breathing = false
@@ -95,7 +96,7 @@ struct FocusTimerCard: View {
                     .frame(width: 310, height: 310)
                     .scaleEffect(breathing ? 1.04 : 0.975)
                     .opacity(running ? 1 : 0)
-                    .animation(reduceMotion ? nil : Animation.easeInOut(duration: 3).repeatForever(autoreverses: true), value: breathing)
+                    .animation(reduceMotion || !tabActive ? nil : Animation.easeInOut(duration: 3).repeatForever(autoreverses: true), value: breathing)
                     .animation(.easeInOut(duration: 0.35), value: running)
                     .allowsHitTesting(false)
 
@@ -177,7 +178,10 @@ struct FocusTimerCard: View {
                 .frame(maxWidth: .infinity)
         }
         .lumiTintedCard(mode.colors, corner: 30, padding: 20)
-        .onAppear { breathing = !reduceMotion }
+        .onAppear { breathing = tabActive && !reduceMotion }
+        .onChange(of: tabActive) { _, active in
+            breathing = active && !reduceMotion
+        }
         .onChange(of: store.completionCount) { _, _ in
             celebrate()
         }
@@ -365,46 +369,84 @@ struct FocusSettingsCard: View {
     }
 
     private func durationRow(_ title: String, value: Int, unit: String, kind: DurationAdjustment, minimum: Int, maximum: Int) -> some View {
-        HStack(spacing: 8) {
-            Text(L10n(title))
-                .font(LumiTheme.font(size: 14, weight: .medium))
-            Spacer(minLength: 6)
-            Button {
-                store.adjustDuration(kind, by: -1)
-            } label: {
-                Image(systemName: "minus")
-                    .font(LumiTheme.font(size: 11, weight: .bold))
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(LumiTheme.raised.opacity(0.86)))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text(L10n(title))
+                    .font(LumiTheme.font(size: 14, weight: .medium))
+                Spacer(minLength: 6)
+                Button {
+                    store.adjustDuration(kind, by: -1)
+                } label: {
+                    Image(systemName: "minus")
+                        .font(LumiTheme.font(size: 11, weight: .bold))
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(LumiTheme.raised.opacity(0.86)))
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.9))
+                .disabled(value <= minimum)
+                .opacity(value <= minimum ? 0.35 : 1)
+                .accessibilityLabel(L10nFormat("减少%@", L10n(title)))
+
+                Text("\(value)")
+                    .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .frame(minWidth: 30)
+                    .contentTransition(.numericText(countsDown: false))
+
+                Text(L10n(unit))
+                    .font(LumiTheme.font(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .frame(width: 28, alignment: .leading)
+
+                Button {
+                    store.adjustDuration(kind, by: 1)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(LumiTheme.font(size: 11, weight: .bold))
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(LumiTheme.raised.opacity(0.86)))
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.9))
+                .disabled(value >= maximum)
+                .opacity(value >= maximum ? 0.35 : 1)
+                .accessibilityLabel(L10nFormat("增加%@", L10n(title)))
             }
-            .buttonStyle(LumiPressStyle(scale: 0.9))
-            .disabled(value <= minimum)
-            .opacity(value <= minimum ? 0.35 : 1)
-            .accessibilityLabel(L10nFormat("减少%@", L10n(title)))
 
-            Text("\(value)")
-                .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .frame(minWidth: 30)
-                .contentTransition(.numericText(countsDown: false))
-
-            Text(L10n(unit))
-                .font(LumiTheme.font(size: 11))
-                .foregroundStyle(LumiTheme.secondaryLabel)
-                .frame(width: 28, alignment: .leading)
-
-            Button {
-                store.adjustDuration(kind, by: 1)
-            } label: {
-                Image(systemName: "plus")
-                    .font(LumiTheme.font(size: 11, weight: .bold))
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(LumiTheme.raised.opacity(0.86)))
+            if let choices = durationPresets(for: kind) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(choices, id: \.self) { choice in
+                            let selected = choice == value
+                            Button {
+                                store.setDuration(kind, to: choice)
+                            } label: {
+                                Text("\(choice) \(L10n(unit))")
+                                    .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
+                                    .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
+                                    .padding(.horizontal, 10)
+                                    .frame(minHeight: 30)
+                                    .background(Capsule().fill(selected ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.8)))
+                            }
+                            .buttonStyle(LumiPressStyle(scale: 0.94))
+                            .accessibilityLabel(L10nFormat("%@设为 %lld %@", L10n(title), choice, L10n(unit)))
+                            .accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }
+                }
+                .animation(.easeOut(duration: 0.16), value: value)
             }
-            .buttonStyle(LumiPressStyle(scale: 0.9))
-            .disabled(value >= maximum)
-            .opacity(value >= maximum ? 0.35 : 1)
-            .accessibilityLabel(L10nFormat("增加%@", L10n(title)))
+        }
+    }
+
+    /// One tap for the lengths people choose most; the fine ± controls remain
+    /// available for any value in between. This replaces dozens of taps when
+    /// moving from, for example, 25 to 90 minutes.
+    private func durationPresets(for kind: DurationAdjustment) -> [Int]? {
+        switch kind {
+        case .focus: return [15, 25, 45, 60, 90, 120]
+        case .short: return [5, 10, 15, 20, 30]
+        case .long: return [10, 15, 20, 30, 45, 60]
+        case .cycles: return [2, 3, 4, 6, 8]
         }
     }
 

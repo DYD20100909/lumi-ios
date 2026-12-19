@@ -8,6 +8,12 @@ enum LumiTheme {
     static let accentDefaultsKey = "LumiAccentHex"
     static let defaultAccentHex = "#DB6382"
     private static var cachedAccentHex = defaultAccentHex
+    private static var cachedAccentRGB = (r: 0.8588235294, g: 0.3882352941, b: 0.5098039216)
+    private static var cachedAccentColor = Color(red: 0.8588235294, green: 0.3882352941, blue: 0.5098039216)
+    private static var cachedWarmColor = Color(red: 0.888, green: 0.585, blue: 0.656)
+    private static var cachedVioletColor = Color(red: 0.765, green: 0.432, blue: 0.592)
+    private static var cachedAccentSolidColor = Color(red: 0.775, green: 0.3, blue: 0.42)
+    private static var cachedWarmSolidColor = Color(red: 0.8, green: 0.5, blue: 0.55)
 
     static func parseHex(_ hex: String) -> (r: Double, g: Double, b: Double)? {
         let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "#"))
@@ -23,30 +29,16 @@ enum LumiTheme {
         let value = hex.isEmpty ? defaultAccentHex : hex
         cachedAccentHex = value
         UserDefaults.standard.set(value, forKey: accentDefaultsKey)
+        rebuildAccentCache()
     }
 
     static var accentHex: String {
         cachedAccentHex
     }
 
-    private static var accentRGB: (r: Double, g: Double, b: Double) {
-        parseHex(accentHex) ?? (0.86, 0.39, 0.51)
-    }
-
-    static var accent: Color {
-        let value = accentRGB
-        return Color(red: value.r, green: value.g, blue: value.b)
-    }
-
-    static var accentWarm: Color {
-        let value = accentRGB
-        return Color(red: min(1, value.r * 0.58 + 0.39), green: min(1, value.g * 0.58 + 0.36), blue: min(1, value.b * 0.58 + 0.36))
-    }
-
-    static var accentViolet: Color {
-        let value = accentRGB
-        return Color(red: min(1, value.r * 0.67 + 0.19), green: min(1, value.g * 0.70 + 0.16), blue: min(1, value.b * 0.67 + 0.25))
-    }
+    static var accent: Color { cachedAccentColor }
+    static var accentWarm: Color { cachedWarmColor }
+    static var accentViolet: Color { cachedVioletColor }
 
     private static func relativeLuminance(_ value: (r: Double, g: Double, b: Double)) -> Double {
         func channel(_ component: Double) -> Double {
@@ -67,15 +59,29 @@ enum LumiTheme {
         return Color(red: red, green: green, blue: blue)
     }
 
-    static var accentSolid: Color { legibleSolid(accentRGB) }
+    static var accentSolid: Color { cachedAccentSolidColor }
+    static var accentWarmSolid: Color { cachedWarmSolidColor }
 
-    static var accentWarmSolid: Color {
-        let value = accentRGB
-        return legibleSolid((
-            min(1, value.r * 0.58 + 0.39),
-            min(1, value.g * 0.58 + 0.36),
-            min(1, value.b * 0.58 + 0.36)
-        ))
+    /// Accent colors are referenced 160+ times in view bodies. Recomputing the
+    /// 24-step contrast loop on every access was pure waste; rebuild only when
+    /// the person actually picks a new accent.
+    private static func rebuildAccentCache() {
+        let value = parseHex(cachedAccentHex) ?? (0.86, 0.39, 0.51)
+        cachedAccentRGB = value
+        cachedAccentColor = Color(red: value.r, green: value.g, blue: value.b)
+        let warm = (
+            r: min(1, value.r * 0.58 + 0.39),
+            g: min(1, value.g * 0.58 + 0.36),
+            b: min(1, value.b * 0.58 + 0.36)
+        )
+        cachedWarmColor = Color(red: warm.r, green: warm.g, blue: warm.b)
+        cachedWarmSolidColor = legibleSolid(warm)
+        cachedVioletColor = Color(
+            red: min(1, value.r * 0.67 + 0.19),
+            green: min(1, value.g * 0.70 + 0.16),
+            blue: min(1, value.b * 0.67 + 0.25)
+        )
+        cachedAccentSolidColor = legibleSolid(value)
     }
 
     static let fontDefaultsKey = "LumiFontChoice"
@@ -475,8 +481,51 @@ enum LumiFeedback {
 
 // MARK: - Shared components
 
+/// A tiny async image loader for diary photos. Reading PhotoKit (especially
+/// iCloud originals) or decoding a file synchronously inside a SwiftUI body
+/// blocks scrolling; this view gives the placeholder the final frame size and
+/// fills it in when the image arrives.
+struct LumiStoredImage<Content: View>: View {
+    let assetID: String?
+    let fileName: String?
+    let targetSize: CGSize
+    @ViewBuilder let content: (UIImage) -> Content
+    @State private var image: UIImage?
+
+    init(
+        assetID: String? = nil,
+        fileName: String? = nil,
+        targetSize: CGSize,
+        @ViewBuilder content: @escaping (UIImage) -> Content
+    ) {
+        self.assetID = assetID
+        self.fileName = fileName
+        self.targetSize = targetSize
+        self.content = content
+    }
+
+    var body: some View {
+        ZStack {
+            LumiTheme.raised
+            if let image {
+                content(image)
+            }
+        }
+        .task(id: "\(assetID ?? "")|\(fileName ?? "")") {
+            if let assetID {
+                image = await LumiPhotoLibrary.requestImage(for: assetID, targetSize: targetSize)
+            } else if let fileName {
+                image = await Task.detached(priority: .utility) {
+                    LumiPhotoStore.image(named: fileName)
+                }.value
+            }
+        }
+    }
+}
+
 struct LiveDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.lumiTabActive) private var tabActive
     var color: Color = LumiTheme.accent
     @State private var pulsing = false
 
@@ -485,10 +534,13 @@ struct LiveDot: View {
             .fill(color)
             .frame(width: 6, height: 6)
             .background(Circle().fill(color.opacity(0.16)).frame(width: 14, height: 14))
-            .scaleEffect(pulsing ? 1.5 : 0.9)
-            .opacity(pulsing ? 0.45 : 1)
-            .animation(reduceMotion ? nil : Animation.easeInOut(duration: 1.7).repeatForever(autoreverses: true), value: pulsing)
-            .onAppear { pulsing = !reduceMotion }
+            .scaleEffect(tabActive && pulsing ? 1.5 : 0.9)
+            .opacity(tabActive && pulsing ? 0.45 : 1)
+            .animation(reduceMotion || !tabActive ? nil : Animation.easeInOut(duration: 1.7).repeatForever(autoreverses: true), value: pulsing)
+            .onAppear { pulsing = tabActive && !reduceMotion }
+            .onChange(of: tabActive) { _, active in
+                pulsing = active && !reduceMotion
+            }
             .accessibilityHidden(true)
     }
 }

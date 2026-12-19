@@ -244,6 +244,88 @@ extension LumiStore {
                 destructive: true
             )
 
+        case "create_todo":
+            let title = aiApprovalText(args, "title")
+            var lines = ["待办：\(title.isEmpty ? "（未填写标题）" : title)"]
+            let note = aiApprovalText(args, "note")
+            if !note.isEmpty { lines.append("说明：\(aiApprovalShort(note, limit: 180))") }
+            let due = aiApprovalText(args, "due_date")
+            if !due.isEmpty {
+                let time = aiApprovalText(args, "due_time")
+                lines.append("截止：\(due) \(time.isEmpty ? "09:00" : time)")
+            } else {
+                lines.append("截止日期：无")
+            }
+            if (args["important"] as? Bool) == true { lines.append("重要程度：重要") }
+            return AIApprovalRequest(
+                title: "新增一件待办",
+                detail: lines.joined(separator: "\n"),
+                icon: "checklist",
+                destructive: false
+            )
+
+        case "update_todo":
+            let match = aiResolveTodo(args)
+            let subject = match?.todo.title ?? aiApprovalText(args, "or_title")
+            var lines: [String] = []
+            if let raw = args["title"] as? String {
+                let new = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let old = match?.todo.title { lines.append("标题：\(old) → \(new)") }
+                else { lines.append("标题：\(new)") }
+            }
+            if let raw = args["note"] as? String {
+                if let old = match?.todo.note {
+                    lines.append("说明：\(aiApprovalShort(old, limit: 80)) → \(aiApprovalShort(raw, limit: 80))")
+                } else {
+                    lines.append("说明：\(aiApprovalShort(raw, limit: 80))")
+                }
+            }
+            if (args["clear_due"] as? Bool) == true {
+                lines.append("截止日期：清除")
+            } else if let raw = args["due_date"] as? String {
+                let old = match?.todo.dueDate.map { LumiLogic.dateKey($0) + " " + LumiLogic.hmString($0) } ?? "原值"
+                let time = aiApprovalText(args, "due_time")
+                lines.append("截止日期：\(old) → \(raw) \(time)")
+            } else if let raw = args["due_time"] as? String {
+                lines.append("截止时间：→ \(raw)")
+            }
+            if let important = args["important"] as? Bool {
+                lines.append("重要：\(important ? "是" : "否")")
+            }
+            if lines.isEmpty { lines.append("没有提供可识别的修改项。") }
+            return AIApprovalRequest(
+                title: "修改待办「\(subject.isEmpty ? "未找到的待办" : subject)」",
+                detail: lines.joined(separator: "\n"),
+                icon: "pencil.and.list.clipboard",
+                destructive: false
+            )
+
+        case "set_todo_completed":
+            let match = aiResolveTodo(args)
+            let subject = match?.todo.title ?? aiApprovalText(args, "or_title")
+            let completed = (args["completed"] as? Bool) ?? false
+            return AIApprovalRequest(
+                title: completed ? "完成这件待办？" : "把待办恢复为未完成？",
+                detail: "待办：\(subject.isEmpty ? "未找到的待办" : subject)\n" + (completed ? "完成后会记录完成时间，也可随时恢复。" : "完成后会恢复为待办中。"),
+                icon: completed ? "checkmark.circle.fill" : "arrow.uturn.backward.circle.fill",
+                destructive: false
+            )
+
+        case "delete_todo":
+            let match = aiResolveTodo(args)
+            let subject = match?.todo.title ?? aiApprovalText(args, "or_title")
+            var lines = ["待办：\(subject.isEmpty ? "未找到的待办" : subject)"]
+            if let due = match?.todo.dueDate {
+                lines.append("截止：\(LumiLogic.dateKey(due)) \(LumiLogic.hmString(due))")
+            }
+            lines.append("删除后无法恢复。")
+            return AIApprovalRequest(
+                title: "删除这件待办？",
+                detail: lines.joined(separator: "\n"),
+                icon: "trash.fill",
+                destructive: true
+            )
+
         case "control_timer":
             let action = aiApprovalText(args, "action")
             let mode = state.timer.mode.title
@@ -371,7 +453,7 @@ extension LumiStore {
         case "reset_all_data":
             let diaryCount = state.events.reduce(0) { $0 + (($1.entries)?.count ?? 0) }
             let lines = [
-                "将清空：\(state.events.count) 个日子、\(diaryCount) 条日记、\((state.photoNotes ?? [:]).count) 条照片备注、\(state.stats.count) 天专注统计。",
+                "将清空：\(state.events.count) 个日子、\(diaryCount) 条日记、\((state.photoNotes ?? [:]).count) 条照片备注、\(todos.count) 件待办、\(state.stats.count) 天专注统计。",
                 "首页主卡、今日纸条、强调色、字体、语言、专注时长等设置会恢复初始状态。",
                 "删除后无法恢复；系统相册原图、DeepSeek API Key、锁屏密码和面容 ID 不受影响。",
                 "小光的聊天记录不会被清空。",

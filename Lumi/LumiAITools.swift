@@ -58,6 +58,11 @@ extension LumiStore {
                 properties: [:]
             ),
             aiFunction(
+                "list_todos",
+                "读取待办事项的完整列表：标题、备注、截止日期与时间、是否完成、重要程度、创建和完成时间。",
+                properties: [:]
+            ),
+            aiFunction(
                 "calculate_days",
                 "准确计算两个公历日期相隔的日历天数，计算日期差时优先使用，不要心算。",
                 properties: [
@@ -172,6 +177,50 @@ extension LumiStore {
                 required: ["asset_id"]
             ),
             aiFunction(
+                "create_todo",
+                "新增一件待办事项。title 必填；due_date/due_time 可选，due_time 省略时默认 09:00；important=true 会把待办标为重要。调用后系统会自动弹确认卡片。",
+                properties: [
+                    "title": aiStringProperty("待办标题，最多 80 个字符。"),
+                    "note": aiStringProperty("补充说明，最多 500 个字符，可省略。"),
+                    "due_date": aiStringProperty("截止日期，本地 YYYY-MM-DD，可省略表示不设日期。"),
+                    "due_time": aiStringProperty("截止时间 HH:MM，可省略；只在有 due_date 时使用。"),
+                    "important": aiBooleanProperty("是否标为重要。"),
+                ],
+                required: ["title"]
+            ),
+            aiFunction(
+                "update_todo",
+                "修改待办事项。用 todo_id 定位，或仅在标题唯一时用 or_title；只填要改的字段。clear_due=true 可清除截止日。调用后系统会自动弹确认卡片。",
+                properties: [
+                    "todo_id": aiStringProperty("已有待办的 UUID，优先使用。"),
+                    "or_title": aiStringProperty("已有待办的完整标题；仅当标题唯一时使用。"),
+                    "title": aiStringProperty("新的标题。"),
+                    "note": aiStringProperty("新的补充说明；空字符串可清空。"),
+                    "due_date": aiStringProperty("新的截止日期 YYYY-MM-DD。"),
+                    "due_time": aiStringProperty("新的截止时间 HH:MM。"),
+                    "clear_due": aiBooleanProperty("true 表示清除截止日期和时间。"),
+                    "important": aiBooleanProperty("是否标为重要。"),
+                ]
+            ),
+            aiFunction(
+                "set_todo_completed",
+                "把一件待办标记为已完成，或恢复为待办。用 todo_id 定位，或仅在标题唯一时用 or_title。调用后系统会自动弹确认卡片。",
+                properties: [
+                    "todo_id": aiStringProperty("待办的 UUID，优先使用。"),
+                    "or_title": aiStringProperty("待办的完整标题；仅当标题唯一时使用。"),
+                    "completed": aiBooleanProperty("true=完成，false=恢复为待办。"),
+                ],
+                required: ["completed"]
+            ),
+            aiFunction(
+                "delete_todo",
+                "永久删除一件待办事项。只有用户明确要求删除时才调用。调用后系统会自动弹确认卡片。",
+                properties: [
+                    "todo_id": aiStringProperty("要删除的待办 UUID。"),
+                    "or_title": aiStringProperty("待办的完整标题；仅当标题唯一时使用。"),
+                ]
+            ),
+            aiFunction(
                 "control_timer",
                 "控制专注计时器。action 可选 start（或 resume）、pause、reset、skip、set_mode；set_mode 必须同时给 mode，而且只能在计时未运行时切换。切换模式不会伪造专注记录。调用后系统会自动弹确认卡片。",
                 properties: [
@@ -219,7 +268,7 @@ extension LumiStore {
             ),
             aiFunction(
                 "reset_all_data",
-                "把拾光恢复到最初的示例状态：清空全部日子、日记、照片备注、专注统计与首页内容，并恢复默认设置。只可在用户明确要求清空全部拾光数据时使用，绝不可用来清空聊天记录。聊天记录只能由界面按钮管理。锁屏密码、面容 ID 和 API Key 不受影响。调用后系统会自动弹确认卡片。",
+                "把拾光恢复到最初的示例状态：清空全部日子、日记、照片备注、待办、专注统计与首页内容，并恢复默认设置。只可在用户明确要求清空全部拾光数据时使用，绝不可用来清空聊天记录。聊天记录只能由界面按钮管理。锁屏密码、面容 ID 和 API Key 不受影响。调用后系统会自动弹确认卡片。",
                 properties: [:]
             ),
         ]
@@ -233,6 +282,7 @@ extension LumiStore {
             "add_diary_entry", "update_diary_entry", "delete_diary_entry",
             "set_featured_event", "set_sticky_note",
             "set_photo_note", "delete_photo_note",
+            "create_todo", "update_todo", "set_todo_completed", "delete_todo",
             "control_timer", "update_settings",
             "set_focus_stat", "delete_focus_stat", "reset_all_data",
         ].contains(name)
@@ -267,6 +317,11 @@ extension LumiStore {
         case "set_sticky_note": return aiSetSticky(args)
         case "set_photo_note": return aiSetPhotoNote(args)
         case "delete_photo_note": return aiDeletePhotoNote(args)
+        case "list_todos": return aiListTodos()
+        case "create_todo": return aiCreateTodo(args)
+        case "update_todo": return aiUpdateTodo(args)
+        case "set_todo_completed": return aiSetTodoCompleted(args)
+        case "delete_todo": return aiDeleteTodo(args)
         case "control_timer": return aiControlTimer(args)
         case "update_settings": return aiUpdateSettings(args)
         case "set_focus_stat": return aiSetFocusStat(args)
@@ -413,6 +468,7 @@ extension LumiStore {
             "annual": event.annual == true,
             "is_annual_countdown": event.isAnnualCountdown,
             "is_sample": event.isSample,
+            "template_id": event.templateID ?? "",
             "created_at": LumiLogic.cnDateTime(event.createdAt),
             "next_occurrence": LumiLogic.dateKey(moment.targetDate) + " " + LumiLogic.hmString(moment.targetDate),
         ]
@@ -428,6 +484,8 @@ extension LumiStore {
             "running": timer.running,
             "remaining_seconds": Int(max(0, remaining).rounded()),
             "total_seconds": Int(max(0, total).rounded()),
+            "stored_remaining_seconds": timer.remaining,
+            "stored_total_seconds": timer.totalDuration,
             "cycle_done": timer.cycleDone,
             "auto_next": state.settings.autoNext,
             "ends_at": timer.endsAt.map { LumiLogic.cnDateTime($0) } ?? "",
@@ -447,6 +505,9 @@ extension LumiStore {
             "event_count": state.events.count,
             "diary_entry_count": entriesCount,
             "photo_note_count": (state.photoNotes ?? [:]).count,
+            "todo_count": todos.count,
+            "pending_todo_count": pendingTodoCount,
+            "completed_todo_count": completedTodos.count,
             "focus_stat_days": stats.count,
             "today_focus_sessions": todayStat.sessions,
             "today_focus_seconds": todayStat.focusSeconds,
@@ -459,16 +520,26 @@ extension LumiStore {
                 "encouragement": state.encourageShift,
             ],
             "timer": aiTimerDictionary(),
+            "widgets": [
+                "single_default_event_id": state.widgetFeaturedEventID?.uuidString ?? "",
+                "list_event_ids": (state.widgetEventIDs ?? []).map(\.uuidString),
+                "shared_container_available": LumiWidgetStore.isSharedContainerAvailable,
+            ],
             "online": [
                 "quote": online.quote?.text ?? "",
                 "quote_source": online.quote?.source ?? "",
+                "quote_author": online.quote?.author ?? "",
+                "quote_origin": online.quote?.origin ?? "",
+                "quote_fetched_at": online.quote?.fetchedAt.map { LumiLogic.cnDateTime($0) } ?? "",
                 "hot_count": online.hot.count,
+                "hot_items": online.hot.prefix(30).map { ["title": $0.title, "url": $0.url, "hot": $0.hot] },
                 "hot_source": online.hotSource,
                 "hot_fetched_at": online.hotFetchedAt.map { LumiLogic.cnDateTime($0) } ?? "",
                 "clock_offset_seconds": online.clockOffset,
                 "clock_synced_at": online.clockSyncedAt.map { LumiLogic.cnDateTime($0) } ?? "",
                 "clock_source": online.clockSource ?? "",
                 "clock_uncertainty_seconds": online.clockUncertainty ?? -1,
+                "clock_round_trip_seconds": online.clockRoundTrip ?? -1,
             ],
         ]
         return aiJSONResult(ok: true, message: "拾光当前概览。完整列表请继续调用对应读取工具。", payload: payload)
@@ -501,11 +572,20 @@ extension LumiStore {
             "appearance": settings.appearance.rawValue,
             "accent_hex": settings.accentHex ?? "",
             "accent_is_default": settings.accentHex == nil,
+            "accent_hex_is_explicit": settings.accentHex != nil,
             "font_choice": (settings.fontChoice ?? .system).rawValue,
+            "font_choice_is_explicit": settings.fontChoice != nil,
             "chime_style": (settings.chimeStyle ?? .soft).rawValue,
+            "chime_style_is_explicit": settings.chimeStyle != nil,
             "hot_feed": (settings.hotFeed ?? .weibo).rawValue,
             "hot_enabled": settings.hotEnabled,
             "language": (settings.language ?? .zhHans).rawValue,
+            "language_is_explicit": settings.language != nil,
+            "featured_event_id": state.featuredEventID?.uuidString ?? "",
+            "sticky_note_is_set": state.stickyNote != nil,
+            "widget_single_default_event_id": state.widgetFeaturedEventID?.uuidString ?? "",
+            "widget_list_event_ids": (state.widgetEventIDs ?? []).map(\.uuidString),
+            "widget_shared_container_available": LumiWidgetStore.isSharedContainerAvailable,
             "passcode_enabled": passcodeEnabled,
             "face_id_enabled": faceIDEnabled,
             "security_note": "锁屏密码、面容 ID 和 DeepSeek API Key 不对小光开放，也不能通过小光修改；它们只能在设置里手动调整。",
@@ -542,6 +622,33 @@ extension LumiStore {
             ]
         }
         return aiJSONResult(ok: true, message: "共有 \(rows.count) 条照片私有备注。", payload: ["notes": rows])
+    }
+
+    private func aiTodoDictionary(_ todo: LumiTodo) -> [String: Any] {
+        let now = Date()
+        let overdue = todo.dueDate.map { !todo.isCompleted && TodoDateText.isOverdue($0, now: now) } ?? false
+        return [
+            "todo_id": todo.id.uuidString,
+            "title": todo.title,
+            "note": todo.note,
+            "due_date": todo.dueDate.map { LumiLogic.dateKey($0) } ?? "",
+            "due_time": todo.dueDate.map { LumiLogic.hmString($0) } ?? "",
+            "completed": todo.isCompleted,
+            "completed_at": todo.completedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+            "important": todo.priority > 0,
+            "priority": todo.priority,
+            "overdue": overdue,
+            "created_at": LumiLogic.cnDateTime(todo.createdAt),
+        ]
+    }
+
+    private func aiListTodos() -> String {
+        let rows = pendingTodos.map(aiTodoDictionary) + completedTodos.map(aiTodoDictionary)
+        return aiJSONResult(ok: true, message: "共有 \(rows.count) 件待办，其中 \(pendingTodoCount) 件待完成。", payload: [
+            "todos": rows,
+            "pending_count": pendingTodoCount,
+            "completed_count": completedTodos.count,
+        ])
     }
 
     private func aiCalculateDays(_ args: [String: Any]) -> String {
@@ -915,6 +1022,112 @@ extension LumiStore {
         return aiJSONResult(ok: true, message: "已删除这张照片的私有备注。", payload: ["asset_id": assetID])
     }
 
+    // MARK: - To-do writes
+
+    /// Resolve only an unambiguous to-do. If someone has two items with the
+    /// same title, the model is told to read the list and use `todo_id`
+    /// instead of guessing which one to change.
+    func aiResolveTodo(_ args: [String: Any]) -> (index: Int, todo: LumiTodo)? {
+        let list = todos
+        if let raw = aiTrimmed(args["todo_id"]), let id = UUID(uuidString: raw),
+           let index = list.firstIndex(where: { $0.id == id }) {
+            return (index, list[index])
+        }
+        if let title = aiTrimmed(args["or_title"]), !title.isEmpty {
+            let matches = list.indices.filter { list[$0].title.localizedCaseInsensitiveCompare(title) == .orderedSame }
+            if matches.count == 1 { return (matches[0], list[matches[0]]) }
+        }
+        return nil
+    }
+
+    private func aiCreateTodo(_ args: [String: Any]) -> String {
+        let title = aiTrimmed(args["title"]) ?? ""
+        guard !title.isEmpty else { return aiJSONResult(ok: false, message: "缺少待办标题 title。") }
+        guard title.count <= 80 else { return aiJSONResult(ok: false, message: "待办标题最多 80 个字符。") }
+        var due: Date?
+        if let day = aiTrimmed(args["due_date"]) {
+            guard !day.isEmpty else { return aiJSONResult(ok: false, message: "due_date 不能为空字符串；不设日期请省略这个参数。") }
+            guard let parsed = aiParseDate(day, time: aiTrimmed(args["due_time"]) ?? "09:00") else {
+                return aiJSONResult(ok: false, message: "截止日期格式不对，请使用 YYYY-MM-DD 和 HH:MM。")
+            }
+            due = parsed
+        } else if args["due_time"] != nil {
+            return aiJSONResult(ok: false, message: "设置 due_time 时也要提供 due_date。")
+        }
+        let important = (args["important"] as? Bool) ?? false
+        let note = aiTrimmed(args["note"]) ?? ""
+        guard let created = addTodo(title: title, note: note, dueDate: due, priority: important ? 1 : 0) else {
+            return aiJSONResult(ok: false, message: "待办没有保存成功，请再试一次。")
+        }
+        showToast("已加入待办「\(created.title)」。", symbol: "checklist")
+        return aiJSONResult(ok: true, message: "已新增待办「\(created.title)」。", payload: ["todo": aiTodoDictionary(created)])
+    }
+
+    private func aiUpdateTodo(_ args: [String: Any]) -> String {
+        guard let match = aiResolveTodo(args) else {
+            return aiJSONResult(ok: false, message: "没有找到唯一匹配的待办。请先调用 list_todos 取得准确的 todo_id。")
+        }
+        var updated = match.todo
+        var changed: [String] = []
+        if let raw = args["title"] as? String {
+            let clean = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
+            guard !clean.isEmpty else { return aiJSONResult(ok: false, message: "待办标题不能为空。") }
+            if clean != updated.title { updated.title = clean; changed.append("标题") }
+        }
+        if let raw = args["note"] as? String {
+            let clean = String(raw.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500))
+            if clean != updated.note { updated.note = clean; changed.append("备注") }
+        }
+        if (args["clear_due"] as? Bool) == true {
+            if updated.dueDate != nil { updated.dueDate = nil; changed.append("截止日期") }
+        } else if let rawDate = aiTrimmed(args["due_date"]) {
+            let time = aiTrimmed(args["due_time"]) ?? updated.dueDate.map { LumiLogic.hmString($0) } ?? "09:00"
+            guard !rawDate.isEmpty, let parsed = aiParseDate(rawDate, time: time) else {
+                return aiJSONResult(ok: false, message: "截止日期格式不对，请使用 YYYY-MM-DD 和 HH:MM；清除日期请用 clear_due=true。")
+            }
+            if parsed != updated.dueDate { updated.dueDate = parsed; changed.append("截止日期") }
+        } else if let rawTime = aiTrimmed(args["due_time"]), !rawTime.isEmpty {
+            let base = updated.dueDate ?? Date()
+            guard let parsed = aiParseDate(LumiLogic.dateKey(base), time: rawTime) else {
+                return aiJSONResult(ok: false, message: "截止时间格式不对，请使用 HH:MM。")
+            }
+            if parsed != updated.dueDate { updated.dueDate = parsed; changed.append("截止时间") }
+        }
+        if let important = args["important"] as? Bool {
+            let next = important ? 1 : 0
+            if next != updated.priority { updated.priority = next; changed.append("重要程度") }
+        }
+        guard updated != match.todo else {
+            return aiJSONResult(ok: true, message: "这件待办没有变化。")
+        }
+        updateTodo(updated)
+        showToast("待办已更新。", symbol: "checklist")
+        return aiJSONResult(ok: true, message: "已更新待办「\(updated.title)」。", payload: [
+            "todo": aiTodoDictionary(updated),
+            "changed": changed,
+        ])
+    }
+
+    private func aiSetTodoCompleted(_ args: [String: Any]) -> String {
+        guard let match = aiResolveTodo(args) else {
+            return aiJSONResult(ok: false, message: "没有找到唯一匹配的待办。请先调用 list_todos 取得准确的 todo_id。")
+        }
+        guard let completed = args["completed"] as? Bool else {
+            return aiJSONResult(ok: false, message: "缺少 completed（true 或 false）。")
+        }
+        setTodoCompleted(match.todo.id, completed: completed)
+        let message = completed ? "已完成待办「\(match.todo.title)」。" : "已把「\(match.todo.title)」恢复为待办。"
+        return aiJSONResult(ok: true, message: message, payload: ["todo_id": match.todo.id.uuidString])
+    }
+
+    private func aiDeleteTodo(_ args: [String: Any]) -> String {
+        guard let match = aiResolveTodo(args) else {
+            return aiJSONResult(ok: false, message: "没有找到唯一匹配的待办。请先调用 list_todos 取得准确的 todo_id。")
+        }
+        deleteTodo(match.todo.id)
+        return aiJSONResult(ok: true, message: "已删除待办「\(match.todo.title)」。", payload: ["todo_id": match.todo.id.uuidString])
+    }
+
     // MARK: - Timer
 
     private func aiControlTimer(_ args: [String: Any]) -> String {
@@ -1131,7 +1344,7 @@ extension LumiStore {
 
     private func aiResetAllData() -> String {
         resetAll()
-        return aiJSONResult(ok: true, message: "已按用户确认恢复拾光初始状态，全部日子、日记、照片备注、专注统计与设置已重置。")
+        return aiJSONResult(ok: true, message: "已按用户确认恢复拾光初始状态，全部日子、日记、照片备注、待办、专注统计与设置已重置。")
     }
 
     // MARK: - Date helpers

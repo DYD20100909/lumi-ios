@@ -475,7 +475,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.20 · 为 iOS 18 打造")
+                    Text("v1.5.21 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -495,6 +495,10 @@ struct SettingsSheet: View {
                     .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
                     .foregroundStyle(LumiTheme.accent)
             }
+            Text("Designed & developed by Daniel.")
+                .font(LumiTheme.font(size: 9.5, weight: .medium, design: .rounded))
+                .tracking(0.4)
+                .foregroundStyle(LumiTheme.tertiaryLabel)
         }
         .lumiCard(corner: 24, padding: 18)
     }
@@ -656,8 +660,9 @@ struct AlbumGalleryItem: Identifiable {
     let id: UUID
     let title: String
     let text: String
-    let image: UIImage
     let date: Date
+    let photoAssetID: String?
+    let photoFileName: String?
 }
 
 struct AlbumGalleryView: View {
@@ -667,16 +672,15 @@ struct AlbumGalleryView: View {
         var result: [AlbumGalleryItem] = []
         for event in store.state.events {
             for entry in event.entries ?? [] {
-                let image: UIImage?
-                if let assetID = entry.photoAssetID {
-                    image = LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 600, height: 600))
-                } else if let name = entry.photoFileName {
-                    image = LumiPhotoStore.image(named: name)
-                } else {
-                    image = nil
-                }
-                guard let image else { continue }
-                result.append(AlbumGalleryItem(id: entry.id, title: event.title, text: entry.text, image: image, date: entry.date))
+                guard entry.photoAssetID != nil || entry.photoFileName != nil else { continue }
+                result.append(AlbumGalleryItem(
+                    id: entry.id,
+                    title: event.title,
+                    text: entry.text,
+                    date: entry.date,
+                    photoAssetID: entry.photoAssetID,
+                    photoFileName: entry.photoFileName
+                ))
             }
         }
         return result.sorted { $0.date > $1.date }
@@ -698,9 +702,15 @@ struct AlbumGalleryView: View {
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(items) { item in
                             VStack(alignment: .leading, spacing: 6) {
-                                Image(uiImage: item.image)
-                                    .resizable()
-                                    .scaledToFill()
+                                LumiStoredImage(
+                                    assetID: item.photoAssetID,
+                                    fileName: item.photoFileName,
+                                    targetSize: CGSize(width: 600, height: 600)
+                                ) { image in
+                                    Image(uiImage: image)
+                                        .resizable()
+                                        .scaledToFill()
+                                }
                                     .frame(height: 150)
                                     .frame(maxWidth: .infinity)
                                     .clipped()
@@ -733,56 +743,112 @@ struct AlbumGalleryView: View {
 }
 
 struct EventLibraryTemplate: Identifiable {
-    let id = UUID()
+    let id: String
     let title: String
     let symbol: String
     let kind: EventKind
     let offsetDays: Int
     let note: String
+    let color: LumiColor
+    var annual: Bool = false
 }
 
 struct EventLibraryView: View {
     @EnvironmentObject private var store: LumiStore
+    @State private var filter: EventKind?
+    @State private var editingEvent: DayEvent?
 
     private let templates: [EventLibraryTemplate] = [
-        .init(title: "我的生日", symbol: "birthday.cake.fill", kind: .anniversary, offsetDays: -1, note: "记录来到这个世界的那一天。"),
-        .init(title: "毕业", symbol: "graduationcap.fill", kind: .countdown, offsetDays: 180, note: "把离开校园的那天变成可以看见的倒计时。"),
-        .init(title: "旅行出发", symbol: "airplane", kind: .countdown, offsetDays: 30, note: "先把出发的日子写下来。"),
-        .init(title: "考试", symbol: "book.closed.fill", kind: .countdown, offsetDays: 30, note: "把目标写下来，然后一天一天靠近。"),
-        .init(title: "读书计划", symbol: "books.vertical.fill", kind: .countdown, offsetDays: 14, note: "给自己一个温和的截止日。"),
-        .init(title: "新工作第一天", symbol: "briefcase.fill", kind: .anniversary, offsetDays: -1, note: "记住重新出发的自己。"),
+        .init(id: "exam", title: "考试", symbol: "book.closed.fill", kind: .countdown, offsetDays: 30, note: "把目标写下来，然后一天一天靠近。", color: .ocean),
+        .init(id: "travel", title: "旅行出发", symbol: "airplane", kind: .countdown, offsetDays: 30, note: "先把出发的日子写下来，让期待有了方向。", color: .sky),
+        .init(id: "graduation", title: "毕业", symbol: "graduationcap.fill", kind: .countdown, offsetDays: 180, note: "把离开校园的那天变成可以看见的倒数。", color: .violet),
+        .init(id: "new-year", title: "新年", symbol: "sparkles", kind: .countdown, offsetDays: 0, note: "把新的愿望，写进新的一年。", color: .rose, annual: true),
+        .init(id: "deadline", title: "项目截止", symbol: "checklist", kind: .countdown, offsetDays: 14, note: "给重要的事留一点从容收尾的时间。", color: .sage),
+        .init(id: "marathon", title: "马拉松", symbol: "figure.run", kind: .countdown, offsetDays: 60, note: "一步一步训练，也一天一天接近起点。", color: .coral),
+        .init(id: "concert", title: "演唱会", symbol: "music.mic", kind: .countdown, offsetDays: 45, note: "记下那首想一起唱的歌和灯光。", color: .lavender),
+        .init(id: "meeting", title: "见面日", symbol: "person.2.fill", kind: .countdown, offsetDays: 7, note: "把想见的人，放进可以等到的日历。", color: .peach),
+        .init(id: "new-home", title: "搬新家", symbol: "house.fill", kind: .countdown, offsetDays: 30, note: "新地址，新生活，从写下这一天开始。", color: .gold),
+        .init(id: "new-semester", title: "开学", symbol: "pencil.and.ruler.fill", kind: .countdown, offsetDays: 20, note: "新学期想学会什么？先替它留个位置。", color: .mint),
+        .init(id: "holiday", title: "假期开始", symbol: "sun.max.fill", kind: .countdown, offsetDays: 30, note: "把日历翻到那一天，提前收好期待。", color: .lemon),
+        .init(id: "reading", title: "读书计划", symbol: "books.vertical.fill", kind: .countdown, offsetDays: 14, note: "给自己一个温和的截止日，读几页也好。", color: .sage),
+        .init(id: "my-birthday", title: "我的生日", symbol: "birthday.cake.fill", kind: .anniversary, offsetDays: 0, note: "记录来到这个世界的那一天，然后在编辑里填上真实日期。", color: .sakura),
+        .init(id: "together", title: "在一起纪念日", symbol: "heart.fill", kind: .anniversary, offsetDays: 0, note: "从这一天起，我们把日子过成了「我们」。", color: .rose),
+        .init(id: "wedding", title: "结婚纪念日", symbol: "heart.circle.fill", kind: .anniversary, offsetDays: 0, note: "把承诺落在一个可以年年回望的日子。", color: .coral),
+        .init(id: "first-job", title: "入职纪念日", symbol: "briefcase.fill", kind: .anniversary, offsetDays: 0, note: "记住重新出发的自己，也记住一路长出的光。", color: .ocean),
+        .init(id: "met", title: "认识彼此", symbol: "person.2.wave.2.fill", kind: .anniversary, offsetDays: 0, note: "遇见本身，就值得被庆祝。", color: .peach),
+        .init(id: "pet", title: "第一只宠物", symbol: "pawprint.fill", kind: .anniversary, offsetDays: 0, note: "从它来到你身边的那天开始记录。", color: .gold),
+        .init(id: "moved", title: "第一次搬家", symbol: "house.and.flag.fill", kind: .anniversary, offsetDays: 0, note: "记住亲手把生活安放下来的那一天。", color: .mint),
+        .init(id: "first-trip", title: "第一次旅行", symbol: "airplane.circle.fill", kind: .anniversary, offsetDays: 0, note: "第一次去看世界的勇气，值得留着。", color: .sky),
+        .init(id: "fitness", title: "开始运动", symbol: "figure.walk", kind: .anniversary, offsetDays: 0, note: "记录开始照顾自己的那一天。", color: .sage),
+        .init(id: "early-sleep", title: "开始早睡", symbol: "moon.stars.fill", kind: .anniversary, offsetDays: 0, note: "把好好睡觉，也当作一件正经事。", color: .violet),
+        .init(id: "new-skill", title: "学会一项新技能", symbol: "lightbulb.fill", kind: .anniversary, offsetDays: 0, note: "从第一次尝试的那天，慢慢成为更喜欢的自己。", color: .lavender),
     ]
+
+    private var visibleTemplates: [EventLibraryTemplate] {
+        templates.filter { filter == nil || $0.kind == filter }
+    }
+
+    private var addedCount: Int {
+        templates.filter { existingEvent(for: $0) != nil }.count
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("日子灵感库")
-                    .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
-                Text("选一个模板会直接加入一个示例日子，日期可以在编辑页随时修改。")
+                HStack(alignment: .firstTextBaseline) {
+                    Text("日子灵感库")
+                        .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
+                    Spacer()
+                    Text(L10nFormat("已加入 %lld / %lld", addedCount, templates.count))
+                        .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+                Text("挑一个此刻想记下的主题。每个主题只需加入一次，之后可以从按钮或「日子」里继续填写自己的日期与故事。")
                     .font(LumiTheme.font(size: 12))
                     .foregroundStyle(LumiTheme.secondaryLabel)
-                ForEach(templates) { template in
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 7) {
+                    libraryChip(title: "全部", selected: filter == nil) { filter = nil }
+                    ForEach(EventKind.allCases) { kind in
+                        libraryChip(title: kind.title, selected: filter == kind) { filter = kind }
+                    }
+                    Spacer(minLength: 0)
+                }
+                ForEach(visibleTemplates) { template in
+                    let existing = existingEvent(for: template)
                     HStack(spacing: 12) {
                         Image(systemName: template.symbol)
                             .font(LumiTheme.font(size: 16, weight: .semibold))
-                            .foregroundStyle(LumiTheme.accent)
+                            .foregroundStyle(template.color.primary)
                             .frame(width: 40, height: 40)
-                            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+                            .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(template.color.primary.opacity(0.14)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n(template.title)).font(LumiTheme.font(size: 15, weight: .semibold))
                             Text(L10n(template.note)).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel).lineLimit(2)
                         }
                         Spacer(minLength: 0)
-                        Button("加入") {
-                            add(template)
+                        Button {
+                            if let existing {
+                                editingEvent = existing
+                            } else {
+                                add(template)
+                            }
+                        } label: {
+                            Label(
+                                L10n(existing == nil ? "加入" : "已加入"),
+                                systemImage: existing == nil ? "plus" : "checkmark"
+                            )
+                            .labelStyle(.titleAndIcon)
+                            .font(LumiTheme.font(size: 12, weight: .semibold))
+                            .foregroundStyle(existing == nil ? Color.white : LumiTheme.accent)
+                            .padding(.horizontal, 11)
+                            .frame(height: 34)
+                            .background(Capsule().fill(existing == nil ? LumiTheme.accentSolid : LumiTheme.accent.opacity(0.10)))
+                            .overlay(Capsule().strokeBorder(existing == nil ? Color.clear : LumiTheme.accent.opacity(0.22), lineWidth: 0.8))
                         }
-                        .font(LumiTheme.font(size: 12, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .frame(height: 34)
-                        .background(Capsule().fill(LumiTheme.accentSolid))
                         .buttonStyle(LumiPressStyle(scale: 0.94))
                         .accessibilityLabel(L10nFormat("把%@加入我的日子", L10n(template.title)))
+                        .accessibilityHint(existing == nil ? "" : L10n("已经加入过，点按查看或编辑"))
                     }
                     .padding(12)
                     .lumiCard(corner: 20, padding: 0)
@@ -793,19 +859,63 @@ struct EventLibraryView: View {
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("事件库")
         .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $editingEvent) { event in
+            EventEditorSheet(route: .edit(event))
+                .environmentObject(store)
+        }
+    }
+
+    private func libraryChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(L10n(title))
+                .font(LumiTheme.font(size: 11.5, weight: .semibold, design: .rounded))
+                .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 32)
+                .background(Capsule().fill(selected ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.8)))
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.95))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func existingEvent(for template: EventLibraryTemplate) -> DayEvent? {
+        store.state.events.first { $0.templateID == template.id }
+            ?? store.state.events.first {
+                $0.kind == template.kind
+                    && $0.title == L10n(template.title)
+                    && $0.note == L10n(template.note)
+            }
     }
 
     private func add(_ template: EventLibraryTemplate) {
+        guard existingEvent(for: template) == nil else { return }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: Date())
         let date: Date
         switch template.kind {
         case .countdown:
-            date = calendar.date(byAdding: .day, value: template.offsetDays, to: today) ?? today
+            if template.annual {
+                date = calendar.nextDate(
+                    after: Date(),
+                    matching: DateComponents(month: 1, day: 1, hour: 0, minute: 0),
+                    matchingPolicy: .nextTime
+                ) ?? calendar.date(byAdding: .day, value: template.offsetDays, to: today) ?? today
+            } else {
+                date = calendar.date(byAdding: .day, value: template.offsetDays, to: today) ?? today
+            }
         case .anniversary:
             date = today
         }
-        let event = DayEvent(title: L10n(template.title), kind: template.kind, date: date, color: .rose, note: L10n(template.note), category: template.kind == .anniversary ? .anniversary : .life)
+        var event = DayEvent(
+            title: L10n(template.title),
+            kind: template.kind,
+            date: date,
+            color: template.color,
+            note: L10n(template.note),
+            category: template.kind == .anniversary ? .anniversary : .life
+        )
+        event.templateID = template.id
+        event.annual = template.annual
         store.saveEvent(event, isNew: true)
         if store.state.settings.haptics { LumiFeedback.success(enabled: true) }
     }
@@ -826,6 +936,9 @@ struct ToolsListView: View {
                 Text("日期计算器、里程碑、照片相册和事件库都放在这里。")
                     .font(LumiTheme.font(size: 12))
                     .foregroundStyle(LumiTheme.secondaryLabel)
+                NavigationLink { TodoListView().environmentObject(store) } label: {
+                    row("待办事项", "把今天想做的小事，一件一件放下", "checklist")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
                 NavigationLink { PhotoTimelineView() } label: {
                     row("照片时间轴", "系统相册时间轴与私有照片备注", "photo.on.rectangle.angled")
                 }.buttonStyle(LumiPressStyle(scale: 0.985))
