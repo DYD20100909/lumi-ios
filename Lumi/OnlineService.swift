@@ -32,6 +32,16 @@ private struct TimeSample {
 enum OnlineService {
     private static let quoteBase = "https://v1.hitokoto.cn/?encode=json&c=i&min_length=8&max_length=32"
     private static let hotSources = ["https://60s.crystelf.top/v2/weibo", "https://60s.7se.cn/v2/weibo"]
+    /// The official rednote route has been returning 500 when Xiaohongshu
+    /// rejects its upstream crawl. Keep several independent 60s deployments so
+    /// one broken source cannot make the whole card fail; the first verified
+    /// public instance is tried first and every later one is a fallback.
+    private static let rednoteSources = [
+        "https://60s.mizhoubaobei.top/v2/rednote",
+        "https://60s.viki.moe/v2/rednote",
+        "https://60s-api.viki.moe/v2/rednote",
+        "https://60s.crystelf.top/v2/rednote",
+    ]
     private static let gentleGuard: Set<Character> = Set("杀戳血尸鬼死病穷哭泪悲哀愁恨苦战乱饥灾亡墓棺狱刑囚淫毒赌枪炮叹涕".map { $0 })
     private static let timeSession: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -219,11 +229,14 @@ enum OnlineService {
 
     static func fetchHot(feed: LumiHotFeed = .weibo) async throws -> (items: [HotItem], source: String) {
         var lastError: Error?
-        let sources = feed == .weibo ? hotSources : ["https://60s.crystelf.top/v2/rednote"]
+        let sources = feed == .weibo ? hotSources : rednoteSources
         for source in sources {
             do {
                 let stamp = Int(Date().timeIntervalSince1970 * 1000)
-                guard let url = URL(string: "\(source)?_=\(stamp)") else { throw OnlineServiceError.unavailable }
+                // The public rednote mirror treats a cache-buster query as an
+                // invalid route and returns 500; the weibo deployments accept it.
+                let cacheBusted = feed == .weibo ? "?_=\(stamp)" : ""
+                guard let url = URL(string: source + cacheBusted) else { throw OnlineServiceError.unavailable }
                 let data = try await get(url)
                 guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
                       let rows = object["data"] as? [[String: Any]] else {
