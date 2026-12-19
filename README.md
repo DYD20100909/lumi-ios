@@ -143,7 +143,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.12 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50451048679`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.12 / build 26），包含底部标签滚动位置记忆和 1.5.11 的时间轴日历 / 照片与视频。打包与检查时仍未检测到 USB 中的 iPhone，因此**这一版尚未通过 Sideloadly 安装到手机**；IPA 在 `D:\Sideloadly\Lumi-iOS-1.5.12-final.ipa` 与交付目录中，连接并解锁 iPhone 后可直接覆盖安装。1.5.11 也已编译（run `50450373862`）但同样未安装；手机上最后安装的仍是 1.5.10（run `50447051648`，13:10，DB id 14 / hash `ed1c1187…`）。源码在 Windows 上维护，安装时如遇签名或设备相关提示，请按上面的 Mac / Sideloadly 步骤处理。
+1.5.13 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50451620809`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.13 / build 27），包含小红书热点公共实例回退和 1.5.12 的滚动位置记忆、1.5.11 的时间轴日历 / 照片与视频。打包时 USB 中仍没有 iPhone，因此**这一版尚未通过 Sideloadly 安装到手机**；IPA 在 `D:\Sideloadly\Lumi-iOS-1.5.13-final.ipa` 与交付目录中。手机上最后安装的仍是 1.5.10（13:10，DB id 14）；1.5.11 / 1.5.12 只编译未安装。
 
 ---
 
