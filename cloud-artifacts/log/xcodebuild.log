@@ -39,8 +39,8 @@ ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/X
 
 ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool --version --output-format xml1
 
-Build description signature: 056207ba21ee21ce58457e947b4d29b1
-Build description path: /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/XCBuildData/056207ba21ee21ce58457e947b4d29b1.xcbuilddata
+Build description signature: 772734008bb420e95a3c77b03579eaeb
+Build description path: /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/XCBuildData/772734008bb420e95a3c77b03579eaeb.xcbuilddata
 ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk /Users/runner/work/_temp/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
     cd /Users/runner/work/lumi-ios/lumi-ios/Lumi.xcodeproj
     /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -o /Users/runner/work/_temp/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache
@@ -53,6 +53,10 @@ CreateBuildDirectory /Users/runner/work/_temp/DerivedData/Build/Intermediates.no
     cd /Users/runner/work/lumi-ios/lumi-ios/Lumi.xcodeproj
     builtin-create-build-directory /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex
 
+CreateBuildDirectory /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos
+    cd /Users/runner/work/lumi-ios/lumi-ios/Lumi.xcodeproj
+    builtin-create-build-directory /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos
+
 CreateBuildDirectory /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
     cd /Users/runner/work/lumi-ios/lumi-ios/Lumi.xcodeproj
     builtin-create-build-directory /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos
@@ -61,17 +65,13 @@ WriteAuxiliaryFile /Users/runner/work/_temp/DerivedData/Build/Intermediates.noin
     cd /Users/runner/work/lumi-ios/lumi-ios/Lumi.xcodeproj
     write-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi-9d150c78ca3d86f7dce33b56cc9a7067-VFS-iphoneos/all-product-headers.yaml
 
-CreateBuildDirectory /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos
-    cd /Users/runner/work/lumi-ios/lumi-ios/Lumi.xcodeproj
-    builtin-create-build-directory /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos
+WriteAuxiliaryFile /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftFileList (in target 'LumiWidgets' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    write-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftFileList
 
 WriteAuxiliaryFile /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets_const_extract_protocols.json (in target 'LumiWidgets' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     write-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets_const_extract_protocols.json
-
-WriteAuxiliaryFile /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftFileList (in target 'LumiWidgets' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    write-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftFileList
 
 WriteAuxiliaryFile /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftConstValuesFileList (in target 'LumiWidgets' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
@@ -213,13 +213,13 @@ Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWi
     cd /Users/runner/work/lumi-ios/lumi-ios
     builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.swiftmodule /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/arm64-apple-ios.swiftmodule
 
-Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.abi.json (in target 'LumiWidgets' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.abi.json /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/arm64-apple-ios.abi.json
-
 Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/arm64-apple-ios.swiftdoc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.swiftdoc (in target 'LumiWidgets' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.swiftdoc /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/arm64-apple-ios.swiftdoc
+
+Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.abi.json (in target 'LumiWidgets' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.abi.json /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/arm64-apple-ios.abi.json
 
 Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.swiftsourceinfo (in target 'LumiWidgets' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
@@ -229,13 +229,13 @@ Ld /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidg
     cd /Users/runner/work/lumi-ios/lumi-ios
     /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0 -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -Os -L/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -L/Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -F/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Release-iphoneos -F/Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -filelist /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.LinkFileList -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -rpath -Xlinker @executable_path/../../Frameworks -dead_strip -Xlinker -object_path_lto -Xlinker /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets_lto.o -Xlinker -dependency_info -Xlinker /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets_dependency_info.dat -e _NSExtensionMain -fapplication-extension -fobjc-link-runtime -L/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphoneos -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.swiftmodule -o /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/LumiWidgets
 
-MkDir /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/assetcatalog_output/thinned (in target 'Lumi' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    /bin/mkdir -p /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/assetcatalog_output/thinned
-
 MkDir /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/assetcatalog_output/unthinned (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     /bin/mkdir -p /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/assetcatalog_output/unthinned
+
+MkDir /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/assetcatalog_output/thinned (in target 'Lumi' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    /bin/mkdir -p /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/assetcatalog_output/thinned
 
 GenerateAssetSymbols /Users/runner/work/lumi-ios/lumi-ios/Lumi/Assets.xcassets (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
@@ -256,69 +256,29 @@ CompileAssetCatalogVariant thinned /Users/runner/work/_temp/DerivedData/Build/Pr
 /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/assetcatalog_output/thinned/Assets.car
 
 
-ExtractAppIntentsMetadata (in target 'LumiWidgets' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name LumiWidgets --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.lumi.moments.widgets --output /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex --target-triple arm64-apple-ios17.0 --binary-file /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/LumiWidgets --dependency-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets_dependency_info.dat --stringsdata-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftFileList --metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/LumiWidgets.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/LumiWidgets.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-12-19 05:58:03.897 appintentsmetadataprocessor[21978:58131] Starting appintentsmetadataprocessor export
-2026-12-19 05:58:03.957 appintentsmetadataprocessor[21978:58131] Writing Metadata.appintents
-2026-12-19 05:58:03.958 appintentsmetadataprocessor[21978:58131] Metadata root: /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/Metadata.appintents
-
-GenerateDSYMFile /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex.dSYM /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/LumiWidgets (in target 'LumiWidgets' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/LumiWidgets -o /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex.dSYM
-
-AppIntentsSSUTraining (in target 'LumiWidgets' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/Info.plist --temp-dir-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/ssu --bundle-id com.lumi.moments.widgets --product-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex --extracted-metadata-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/Metadata.appintents --metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/LumiWidgets.DependencyMetadataFileList --archive-ssu-assets
-2026-12-19 05:58:03.988 appintentsnltrainingprocessor[22029:58242] Parsing options for appintentsnltrainingprocessor
-2026-12-19 05:58:03.989 appintentsnltrainingprocessor[22029:58242] Starting AppIntents SSU YAML Generation
-2026-12-19 05:58:04.001 appintentsnltrainingprocessor[22029:58242] No AppShortcuts found - Skipping.
-
-RegisterExecutionPolicyException /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex (in target 'LumiWidgets' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    builtin-RegisterExecutionPolicyException /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex
-
-Touch /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex (in target 'LumiWidgets' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    /usr/bin/touch -c /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex
-
-CopyStringsFile /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/en.lproj/Localizable.strings /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/en.lproj/Localizable.strings (in target 'Lumi' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    builtin-copyStrings --validate --outputencoding binary --outfilename Localizable.strings --outdir /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/en.lproj -- /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/en.lproj/Localizable.strings
-/Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/en.lproj/Localizable.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'Lumi' from project 'Lumi')
-
-CopyStringsFile /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/zh-Hant.lproj/Localizable.strings /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/zh-Hant.lproj/Localizable.strings (in target 'Lumi' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    builtin-copyStrings --validate --outputencoding binary --outfilename Localizable.strings --outdir /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/zh-Hant.lproj -- /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/zh-Hant.lproj/Localizable.strings
-/Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/zh-Hant.lproj/Localizable.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'Lumi' from project 'Lumi')
-
 SwiftDriver Lumi normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Lumi -O -whole-module-optimization -enforce-exclusivity\=checked @/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/_temp/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -F /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -emit-localized-strings -emit-localized-strings-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64 -c -num-threads 5 -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-generated-files.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-project-headers.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi-Swift.h -working-directory /Users/runner/work/lumi-ios/lumi-ios -no-emit-module-separately-wmo
-
-SwiftDriver\ Compilation Lumi normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Lumi' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    builtin-Swift-Compilation -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Lumi -O -whole-module-optimization -enforce-exclusivity\=checked @/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/_temp/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -F /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -emit-localized-strings -emit-localized-strings-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64 -c -num-threads 5 -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-generated-files.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-project-headers.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi-Swift.h -working-directory /Users/runner/work/lumi-ios/lumi-ios -no-emit-module-separately-wmo
 
 SwiftCompile normal arm64 Compiling\ FocusView.swift,\ LumiAIApproval.swift,\ LumiAIIntake.swift,\ LumiAITools.swift,\ LumiActivityAttributes.swift,\ LumiApp.swift,\ LumiLocalization.swift,\ LumiScrollMemory.swift,\ LumiTimelineCalendar.swift,\ LumiWidgetSnapshot.swift,\ Models.swift,\ OnlineService.swift,\ Passcode.swift,\ PhotoTimeline.swift,\ PlanViews.swift,\ RootView.swift,\ SettingsSheet.swift,\ Store.swift,\ Theme.swift,\ TodayView.swift,\ WidgetGuideView.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/FocusView.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAIApproval.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAIIntake.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift /Users/runner/work/lumi-ios/lumi-ios/LumiShared/LumiActivityAttributes.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiApp.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiLocalization.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiScrollMemory.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiTimelineCalendar.swift /Users/runner/work/lumi-ios/lumi-ios/LumiShared/LumiWidgetSnapshot.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/Models.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/OnlineService.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/Passcode.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/PhotoTimeline.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/PlanViews.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/RootView.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/SettingsSheet.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/Store.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/Theme.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/TodayView.swift /Users/runner/work/lumi-ios/lumi-ios/Lumi/WidgetGuideView.swift /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Lumi' from project 'Lumi')
 CompileSwift normal arm64 (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     
-/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:470:33: warning: expression implicitly coerced from 'String?' to 'Any'
-                "clock_source": online.clockSource ?? "",
-                                ^~~~~~~~~~~~~~~~~~~~~~~~
-/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:470:52: note: provide a default value to avoid this warning
-                "clock_source": online.clockSource ?? "",
-                                ~~~~~~~~~~~~~~~~~~~^~~~~
-                                                         ?? <#default value#>
-/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:470:52: note: force-unwrap the value to avoid this warning
-                "clock_source": online.clockSource ?? "",
-                                ~~~~~~~~~~~~~~~~~~~^~~~~
-                                                        !
-/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:470:52: note: explicitly cast to 'Any' with 'as Any' to silence this warning
-                "clock_source": online.clockSource ?? "",
-                                ~~~~~~~~~~~~~~~~~~~^~~~~
-                                                         as Any
+/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:469:36: warning: expression implicitly coerced from 'String?' to 'Any'
+                "clock_synced_at": online.clockSyncedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:469:90: note: provide a default value to avoid this warning
+                "clock_synced_at": online.clockSyncedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+                                                                                               ?? <#default value#>
+/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:469:90: note: force-unwrap the value to avoid this warning
+                "clock_synced_at": online.clockSyncedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+                                                                                              !
+/Users/runner/work/lumi-ios/lumi-ios/Lumi/LumiAITools.swift:469:90: note: explicitly cast to 'Any' with 'as Any' to silence this warning
+                "clock_synced_at": online.clockSyncedAt.map { LumiLogic.cnDateTime($0) } ?? "",
+                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+                                                                                               as Any
 /Users/runner/work/lumi-ios/lumi-ios/Lumi/Passcode.swift:92:9: warning: result of call to 'deleteItem()' is unused
         deleteItem()
         ^         ~~
@@ -333,6 +293,46 @@ CompileSwift normal arm64 (in target 'Lumi' from project 'Lumi')
 /Users/runner/work/lumi-ios/lumi-ios/Lumi/Store.swift:805:29: warning: no 'async' operations occur within 'await' expression
             Task { _ = try? await Activity<LumiActivityAttributes>.request(attributes: attributes, content: content, pushType: nil) }
                             ^
+
+SwiftDriver\ Compilation Lumi normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Lumi' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    builtin-Swift-Compilation -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Lumi -O -whole-module-optimization -enforce-exclusivity\=checked @/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.SwiftFileList -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk -target arm64-apple-ios17.0 -g -module-cache-path /Users/runner/work/_temp/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -swift-version 5 -I /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -F /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos -emit-localized-strings -emit-localized-strings-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64 -c -num-threads 5 -Xcc -ivfsstatcache -Xcc /Users/runner/work/_temp/DerivedData/SDKStatCaches.noindex/iphoneos18.5-22F76-a529daf784b3616c7c04a36aeb7f5c05.sdkstatcache -output-file-map /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/_temp/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-generated-files.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-own-target-headers.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi-project-headers.hmap -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/include -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources -emit-objc-header -emit-objc-header-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi-Swift.h -working-directory /Users/runner/work/lumi-ios/lumi-ios -no-emit-module-separately-wmo
+
+ExtractAppIntentsMetadata (in target 'LumiWidgets' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name LumiWidgets --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.lumi.moments.widgets --output /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex --target-triple arm64-apple-ios17.0 --binary-file /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/LumiWidgets --dependency-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets_dependency_info.dat --stringsdata-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftFileList --metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/LumiWidgets.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/LumiWidgets.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/Objects-normal/arm64/LumiWidgets.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
+2026-12-19 06:08:38.653 appintentsmetadataprocessor[4764:18537] Starting appintentsmetadataprocessor export
+2026-12-19 06:08:38.708 appintentsmetadataprocessor[4764:18537] Writing Metadata.appintents
+2026-12-19 06:08:38.708 appintentsmetadataprocessor[4764:18537] Metadata root: /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/Metadata.appintents
+
+GenerateDSYMFile /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex.dSYM /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/LumiWidgets (in target 'LumiWidgets' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/LumiWidgets -o /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex.dSYM
+
+AppIntentsSSUTraining (in target 'LumiWidgets' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/Info.plist --temp-dir-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/ssu --bundle-id com.lumi.moments.widgets --product-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex --extracted-metadata-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex/Metadata.appintents --metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/LumiWidgets.build/LumiWidgets.DependencyMetadataFileList --archive-ssu-assets
+2026-12-19 06:08:38.738 appintentsnltrainingprocessor[4766:18561] Parsing options for appintentsnltrainingprocessor
+2026-12-19 06:08:38.739 appintentsnltrainingprocessor[4766:18561] Starting AppIntents SSU YAML Generation
+2026-12-19 06:08:38.751 appintentsnltrainingprocessor[4766:18561] No AppShortcuts found - Skipping.
+
+RegisterExecutionPolicyException /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex (in target 'LumiWidgets' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    builtin-RegisterExecutionPolicyException /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex
+
+Touch /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex (in target 'LumiWidgets' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    /usr/bin/touch -c /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/LumiWidgets.appex
+
+CopyStringsFile /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/zh-Hant.lproj/Localizable.strings /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/zh-Hant.lproj/Localizable.strings (in target 'Lumi' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    builtin-copyStrings --validate --outputencoding binary --outfilename Localizable.strings --outdir /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/zh-Hant.lproj -- /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/zh-Hant.lproj/Localizable.strings
+/Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/zh-Hant.lproj/Localizable.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'Lumi' from project 'Lumi')
+
+CopyStringsFile /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/en.lproj/Localizable.strings /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/en.lproj/Localizable.strings (in target 'Lumi' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    builtin-copyStrings --validate --outputencoding binary --outfilename Localizable.strings --outdir /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/en.lproj -- /Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/en.lproj/Localizable.strings
+/Users/runner/work/lumi-ios/lumi-ios/Lumi/Localization/en.lproj/Localizable.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'Lumi' from project 'Lumi')
 
 LinkAssetCatalog /Users/runner/work/lumi-ios/lumi-ios/Lumi/Assets.xcassets (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
@@ -351,10 +351,6 @@ SwiftMergeGeneratedHeaders /Users/runner/work/_temp/DerivedData/Build/Intermedia
     cd /Users/runner/work/lumi-ios/lumi-ios
     builtin-swiftHeaderTool -arch arm64 /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi-Swift.h -o /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/DerivedSources/Lumi-Swift.h
 
-Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.abi.json (in target 'Lumi' from project 'Lumi')
-    cd /Users/runner/work/lumi-ios/lumi-ios
-    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.abi.json /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.abi.json
-
 Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.swiftdoc /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftdoc (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftdoc /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.swiftdoc
@@ -362,6 +358,10 @@ Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.s
 Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.swiftmodule /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftmodule (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftmodule /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.swiftmodule
+
+Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.abi.json /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.abi.json (in target 'Lumi' from project 'Lumi')
+    cd /Users/runner/work/lumi-ios/lumi-ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.abi.json /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/arm64-apple-ios.abi.json
 
 Copy /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.swiftmodule/Project/arm64-apple-ios.swiftsourceinfo /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.swiftsourceinfo (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
@@ -388,8 +388,8 @@ Ignoring --strip-bitcode because --sign was not passed
 ExtractAppIntentsMetadata (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name Lumi --sdk-root /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.5.sdk --xcode-version 16F6 --platform-family iOS --deployment-target 17.0 --bundle-identifier com.lumi.moments --output /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app --target-triple arm64-apple-ios17.0 --binary-file /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/Lumi --dependency-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi_dependency_info.dat --stringsdata-file /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.SwiftFileList --metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi.DependencyMetadataFileList --static-metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi.DependencyStaticMetadataFileList --swift-const-vals-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Objects-normal/arm64/Lumi.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-12-19 05:58:37.362 appintentsmetadataprocessor[22743:60007] Starting appintentsmetadataprocessor export
-2026-12-19 05:58:37.405 appintentsmetadataprocessor[22743:60007] Extracted no relevant App Intents symbols, skipping writing output
+2026-12-19 06:09:10.413 appintentsmetadataprocessor[5201:19930] Starting appintentsmetadataprocessor export
+2026-12-19 06:09:10.454 appintentsmetadataprocessor[5201:19930] Extracted no relevant App Intents symbols, skipping writing output
 
 ValidateEmbeddedBinary /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/PlugIns/LumiWidgets.appex (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
@@ -402,8 +402,8 @@ GenerateDSYMFile /Users/runner/work/_temp/DerivedData/Build/Products/Release-iph
 AppIntentsSSUTraining (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
     /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/Info.plist --temp-dir-path /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/ssu --bundle-id com.lumi.moments --product-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app --extracted-metadata-path /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app/Metadata.appintents --metadata-file-list /Users/runner/work/_temp/DerivedData/Build/Intermediates.noindex/Lumi.build/Release-iphoneos/Lumi.build/Lumi.DependencyMetadataFileList --archive-ssu-assets
-2026-12-19 05:58:37.424 appintentsnltrainingprocessor[22752:60027] Parsing options for appintentsnltrainingprocessor
-2026-12-19 05:58:37.425 appintentsnltrainingprocessor[22752:60027] No AppShortcuts found - Skipping.
+2026-12-19 06:09:10.469 appintentsnltrainingprocessor[5204:19937] Parsing options for appintentsnltrainingprocessor
+2026-12-19 06:09:10.469 appintentsnltrainingprocessor[5204:19937] No AppShortcuts found - Skipping.
 
 RegisterExecutionPolicyException /Users/runner/work/_temp/DerivedData/Build/Products/Release-iphoneos/Lumi.app (in target 'Lumi' from project 'Lumi')
     cd /Users/runner/work/lumi-ios/lumi-ios
