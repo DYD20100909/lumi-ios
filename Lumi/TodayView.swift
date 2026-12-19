@@ -236,7 +236,10 @@ struct NowCard: View {
                             .font(LumiTheme.font(size: 16, weight: .semibold, design: .rounded))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                             .monospacedDigit()
-                            .frame(width: 27, alignment: .leading)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 40, alignment: .leading)
                             .contentTransition(.numericText(countsDown: false))
                             .animation(reduceMotion ? nil : .snappy(duration: 0.26, extraBounce: 0), value: second)
                     }
@@ -945,7 +948,9 @@ struct HotTopicsContent: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("今天的热点还在路上")
                                 .font(LumiTheme.font(size: 13, weight: .semibold))
-                            Text("联网后点一下刷新，就能看看此刻大家在关心什么。")
+                            Text(L10n(store.hotError
+                                 ? "暂时没连上热点服务，点右上角刷新再试一次；也可以先切到微博热搜。"
+                                 : "联网后点一下刷新，就能看看此刻大家在关心什么。"))
                                 .font(LumiTheme.font(size: 11))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                         }

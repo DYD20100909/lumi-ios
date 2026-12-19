@@ -1045,3 +1045,13 @@
 
 "v1.5.25 · 为 iOS 18 打造" = "v1.5.25 · Made for iOS 18";
 "v1.5.26 · 为 iOS 18 打造" = "v1.5.26 · Made for iOS 18";
+
+"暂时没连上热点服务，点右上角刷新再试一次；也可以先切到微博热搜。" = "Couldn't reach the hot topics service. Tap refresh in the top-right to try again, or switch to Weibo Trends.";
+
+"待办提醒" = "To-do reminder";
+
+"「%@」还有 10 分钟到截止时间。" = "“%@” is due in 10 minutes.";
+
+"「%@」到时间了。" = "“%@” is due now.";
+
+"v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";

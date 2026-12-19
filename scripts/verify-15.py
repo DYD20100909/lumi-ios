@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.26</string>" in plist and "<string>40</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.26"' in project and 'CURRENT_PROJECT_VERSION: "40"' in project, "project.yml version/build is final")
-check("<string>1.5.26</string>" in widget_plist and "<string>40</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.27</string>" in plist and "<string>41</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.27"' in project and 'CURRENT_PROJECT_VERSION: "41"' in project, "project.yml version/build is final")
+check("<string>1.5.27</string>" in widget_plist and "<string>41</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.26" in all_swift, "about page displays final version")
+check("v1.5.27" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -284,7 +284,7 @@ check("return elapsed >= 0 ? elapsed : nil" in widget_swift and "daysToNextAnniv
 check("if event.kind == .countdown && moment.state == .passed { return nil }" not in (APP / "Store.swift").read_text(encoding="utf-8"), "widget snapshot keeps passed countdowns so a pinned widget never loses its event")
 check("defaults.synchronize()" in widget_swift and "static var isSharedContainerAvailable: Bool" in widget_swift and "func refreshWidgets()" in all_swift and "widgetSyncStatus" in all_swift, "widget writes are flushed and the app reports the real shared-container status")
 check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
-check("Designed & developed by Daniel." in all_swift and "v1.5.26" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v1.5.27" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -361,7 +361,7 @@ check("let hasRecord = load() != nil" in passcode and "static var lockoutRemaini
 check("hideForPrivacy" in root and "case .inactive:" in root and "store.lockIfNeeded()" in root and "zIndex(60)" in root, "P1: app switcher gets an opaque privacy cover before backgrounding")
 check("let previousKey = LumiKeychain.apiKey()" in store and "let keyChanged = previousKey != trimmed" in store and "if keyChanged {" in store, "P1: changing or clearing the DeepSeek key clears the old chat context")
 check("notificationTask?.cancel()" in store and "eventNotificationGeneration += 1" in store and "await previous?.value" in store and "generation == self.eventNotificationGeneration" in store, "P1: reminder rescheduling is generation-guarded and serialized")
-check("for candidate in eligible where requests.count < 56" in store and "for offset in offsets" in store and "for event in sorted.prefix(14)" not in store, "P1: every upcoming day gets a day-of reminder before extra early warnings")
+check("for candidate in eligible where requests.count < 42" in store and "for offset in offsets" in store and "for event in sorted.prefix(14)" not in store, "P1: every upcoming day gets a day-of reminder before extra early warnings")
 check("L10n(event.kind == .countdown ? \"期待的日子快到了\" : \"纪念日提醒\")" in store and "L10nFormat(\"今天就是「%@」。\", event.title)" in store and "L10n(\"专注完成\")" in store, "P1: local notification titles and bodies go through localization")
 check("let status = await requestNotificationPermissionIfNeeded()" in store and "status == .denied || status == .notDetermined" in store and "state.settings.notifications = false" in store, "P1: notification switch reflects denied system permission instead of promising delivery")
 check("state.settings.language = language\n        LumiLocalization.current = language\n        if state.settings.notifications { rescheduleEventNotifications() }" in store, "changing language reschedules localized reminders")
@@ -394,6 +394,17 @@ check("let rawTime = aiApprovalText(args, \"due_time\")" in approval_source and 
 check("static func assetExists(_ identifier: String) -> Bool" in models and "PHAsset.fetchAssets(withLocalIdentifiers: [cleaned]" in models, "P1: AI photo references can be validated against the system Photos library")
 check("if !photoAssetID.isEmpty, !LumiPhotoLibrary.assetExists(photoAssetID)" in ai_tools and "guard LumiPhotoLibrary.assetExists(trimmed)" in ai_tools and "guard LumiPhotoLibrary.assetExists(assetID)" in ai_tools, "P1: add/update diary and photo-note AI writes reject fabricated photo asset IDs")
 check("kSecAttrAccessibleWhenUnlockedThisDeviceOnly" in models and "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly" not in models, "P1: DeepSeek API Key is accessible only while the device is unlocked")
+
+# --- 1.5.27: real-device feedback: clock wrap, hot fallback, note dismiss, todo notifications ---
+today_source = (APP / "TodayView.swift").read_text(encoding="utf-8")
+photo_source = (APP / "PhotoTimeline.swift").read_text(encoding="utf-8")
+online_source = (APP / "OnlineService.swift").read_text(encoding="utf-8")
+check('.frame(width: 27, alignment: .leading)' not in today_source and '.fixedSize(horizontal: true, vertical: false)' in today_source and '.frame(minWidth: 40, alignment: .leading)' in today_source, "clock seconds stay on one line instead of wrapping :05 into two rows")
+check('"https://uapis.cn/api/v1/misc/hotboard?type=xiaohongshu"' in online_source and '(object["list"] as? [[String: Any]])' in online_source and 'Lumi/1.5.27 (iPhone; iOS)' in online_source, "Xiaohongshu feed has an independent fallback source and accepts list-shaped JSON")
+check('"暂时没连上热点服务，点右上角刷新再试一次；也可以先切到微博热搜。"' in today_source and 'store.hotError' in today_source, "hot card explains a failed refresh instead of only saying it is on the way")
+check('private func save() {\n        store.setPhotoNote(assetID: assetID, text: draft)\n        editorFocused = false\n        dismiss()\n    }' in photo_source, "saving a photo note saves then dismisses the sheet")
+check('"待办提醒"' in store and '"「%@」还有 10 分钟到截止时间。"' in store and '"「%@」到时间了。"' in store and 'for todo in datedTodos where requests.count < 58' in store, "dated unfinished to-dos schedule 10-minute and due-time local reminders")
+check('rescheduleEventNotifications()' in store[store.find('func addTodo('):store.find('func chooseFeatured(')] and 'addTodo(' in store and 'updateTodo(' in store, "adding/editing/completing/deleting a todo refreshes its reminders")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

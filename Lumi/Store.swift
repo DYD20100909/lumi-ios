@@ -1098,6 +1098,7 @@ final class LumiStore: ObservableObject {
         list.append(todo)
         state.todos = list
         if state.settings.haptics { LumiFeedback.success(enabled: true) }
+        rescheduleEventNotifications()
         return todo
     }
 
@@ -1114,6 +1115,7 @@ final class LumiStore: ObservableObject {
         list[index] = todo
         state.todos = list
         if state.settings.haptics { LumiFeedback.selection() }
+        rescheduleEventNotifications()
     }
 
     func setTodoCompleted(_ id: UUID, completed: Bool) {
@@ -1127,6 +1129,7 @@ final class LumiStore: ObservableObject {
             if completed { LumiFeedback.success(enabled: true) } else { LumiFeedback.selection() }
         }
         if completed { showToast("完成一件小事，也很好。", symbol: "checkmark.circle.fill") }
+        rescheduleEventNotifications()
     }
 
     func toggleTodo(_ id: UUID) {
@@ -1139,6 +1142,7 @@ final class LumiStore: ObservableObject {
         guard list.contains(where: { $0.id == id }) else { return }
         list.removeAll { $0.id == id }
         state.todos = list
+        rescheduleEventNotifications()
         showToast("这件待办已移除。", symbol: "trash.fill")
     }
 
@@ -1556,10 +1560,11 @@ final class LumiStore: ObservableObject {
     }
 
     private let eventNotificationPrefix = "lumi.event."
+    private let todoNotificationPrefix = "lumi.todo."
 
-    /// Local reminders for countdowns and the next anniversary occurrence:
-    /// 7 days, 3 days, 1 day and the morning of the day. iOS keeps at most 64
-    /// pending notifications; we cap this batch at 56 and leave room for the
+    /// Local reminders for days, anniversaries and dated to-dos. iOS keeps at
+    /// most 64 pending notifications, so day reminders stop at 42 and to-dos
+    /// (10-minute warning + due time) use the remaining 16 slots before the
     /// focus-timer notification.
     func rescheduleEventNotifications() {
         notificationTask?.cancel()
@@ -1567,8 +1572,10 @@ final class LumiStore: ObservableObject {
         let generation = eventNotificationGeneration
         let previous = notificationTask
         let events = state.events
+        let todos = state.todos ?? []
         let enabled = state.settings.notifications
         let prefix = eventNotificationPrefix
+        let todoPrefix = todoNotificationPrefix
         // Serialize generations: a newer schedule waits for the cancelled old
         // task to stop, so an old add can never land after the new cleanup.
         notificationTask = Task { [weak self] in
@@ -1577,8 +1584,10 @@ final class LumiStore: ObservableObject {
             let center = UNUserNotificationCenter.current()
             let pending = await center.pendingNotificationRequests()
             guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
-            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(prefix) })
-            guard enabled, !events.isEmpty else { return }
+            center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter {
+                $0.hasPrefix(prefix) || $0.hasPrefix(todoPrefix)
+            })
+            guard enabled, !events.isEmpty || !todos.isEmpty else { return }
             let status = await self.requestNotificationPermissionIfNeeded()
             guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
             guard status == .authorized || status == .provisional || status == .ephemeral else { return }
@@ -1611,14 +1620,48 @@ final class LumiStore: ObservableObject {
             // First give every upcoming event its day-of reminder, then use the
             // remaining budget for early warnings on the nearest events. This
             // keeps the 15th+ event from silently receiving nothing.
-            for candidate in eligible where requests.count < 56 {
+            for candidate in eligible where requests.count < 42 {
                 if let request = makeRequest(candidate.event, candidate.moment, 0) { requests.append(request) }
             }
-            for candidate in eligible where requests.count < 56 {
+            for candidate in eligible where requests.count < 42 {
                 let offsets = candidate.event.strongReminder == true ? [14, 7, 5, 3, 2, 1] : [7, 3, 1]
                 for offset in offsets {
-                    guard requests.count < 56 else { break }
+                    guard requests.count < 42 else { break }
                     if let request = makeRequest(candidate.event, candidate.moment, offset) { requests.append(request) }
+                }
+            }
+            // Dated, unfinished to-dos get a 10-minute warning (when still in
+            // the future) and a due-time reminder. Completed or cleared to-dos
+            // lose their pending requests on the next reschedule.
+            let datedTodos = todos.filter { !$0.isCompleted && $0.dueDate != nil }
+                .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+            for todo in datedTodos where requests.count < 58 {
+                guard let due = todo.dueDate else { continue }
+                let reminderTitle = L10n("待办提醒")
+                let soonDate = due.addingTimeInterval(-600)
+                if soonDate > now.addingTimeInterval(45), requests.count < 58 {
+                    let content = UNMutableNotificationContent()
+                    content.title = reminderTitle
+                    content.body = L10nFormat("「%@」还有 10 分钟到截止时间。", todo.title)
+                    content.sound = .default
+                    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: soonDate)
+                    requests.append(UNNotificationRequest(
+                        identifier: "\(todoPrefix)\(todo.id.uuidString).soon",
+                        content: content,
+                        trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                    ))
+                }
+                if due > now.addingTimeInterval(45), requests.count < 58 {
+                    let content = UNMutableNotificationContent()
+                    content.title = reminderTitle
+                    content.body = L10nFormat("「%@」到时间了。", todo.title)
+                    content.sound = .default
+                    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: due)
+                    requests.append(UNNotificationRequest(
+                        identifier: "\(todoPrefix)\(todo.id.uuidString).due",
+                        content: content,
+                        trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                    ))
                 }
             }
             for request in requests {

@@ -803,6 +803,7 @@ struct PhotoNoteDetailView: View {
                 draft = ""
                 store.setPhotoNote(assetID: assetID, text: "")
                 editorFocused = false
+                dismiss()
             }
             Button("取消", role: .cancel) { }
         } message: {
@@ -981,6 +982,7 @@ struct PhotoNoteDetailView: View {
     private func save() {
         store.setPhotoNote(assetID: assetID, text: draft)
         editorFocused = false
+        dismiss()
     }
 }
 

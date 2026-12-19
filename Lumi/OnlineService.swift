@@ -38,6 +38,7 @@ enum OnlineService {
     /// public instance is tried first and every later one is a fallback.
     private static let rednoteSources = [
         "https://60s.mizhoubaobei.top/v2/rednote",
+        "https://uapis.cn/api/v1/misc/hotboard?type=xiaohongshu",
         "https://60s.viki.moe/v2/rednote",
         "https://60s-api.viki.moe/v2/rednote",
         "https://60s.crystelf.top/v2/rednote",
@@ -71,6 +72,8 @@ enum OnlineService {
         request.timeoutInterval = timeout
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Lumi/1.5.27 (iPhone; iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw OnlineServiceError.unavailable
@@ -238,10 +241,14 @@ enum OnlineService {
                 let cacheBusted = feed == .weibo ? "?_=\(stamp)" : ""
                 guard let url = URL(string: source + cacheBusted) else { throw OnlineServiceError.unavailable }
                 let data = try await get(url)
-                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let rows = object["data"] as? [[String: Any]] else {
+                guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                     throw OnlineServiceError.empty
                 }
+                // 60s deployments use `data`; the independent uapis fallback
+                // uses `list`. Accept both so one upstream shape change cannot
+                // make the whole card look offline.
+                let rows = (object["data"] as? [[String: Any]]) ?? (object["list"] as? [[String: Any]]) ?? []
+                guard !rows.isEmpty else { throw OnlineServiceError.empty }
                 var items: [HotItem] = []
                 for row in rows.prefix(30) {
                     guard let title = (row["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
