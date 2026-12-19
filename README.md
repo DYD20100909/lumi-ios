@@ -148,7 +148,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.17 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50454359811`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.17 / build 31），包含照片全屏缩放的 UIKit 布局修复、独立 LumiClock 的卡顿修复、首页时钟 → 纪念日新层级、热点修复、滚动记忆、时间轴日历与照片/视频。打包时 USB 中仍没有 iPhone，因此**这一版尚未通过 Sideloadly 安装到手机**；IPA 在 `D:\Sideloadly\Lumi-iOS-1.5.17-final.ipa` 与交付目录中。手机上最后安装的仍是 1.5.10（13:10，DB id 14）；1.5.11–1.5.16 只编译未安装。
+1.5.18 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50454972868`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.18 / build 32），包含 App 内小组件选日、Widget provider 优先采用 App 选择；并保留照片缩放修复、独立 LumiClock 卡顿修复、首页新层级、热点修复、滚动记忆、时间轴日历与照片/视频。打包时 USB 中仍没有 iPhone，因此**这一版尚未通过 Sideloadly 安装到手机**；IPA 在 `D:\Sideloadly\Lumi-iOS-1.5.18-final.ipa` 与交付目录中。手机上最后安装的仍是 1.5.10（13:10，DB id 14）；1.5.11–1.5.17 只编译未安装。
 
 ---
 
