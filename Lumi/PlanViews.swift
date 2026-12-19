@@ -12,15 +12,64 @@ enum EventEditorRoute: Identifiable {
     }
 }
 
+struct EventCategoryChips: View {
+    let events: [DayEvent]
+    @Binding var selection: LumiEventCategory?
+
+    private var categories: [LumiEventCategory] {
+        LumiEventCategory.allCases.filter { category in
+            events.contains { $0.resolvedCategory == category }
+        }
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip(title: "全部", symbol: "square.grid.2x2.fill", count: events.count, category: nil)
+                ForEach(categories) { category in
+                    chip(
+                        title: category.title,
+                        symbol: category.symbol,
+                        count: events.filter { $0.resolvedCategory == category }.count,
+                        category: category
+                    )
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func chip(title: String, symbol: String, count: Int, category: LumiEventCategory?) -> some View {
+        let selected = selection == category
+        return Button {
+            withAnimation(.easeOut(duration: 0.16)) { selection = category }
+            LumiFeedback.selection()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: symbol).font(LumiTheme.font(size: 10.5, weight: .semibold))
+                Text("\(title) \(count)").font(LumiTheme.font(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.8)))
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.94))
+        .accessibilityLabel("分类：\(title)，\(count) 个日子\(selected ? "，已选中" : "")")
+    }
+}
+
 struct CountdownsView: View {
     @EnvironmentObject private var store: LumiStore
     @State private var editorRoute: EventEditorRoute?
     @State private var pendingDelete: DayEvent?
+    @State private var categoryFilter: LumiEventCategory?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 planHeader(.countdown)
+                if !allEvents.isEmpty { EventCategoryChips(events: allEvents, selection: $categoryFilter) }
                 if sorted.isEmpty {
                     EmptyStateView(
                         symbol: "hourglass",
@@ -74,12 +123,16 @@ struct CountdownsView: View {
     }
 
     private var sorted: [DayEvent] {
-        let events = store.state.events.filter { $0.kind == .countdown }
+        let events = allEvents.filter { categoryFilter == nil || $0.resolvedCategory == categoryFilter }
         let upcoming = events.filter { LumiLogic.moment(for: $0, at: store.now).state != .passed }
             .sorted { LumiLogic.moment(for: $0, at: store.now).sortDate < LumiLogic.moment(for: $1, at: store.now).sortDate }
         let passed = events.filter { LumiLogic.moment(for: $0, at: store.now).state == .passed }
             .sorted { LumiLogic.moment(for: $0, at: store.now).sortDate > LumiLogic.moment(for: $1, at: store.now).sortDate }
         return upcoming + passed
+    }
+
+    private var allEvents: [DayEvent] {
+        store.state.events.filter { $0.kind == .countdown }
     }
 
     private func planHeader(_ kind: EventKind) -> some View {
@@ -109,6 +162,7 @@ struct AnniversariesView: View {
     @EnvironmentObject private var store: LumiStore
     @State private var editorRoute: EventEditorRoute?
     @State private var pendingDelete: DayEvent?
+    @State private var categoryFilter: LumiEventCategory?
 
     var body: some View {
         ScrollView {
@@ -132,6 +186,8 @@ struct AnniversariesView: View {
                     .buttonStyle(LumiPressStyle(scale: 0.9))
                     .accessibilityLabel("新建纪念日")
                 }
+
+                if !allEvents.isEmpty { EventCategoryChips(events: allEvents, selection: $categoryFilter) }
 
                 if sorted.isEmpty {
                     EmptyStateView(
@@ -186,8 +242,8 @@ struct AnniversariesView: View {
     }
 
     private var sorted: [DayEvent] {
-        store.state.events
-            .filter { $0.kind == .anniversary }
+        allEvents
+            .filter { categoryFilter == nil || $0.resolvedCategory == categoryFilter }
             .sorted {
                 let a = LumiLogic.moment(for: $0, at: store.now)
                 let b = LumiLogic.moment(for: $1, at: store.now)
@@ -196,6 +252,10 @@ struct AnniversariesView: View {
                 }
                 return a.sortDate < b.sortDate
             }
+    }
+
+    private var allEvents: [DayEvent] {
+        store.state.events.filter { $0.kind == .anniversary }
     }
 }
 
@@ -419,6 +479,7 @@ struct EventEditorSheet: View {
     @State private var date: Date
     @State private var color: LumiColor
     @State private var note: String
+    @State private var category: LumiEventCategory
     @State private var errorText: String?
 
     init(route: EventEditorRoute) {
@@ -430,6 +491,7 @@ struct EventEditorSheet: View {
             _date = State(initialValue: event.date)
             _color = State(initialValue: event.color)
             _note = State(initialValue: event.note)
+            _category = State(initialValue: event.resolvedCategory)
         case .create(let kind):
             _title = State(initialValue: "")
             _kind = State(initialValue: kind)
@@ -437,6 +499,7 @@ struct EventEditorSheet: View {
             _date = State(initialValue: kind == .countdown ? base : Date())
             _color = State(initialValue: .rose)
             _note = State(initialValue: "")
+            _category = State(initialValue: kind == .anniversary ? .anniversary : .life)
         }
     }
 
@@ -460,6 +523,38 @@ struct EventEditorSheet: View {
                     Text(kind == .countdown ? "给未来的某个日子，留一份期待。" : "记住一个起点，拾光帮你数着第几天。")
                         .font(LumiTheme.font(size: 12))
                         .foregroundStyle(LumiTheme.secondaryLabel)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        fieldLabel("分类")
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(LumiEventCategory.allCases) { item in
+                                    let selected = category == item
+                                    Button {
+                                        category = item
+                                        if store.state.settings.haptics { LumiFeedback.selection() }
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            Image(systemName: item.symbol)
+                                            Text(item.title)
+                                        }
+                                        .font(LumiTheme.font(size: 12.5, weight: .semibold))
+                                        .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
+                                        .padding(.horizontal, 12)
+                                        .frame(minHeight: 36)
+                                        .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
+                                    }
+                                    .buttonStyle(LumiPressStyle(scale: 0.94))
+                                    .accessibilityLabel("分类：\(item.title)\(selected ? "，已选中" : "")")
+                                }
+                            }
+                        }
+                        Text("分类只用于整理和筛选，不会影响倒数计算。")
+                            .font(LumiTheme.font(size: 10.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    .padding(16)
+                    .background(formCard)
 
                     VStack(alignment: .leading, spacing: 8) {
                         fieldLabel("名字")
@@ -621,7 +716,7 @@ struct EventEditorSheet: View {
         var event: DayEvent
         switch route {
         case .create:
-            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note)
+            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category)
         case .edit(let existing):
             event = existing
             event.title = trimmed
@@ -629,6 +724,7 @@ struct EventEditorSheet: View {
             event.date = date
             event.color = color
             event.note = note
+            event.category = category
         }
         store.saveEvent(event, isNew: isNew)
         dismiss()

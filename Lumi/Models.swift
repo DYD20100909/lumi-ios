@@ -12,6 +12,32 @@ enum EventKind: String, Codable, CaseIterable, Identifiable {
     var symbol: String { self == .countdown ? "hourglass" : "heart.fill" }
 }
 
+enum LumiEventCategory: String, Codable, CaseIterable, Identifiable {
+    case life, work, study, anniversary, other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .life: return "生活"
+        case .work: return "工作"
+        case .study: return "学习"
+        case .anniversary: return "纪念日"
+        case .other: return "其他"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .life: return "house.fill"
+        case .work: return "briefcase.fill"
+        case .study: return "book.fill"
+        case .anniversary: return "gift.fill"
+        case .other: return "tag.fill"
+        }
+    }
+}
+
 enum LumiColor: String, Codable, CaseIterable, Identifiable {
     case rose, peach, sage, ocean, violet, gold
 
@@ -58,6 +84,11 @@ struct DayEvent: Identifiable, Codable, Equatable {
     var note: String = ""
     var createdAt: Date = Date()
     var isSample: Bool = false
+    var category: LumiEventCategory? = nil
+
+    var resolvedCategory: LumiEventCategory {
+        category ?? (kind == .anniversary ? .anniversary : .life)
+    }
 }
 
 enum TimerMode: String, Codable, CaseIterable, Identifiable {
