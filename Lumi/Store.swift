@@ -255,6 +255,11 @@ final class LumiStore: ObservableObject {
     }
 
     func deleteEvent(_ id: UUID) {
+        if let removed = state.events.first(where: { $0.id == id }) {
+            removed.entries?.forEach { entry in
+                if let name = entry.photoFileName { LumiPhotoStore.remove(named: name) }
+            }
+        }
         state.events.removeAll { $0.id == id }
         if state.featuredEventID == id { state.featuredEventID = nil }
         showToast("这个日子已从日历里移除。", symbol: "trash.fill")

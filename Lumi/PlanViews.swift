@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import UIKit
 
 enum EventEditorRoute: Identifiable {
     case create(EventKind)
@@ -481,6 +483,13 @@ struct EventEditorSheet: View {
     @State private var note: String
     @State private var category: LumiEventCategory
     @State private var errorText: String?
+    @State private var entries: [DiaryEntry]
+    @State private var diaryDraft = ""
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var pendingPhoto: UIImage?
+    @State private var pendingPhotoData: Data?
+    @State private var diaryError: String?
+    @State private var isPhotoLoading = false
 
     init(route: EventEditorRoute) {
         self.route = route
@@ -492,6 +501,7 @@ struct EventEditorSheet: View {
             _color = State(initialValue: event.color)
             _note = State(initialValue: event.note)
             _category = State(initialValue: event.resolvedCategory)
+            _entries = State(initialValue: event.entries ?? [])
         case .create(let kind):
             _title = State(initialValue: "")
             _kind = State(initialValue: kind)
@@ -500,6 +510,7 @@ struct EventEditorSheet: View {
             _color = State(initialValue: .rose)
             _note = State(initialValue: "")
             _category = State(initialValue: kind == .anniversary ? .anniversary : .life)
+            _entries = State(initialValue: [])
         }
     }
 
@@ -645,6 +656,88 @@ struct EventEditorSheet: View {
                     .padding(16)
                     .background(formCard)
 
+                    VStack(alignment: .leading, spacing: 12) {
+                        fieldLabel("照片与日记（可选）")
+                        if entries.isEmpty {
+                            Text("给这个日子留一点文字，或者一张照片。以后翻开时，它会记得当时的温度。")
+                                .font(LumiTheme.font(size: 11.5))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            ForEach(entries) { entry in
+                                diaryEntryRow(entry)
+                            }
+                        }
+                        Divider().overlay(LumiTheme.stroke)
+                        ZStack(alignment: .topLeading) {
+                            if diaryDraft.isEmpty {
+                                Text("今天想记下什么？")
+                                    .font(LumiTheme.font(size: 13))
+                                    .foregroundStyle(LumiTheme.tertiaryLabel)
+                                    .padding(.top, 8)
+                                    .padding(.leading, 5)
+                                    .allowsHitTesting(false)
+                            }
+                            TextEditor(text: $diaryDraft)
+                                .font(LumiTheme.font(size: 13))
+                                .frame(minHeight: 66, maxHeight: 100)
+                                .scrollContentBackground(.hidden)
+                                .background(Color.clear)
+                        }
+                        if let pendingPhoto {
+                            HStack(spacing: 10) {
+                                Image(uiImage: pendingPhoto)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 58, height: 58)
+                                    .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                Text("已选择照片，记得点「写进这一天」。")
+                                    .font(LumiTheme.font(size: 11))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                                Spacer(minLength: 0)
+                                Button("移除") {
+                                    self.pendingPhoto = nil
+                                    self.pendingPhotoData = nil
+                                    self.selectedPhoto = nil
+                                }
+                                .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                                .foregroundStyle(Color.red)
+                            }
+                        }
+                        HStack(spacing: 8) {
+                            PhotosPicker(selection: $selectedPhoto, matching: .images) {
+                                Label(isPhotoLoading ? "读取中…" : "选择照片", systemImage: "photo.on.rectangle.angled")
+                                    .font(LumiTheme.font(size: 12, weight: .semibold))
+                                    .foregroundStyle(LumiTheme.accent)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: 36)
+                                    .background(Capsule().fill(LumiTheme.accent.opacity(0.12)))
+                            }
+                            .disabled(isPhotoLoading)
+                            Spacer(minLength: 0)
+                            Button {
+                                addDiaryEntry()
+                            } label: {
+                                Label("写进这一天", systemImage: "plus.bubble")
+                                    .font(LumiTheme.font(size: 12, weight: .semibold))
+                            }
+                            .buttonStyle(LumiPressStyle(scale: 0.95))
+                            .disabled(diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pendingPhotoData == nil)
+                            .opacity(diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pendingPhotoData == nil ? 0.45 : 1)
+                        }
+                        if let diaryError {
+                            Label(diaryError, systemImage: "exclamationmark.circle.fill")
+                                .font(LumiTheme.font(size: 11, weight: .medium))
+                                .foregroundStyle(Color.red)
+                        }
+                        Text("照片保存在这台 iPhone 的应用目录里，不会上传；目前导出的 JSON 备份只含文字记录。")
+                            .font(LumiTheme.font(size: 10))
+                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(16)
+                    .background(formCard)
+
                     if let errorText {
                         Label(errorText, systemImage: "exclamationmark.circle.fill")
                             .font(LumiTheme.font(size: 12, weight: .medium))
@@ -667,6 +760,7 @@ struct EventEditorSheet: View {
             }
             .background(LumiTheme.background.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
+            .task(id: selectedPhoto) { await loadSelectedPhoto() }
             .navigationTitle(isNew ? "新建日子" : "编辑日子")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -693,6 +787,79 @@ struct EventEditorSheet: View {
         }
     }
 
+    private func diaryEntryRow(_ entry: DiaryEntry) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            if let name = entry.photoFileName, let image = LumiPhotoStore.image(named: name) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 62, height: 62)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(LumiTheme.font(size: 10, weight: .medium))
+                    .foregroundStyle(LumiTheme.tertiaryLabel)
+                if !entry.text.isEmpty {
+                    Text(entry.text)
+                        .font(LumiTheme.font(size: 13))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            Spacer(minLength: 0)
+            Button(role: .destructive) {
+                if let name = entry.photoFileName { LumiPhotoStore.remove(named: name) }
+                entries.removeAll { $0.id == entry.id }
+                if store.state.settings.haptics { LumiFeedback.selection() }
+            } label: {
+                Image(systemName: "trash")
+                    .font(LumiTheme.font(size: 13, weight: .semibold))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .frame(width: 32, height: 32)
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.9))
+            .accessibilityLabel("删除这条日记")
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.raised.opacity(0.55)))
+    }
+
+    private func loadSelectedPhoto() async {
+        guard let item = selectedPhoto else { return }
+        isPhotoLoading = true
+        diaryError = nil
+        defer { isPhotoLoading = false }
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let image = UIImage(data: data),
+              let jpeg = image.jpegData(compressionQuality: 0.82) else {
+            diaryError = "这张照片没能读取，请换一张试试。"
+            return
+        }
+        pendingPhoto = image
+        pendingPhotoData = jpeg
+    }
+
+    private func addDiaryEntry() {
+        let text = diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty || pendingPhotoData != nil else { return }
+        var fileName: String?
+        if let data = pendingPhotoData {
+            guard let saved = LumiPhotoStore.save(data: data) else {
+                diaryError = "照片没能保存到本机，请再试一次。"
+                return
+            }
+            fileName = saved
+        }
+        entries.append(DiaryEntry(text: text, photoFileName: fileName))
+        diaryDraft = ""
+        pendingPhoto = nil
+        pendingPhotoData = nil
+        selectedPhoto = nil
+        diaryError = nil
+        if store.state.settings.haptics { LumiFeedback.selection() }
+    }
+
     private var formCard: some View {
         RoundedRectangle(cornerRadius: 22, style: .continuous)
             .fill(LumiTheme.card)
@@ -716,7 +883,7 @@ struct EventEditorSheet: View {
         var event: DayEvent
         switch route {
         case .create:
-            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category)
+            event = DayEvent(title: trimmed, kind: kind, date: date, color: color, note: note, category: category, entries: entries.isEmpty ? nil : entries)
         case .edit(let existing):
             event = existing
             event.title = trimmed
@@ -725,6 +892,7 @@ struct EventEditorSheet: View {
             event.color = color
             event.note = note
             event.category = category
+            event.entries = entries.isEmpty ? nil : entries
         }
         store.saveEvent(event, isNew: isNew)
         dismiss()

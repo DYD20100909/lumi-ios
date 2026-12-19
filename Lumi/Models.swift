@@ -2,6 +2,42 @@ import Foundation
 import SwiftUI
 import AudioToolbox
 import Security
+import UIKit
+
+struct DiaryEntry: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var text: String
+    var date: Date = Date()
+    var photoFileName: String? = nil
+}
+
+enum LumiPhotoStore {
+    static var directory: URL {
+        let manager = FileManager.default
+        let base = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? manager.temporaryDirectory
+        let directory = base.appendingPathComponent("Lumi/Photos", isDirectory: true)
+        try? manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+    }
+
+    static func save(data: Data) -> String? {
+        let name = UUID().uuidString + ".jpg"
+        do {
+            try data.write(to: directory.appendingPathComponent(name), options: [.atomic, .completeFileProtection])
+            return name
+        } catch {
+            return nil
+        }
+    }
+
+    static func image(named name: String) -> UIImage? {
+        UIImage(contentsOfFile: directory.appendingPathComponent(name).path)
+    }
+
+    static func remove(named name: String) {
+        try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+    }
+}
 
 struct AIMessage: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
@@ -127,6 +163,7 @@ struct DayEvent: Identifiable, Codable, Equatable {
     var createdAt: Date = Date()
     var isSample: Bool = false
     var category: LumiEventCategory? = nil
+    var entries: [DiaryEntry]? = nil
 
     var resolvedCategory: LumiEventCategory {
         category ?? (kind == .anniversary ? .anniversary : .life)
