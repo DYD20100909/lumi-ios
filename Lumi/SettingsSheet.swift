@@ -12,7 +12,6 @@ struct SettingsSheet: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     appearanceCard
                     feedbackCard
-                    toolsCard
                     dataCard
                     onlineCard
                     aboutCard
@@ -691,5 +690,104 @@ struct EventLibraryView: View {
         let event = DayEvent(title: template.title, kind: template.kind, date: date, color: .rose, note: template.note, category: template.kind == .anniversary ? .anniversary : .life)
         store.saveEvent(event, isNew: true)
         if store.state.settings.haptics { LumiFeedback.success(enabled: true) }
+    }
+}
+
+struct ToolsSheet: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("小工具")
+                        .font(LumiTheme.font(size: 26, weight: .bold, design: .rounded))
+                    Text("日期计算器、里程碑、照片相册和事件库都放在这里。")
+                        .font(LumiTheme.font(size: 12))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    NavigationLink { DateCalculatorView() } label: {
+                        row("日期计算器", "算一算两个日子相隔多少天", "calendar.badge.clock")
+                    }.buttonStyle(LumiPressStyle(scale: 0.985))
+                    NavigationLink { MilestonesView().environmentObject(store) } label: {
+                        row("里程碑", "看看纪念日的下一个整百天", "flag.checkered")
+                    }.buttonStyle(LumiPressStyle(scale: 0.985))
+                    NavigationLink { AlbumGalleryView().environmentObject(store) } label: {
+                        row("倒数日相册", "日子日记里保存的照片", "photo.stack")
+                    }.buttonStyle(LumiPressStyle(scale: 0.985))
+                    NavigationLink { EventLibraryView().environmentObject(store) } label: {
+                        row("事件库", "从常见的小日子开始", "books.vertical.fill")
+                    }.buttonStyle(LumiPressStyle(scale: 0.985))
+                }
+                .padding(20)
+            }
+            .background(LumiTheme.background.ignoresSafeArea())
+            .navigationTitle("更多")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(LumiTheme.accent)
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
+    }
+
+    private func row(_ title: String, _ subtitle: String, _ symbol: String) -> some View {
+        HStack(spacing: 11) {
+            Image(systemName: symbol)
+                .font(LumiTheme.font(size: 14, weight: .semibold))
+                .foregroundStyle(LumiTheme.accent)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(LumiTheme.font(size: 14, weight: .semibold))
+                Text(subtitle).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(LumiTheme.font(size: 11, weight: .semibold))
+                .foregroundStyle(LumiTheme.tertiaryLabel)
+        }
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 58)
+        .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(LumiTheme.card))
+        .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+    }
+}
+
+struct PhotoViewerItem: Identifiable {
+    let id = UUID()
+    let image: UIImage
+}
+
+struct FullScreenPhotoViewer: View {
+    let image: UIImage
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            Color.black.ignoresSafeArea()
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+            Button { dismiss() } label: {
+                Image(systemName: "xmark")
+                    .font(LumiTheme.font(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .background(Circle().fill(Color.black.opacity(0.55)))
+            }
+            .padding(18)
+            .accessibilityLabel("关闭照片")
+        }
+        .statusBarHidden(true)
     }
 }

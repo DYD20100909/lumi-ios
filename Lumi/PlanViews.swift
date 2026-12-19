@@ -1068,6 +1068,7 @@ struct FeaturedPickerSheet: View {
 struct EventDetailSheet: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
+    @State private var viewerItem: PhotoViewerItem?
     let eventID: UUID
 
     private var event: DayEvent? {
@@ -1097,13 +1098,27 @@ struct EventDetailSheet: View {
                                 ForEach(entries) { entry in
                                     VStack(alignment: .leading, spacing: 8) {
                                         if let image = entryImage(entry) {
-                                            Image(uiImage: image)
-                                                .resizable()
-                                                .scaledToFill()
-                                                .frame(maxWidth: .infinity)
-                                                .frame(height: 220)
-                                                .clipped()
-                                                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                            Button {
+                                                viewerItem = PhotoViewerItem(image: image)
+                                            } label: {
+                                                Image(uiImage: image)
+                                                    .resizable()
+                                                    .scaledToFill()
+                                                    .frame(maxWidth: .infinity)
+                                                    .frame(height: 220)
+                                                    .clipped()
+                                                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                                    .overlay(alignment: .bottomTrailing) {
+                                                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                                            .font(LumiTheme.font(size: 10, weight: .bold))
+                                                            .foregroundStyle(.white)
+                                                            .padding(7)
+                                                            .background(Circle().fill(Color.black.opacity(0.45)))
+                                                            .padding(8)
+                                                    }
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityLabel("查看大图")
                                         }
                                         if !entry.text.isEmpty {
                                             Text(entry.text)
@@ -1145,6 +1160,9 @@ struct EventDetailSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
+        .fullScreenCover(item: $viewerItem) { item in
+            FullScreenPhotoViewer(image: item.image)
+        }
     }
 
     private func entryImage(_ entry: DiaryEntry) -> UIImage? {

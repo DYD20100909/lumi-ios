@@ -4,12 +4,43 @@ struct TodayView: View {
     @EnvironmentObject private var store: LumiStore
     @State private var editorRoute: EventEditorRoute?
     @State private var showingFeaturedPicker = false
+    @State private var showTools = false
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 greeting
                 CheerBanner()
+                Button {
+                    LumiFeedback.tap()
+                    showTools = true
+                } label: {
+                    HStack(spacing: 11) {
+                        Image(systemName: "square.grid.2x2.fill")
+                            .font(LumiTheme.font(size: 14, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accent)
+                            .frame(width: 34, height: 34)
+                            .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("更多小工具")
+                                .font(LumiTheme.font(size: 14, weight: .semibold))
+                            Text("日期计算器 · 里程碑 · 相册 · 事件库")
+                                .font(LumiTheme.font(size: 10.5))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(LumiTheme.font(size: 11, weight: .semibold))
+                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                    }
+                    .foregroundStyle(.primary)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 54)
+                    .background(RoundedRectangle(cornerRadius: 19, style: .continuous).fill(LumiTheme.card.opacity(0.86)))
+                    .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.985))
+                .accessibilityLabel("打开更多小工具")
 
                 if let event = store.featuredEvent {
                     HeroCard(
@@ -49,6 +80,10 @@ struct TodayView: View {
         }
         .sheet(isPresented: $showingFeaturedPicker) {
             FeaturedPickerSheet()
+                .environmentObject(store)
+        }
+        .sheet(isPresented: $showTools) {
+            ToolsSheet()
                 .environmentObject(store)
         }
     }
