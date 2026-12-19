@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import UserNotifications
 import ActivityKit
+import WidgetKit
 
 enum DurationAdjustment {
     case focus, short, long, cycles
@@ -72,6 +73,25 @@ final class LumiStore: ObservableObject {
     private func save() {
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? data.write(to: fileURL, options: [.atomic, .completeFileProtection])
+        syncWidgetSnapshot()
+    }
+
+    private func syncWidgetSnapshot() {
+        let snapshot: LumiWidgetSnapshot
+        if let event = featuredEvent {
+            let moment = LumiLogic.moment(for: event, at: Date())
+            snapshot = LumiWidgetSnapshot(
+                title: event.title,
+                targetDate: moment.targetDate,
+                isAnniversary: event.kind == .anniversary,
+                accentHex: state.settings.accentHex ?? LumiTheme.defaultAccentHex,
+                updatedAt: Date()
+            )
+        } else {
+            snapshot = .fallback
+        }
+        LumiWidgetStore.save(snapshot)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     private func startClock() {

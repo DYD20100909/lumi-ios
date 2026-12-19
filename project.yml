@@ -20,6 +20,7 @@ targets:
       - path: Lumi
         excludes:
           - Info.plist
+          - Lumi.entitlements
       - path: LumiShared
     dependencies:
       - target: LumiWidgets
@@ -32,6 +33,7 @@ targets:
         CURRENT_PROJECT_VERSION: "6"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Lumi/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Lumi/Lumi.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: "拾光 Lumi"
         INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
@@ -53,6 +55,9 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: LumiWidgets
+        excludes:
+          - Info.plist
+          - LumiWidgets.entitlements
       - path: LumiShared
     settings:
       base:
@@ -62,6 +67,7 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: LumiWidgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: LumiWidgets/LumiWidgets.entitlements
         SKIP_INSTALL: YES
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
