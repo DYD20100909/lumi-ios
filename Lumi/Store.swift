@@ -144,17 +144,6 @@ final class LumiStore: ObservableObject {
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    private func widgetColorHex(for color: LumiColor) -> String {
-        switch color {
-        case .rose: return "#DB6382"
-        case .peach: return "#E38F54"
-        case .sage: return "#5E9980"
-        case .ocean: return "#5C8FC4"
-        case .violet: return "#8F78CF"
-        case .gold: return "#C49645"
-        }
-    }
-
     private func startClock() {
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in self?.tick() }
