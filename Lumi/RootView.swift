@@ -45,15 +45,13 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-            }
-
-            VStack {
-                Spacer()
+                // Put the tab bar in the normal layout flow. It no longer
+                // overlays or obscures the last row of any page, and there is
+                // no leftover dark shelf between the bar and the Home Indicator.
                 FloatingTabBar(namespace: tabNamespace)
+                    .padding(.top, 4)
+                    .padding(.bottom, 2)
             }
-            // Let the floating bar sit naturally just above the home
-            // indicator instead of leaving an extra empty black shelf below it.
-            .padding(.bottom, 2)
 
             if let toast = store.toast {
                 ToastView(toast: toast)
