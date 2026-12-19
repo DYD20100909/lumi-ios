@@ -798,6 +798,8 @@ struct LumiDaysWidgetView: View {
         Group {
             if family == .systemSmall {
                 smallContent
+            } else if entry.events.count == 1, let event = entry.events.first {
+                singleDayHero(event)
             } else {
                 regularContent
             }
@@ -870,8 +872,97 @@ struct LumiDaysWidgetView: View {
         }
     }
 
+    /// Medium/Large with only the required first day used to be a single tiny
+    /// list row followed by empty space. Use the day as a proper focal point
+    /// and let the numeral scale with the widget's height instead.
+    private func singleDayHero(_ event: LumiWidgetEvent) -> some View {
+        GeometryReader { proxy in
+            let isLarge = family == .systemLarge
+            let height = max(proxy.size.height, 1)
+            let numberSize: CGFloat = isLarge
+                ? min(100, max(76, height * 0.42))
+                : min(62, max(46, height * 0.46))
+            let titleSize: CGFloat = isLarge ? 20 : 14
+            let leadSize: CGFloat = isLarge ? 15 : 11.5
+            let unitSize: CGFloat = isLarge ? 18 : 12
+            let dateSize: CGFloat = isLarge ? 12.5 : 10
+            let elapsed = event.elapsedDays(at: entry.date)
+            let diff = event.days(from: entry.date)
+            let today = diff == 0 && (elapsed == nil || elapsed == 0)
+            let lead = elapsed != nil
+                ? (elapsed! >= 0 ? entry.strings.elapsedLead : entry.strings.remainingLead)
+                : (diff > 0 ? entry.strings.remainingLead : entry.strings.passedLead)
+            let number = elapsed.map { abs($0) } ?? abs(diff)
+            VStack(alignment: .leading, spacing: isLarge ? 6 : 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(event.title)
+                        .font(.system(size: titleSize, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.68)
+                    Spacer(minLength: 2)
+                    Text("Lumi")
+                        .font(.system(size: isLarge ? 10 : 9, weight: .bold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if today {
+                    Text(entry.strings.today)
+                        .font(.system(size: numberSize * 0.62, weight: .bold, design: .rounded))
+                        .foregroundStyle(event.tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                } else {
+                    Text(lead)
+                        .font(.system(size: leadSize, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: isLarge ? 7 : 4) {
+                        Text("\(number)")
+                            .font(.system(size: numberSize, weight: .bold, design: .rounded))
+                            .foregroundStyle(event.tint)
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.62)
+                        Text(entry.strings.dayUnit)
+                            .font(.system(size: unitSize, weight: .bold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(event.dateLine(entry.strings, at: entry.date))
+                        .font(.system(size: dateSize, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    if isLarge {
+                        Spacer(minLength: 4)
+                        Text(event.statusLine(at: entry.date, strings: entry.strings))
+                            .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                            .foregroundStyle(event.tint)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                if isLarge, let note = entry.snapshot.stickyNote, !note.isEmpty {
+                    Text(note)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .padding(.top, 2)
+                }
+            }
+            .padding(.vertical, 1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+    }
+
     private var regularContent: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let isLarge = family == .systemLarge
+        let titleSize: CGFloat = isLarge ? 15 : 13
+        let dateSize: CGFloat = isLarge ? 10.5 : 9.5
+        let statusSize: CGFloat = isLarge ? 12.5 : 11
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 5) {
                 Image(systemName: "sparkles")
                     .font(.system(size: 11, weight: .semibold))
@@ -900,16 +991,16 @@ struct LumiDaysWidgetView: View {
                             .frame(width: 7, height: 7)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(event.title)
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                .font(.system(size: titleSize, weight: .semibold, design: .rounded))
                                 .lineLimit(1)
                             Text(event.dateLine(entry.strings, at: entry.date))
-                                .font(.system(size: 9.5, weight: .medium))
+                                .font(.system(size: dateSize, weight: .medium))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                         Spacer(minLength: 4)
                         Text(event.statusLine(at: entry.date, strings: entry.strings))
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
+                            .font(.system(size: statusSize, weight: .bold, design: .rounded))
                             .foregroundStyle(event.tint)
                             .lineLimit(1)
                             .minimumScaleFactor(0.72)

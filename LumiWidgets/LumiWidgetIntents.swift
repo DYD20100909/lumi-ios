@@ -146,13 +146,13 @@ struct LumiCountdownConfiguration: WidgetConfigurationIntent {
 
 struct LumiDaysConfiguration: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "拾光 · 日子清单"
-    static var description = IntentDescription("为这一块组件单独挑选最多五个纪念日或倒数日；每一块组件分别保存，不选时自动显示最近的几个日子。由 Daniel 设计开发。")
+    static var description = IntentDescription("第 1 个日子必选，第 2–5 个日子可选「不显示」；每一块组件分别保存。只选一个日子时，中号和大号会自动放大成焦点排版。由 Daniel 设计开发。")
 
     // Five ordinary entity pickers are more reliable than an optional array in
     // the system widget editor: an optional [AppEntity] can render as an empty
     // collection with no way to add items. Every widget instance stores its
     // own five choices, so several "日子清单" widgets are independent.
-    @Parameter(title: "第 1 个日子（必选 · 小号显示这个）")
+    @Parameter(title: "第 1 个日子（必选）")
     var day1: LumiWidgetEntity?
 
     @Parameter(title: "第 2 个日子", query: LumiDaysEmptyOptionQuery())

@@ -1056,7 +1056,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v1.5.34 · 为 iOS 18 打造" = "v1.5.34 · Made for iOS 18";
+"v1.5.35 · 为 iOS 18 打造" = "v1.5.35 · Made for iOS 18";
 
 "忘记密码？" = "Forgot passcode?";
 
@@ -1085,5 +1085,9 @@
 "完整数据包包含：全部日子与日记、待办、专注记录、照片备注、设置、AI 对话，以及拾光保存在本机的照片副本。系统相册的原图不会打包；导入时如果找不到某条照片备注对应的系统照片，会自动跳过那条备注。锁屏密码、面容 ID 和 DeepSeek API Key 不包含在备份里。" = "A full package includes all days and diary entries, to-dos, focus history, photo notes, settings, AI chats and Lumi's local photo copies. System Photos originals are not included; on import, a photo note is skipped automatically if its system photo can't be found. Passcode, Face ID and the DeepSeek API key are not included.";
 
 "导出完整数据包" = "Export full package";
+
+"小号显示第 1 个，中号显示前 3 个，大号显示前 5 个。每块组件可单独设置第 1～5 个日子：第 1 个必选，第 2～5 个都能选「不显示」。只选一个日子时，中号和大号会自动放大成焦点排版。" = "The Small widget shows Day 1, Medium shows the first 3, and Large shows the first 5. Each widget can set Days 1–5 separately: Day 1 is required, and Days 2–5 offer a “Don’t show” option. With only one day selected, Medium and Large automatically switch to a larger focal layout.";
+
+"这里设置的是默认值。每块桌面组件还能单独设置第 1～5 个日子：第 1 个必选，其余可选「不显示」；只选一个日子时，中号和大号会自动放大成焦点排版。" = "These are the default choices. Each Home Screen widget can also set Days 1–5 separately: Day 1 is required, and the rest can be set to “Don’t show”. With only one day selected, Medium and Large automatically switch to a larger focal layout.";
 
 "默认只保存在本机。点「导出完整数据包」，在系统分享面板选「存储到文件」→「iCloud Drive」，就能把完整备份存进你的 Apple ID 云端；换机后用「导入备份」从 iCloud Drive 取回。拾光不会索要你的 Apple ID 密码。" = "Saved on this iPhone by default. Tap “Export Full Package”, then choose “Save to Files” → “iCloud Drive” in the iOS share sheet to store the complete backup in your Apple ID cloud; on a new phone, pick it from iCloud Drive using “Import Backup”. Lumi never asks for your Apple ID password.";
