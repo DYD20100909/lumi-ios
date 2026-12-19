@@ -386,6 +386,25 @@ struct SettingsSheet: View {
                 }
             }
             .tint(LumiTheme.accent)
+            Toggle(isOn: Binding(
+                get: { store.dailyQuoteEnabled },
+                set: { store.setDailyQuoteEnabled($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("每日一句")
+                        .font(LumiTheme.font(size: 14, weight: .medium))
+                    Text("每天早上 8:30 推送一条措辞温柔的文案，让拾光照亮今天。")
+                        .font(LumiTheme.font(size: 10.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+            }
+            .tint(LumiTheme.accent)
+            .disabled(!store.state.settings.notifications)
+            .opacity(store.state.settings.notifications ? 1 : 0.55)
+            Text("未完成且有截止时间的待办会在截止前 10 分钟、到点和逾期 5 分钟后提醒；逾期提醒会告诉你还有几条未办。开启 Apple 日历同步后，提前 / 到点提醒由 Apple 日历负责，拾光保留逾期汇总提醒。")
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
             Text("通知的铃声使用系统提醒声音；上面的铃声用于应用内完成提示。首次开启时系统会询问是否允许通知。")
                 .font(LumiTheme.font(size: 10.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
@@ -594,7 +613,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v2.1 · 为 iOS 18 打造")
+            Text("v2.2 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>2.1</string>" in plist and "<string>56</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "2.1"' in project and 'CURRENT_PROJECT_VERSION: "56"' in project, "project.yml version/build is final")
-check("<string>2.1</string>" in widget_plist and "<string>56</string>" in widget_plist, "widget version/build matches app")
+check("<string>2.2</string>" in plist and "<string>57</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "2.2"' in project and 'CURRENT_PROJECT_VERSION: "57"' in project, "project.yml version/build is final")
+check("<string>2.2</string>" in widget_plist and "<string>57</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v2.1" in all_swift, "about page displays final version")
+check("v2.2" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -291,6 +291,8 @@ check("private func singleDayHero(_ event: LumiWidgetEvent) -> some View" in wid
 check("NSCalendarsFullAccessUsageDescription" in plist and "import EventKit" in all_swift and "requestFullAccessToEvents()" in all_swift and "calendarTitle = \"拾光 Lumi · 待办\"" in all_swift and "EKAlarm(relativeOffset: -10 * 60)" in all_swift and "EKAlarm(relativeOffset: 0)" in all_swift, "dated to-dos can be mirrored into a dedicated Apple Calendar with 10-minute-before and due-time alerts")
 check("todoCalendarEnabled" in all_swift and "setTodoCalendarSyncEnabled" in all_swift and "calendarHandlesTodoReminders" in all_swift and "content.interruptionLevel = .timeSensitive" in all_swift and "content.subtitle = subtitle" in all_swift, "calendar ownership avoids duplicate todo notifications and important to-dos get richer time-sensitive local alerts")
 check("private static let impactGenerator" in all_swift and "impactGenerator.impactOccurred(intensity: 0.82)" in all_swift and "static func prepare()" in all_swift and "LumiFeedback.prepare()" in all_swift, "haptic generators are reused and pre-warmed for lower-latency touch feedback")
+check("dailyQuoteNotificationPrefix" in all_swift and "for weekday in 1...7" in all_swift and "content.body = LumiLogic.quote(at: fireDate, shift: state.quoteShift)" in all_swift and "setDailyQuoteEnabled" in all_swift and "LumiDailyQuoteEnabledV1" in all_swift, "a different local daily quote repeats every weekday at 08:30 and can be switched off independently")
+check("let overdue = due.addingTimeInterval(5 * 60)" in all_swift and "unfinishedTodoCount" in all_swift and "已经过了截止时间。你还有 %lld 条未办。" in all_swift and "requests.count < 63" in all_swift, "five minutes after a deadline Lumi sends an overdue summary that counts all unfinished to-dos, while respecting the 64-request budget")
 check("忘记密码？" in all_swift and "func resetForForgottenPasscode()" in all_swift and "LumiPasscodeStore.clear()" in all_swift and "重置整个应用" in all_swift, "the lock screen offers a confirmed full-app reset for a forgotten passcode")
 check("func rebuild(from state: AppState) async" in all_swift and "LumiTimelineBuilder.make(assets: assets, state: state, language: language)" in all_swift and '"拍摄时间未知", language: language' in all_swift, "photo timeline snapshots are built off the main actor for large libraries")
 check("TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion || paused))" in all_swift and "1.0 / 24.0" not in all_swift, "the analog clock now sweeps at 60 fps and pauses behind the launch splash")
@@ -299,7 +301,7 @@ check("LumiBackupPackage" in all_swift and "formatName = \"lumi-ios-full-backup\
 check("LumiPhotoStore.allPhotos()" in all_swift and "LumiPhotoStore.writeImported(named: name, data: data)" in all_swift and "removeUnavailableSystemPhotos" in all_swift and "existingAssetIDs" in all_swift, "full backup exports local photo files and filters orphaned system-photo notes on import")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v2.1" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v2.2" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -376,7 +378,7 @@ check("let hasRecord = load() != nil" in passcode and "static var lockoutRemaini
 check("hideForPrivacy" in root and "case .inactive:" in root and "store.lockIfNeeded()" in root and "zIndex(60)" in root, "P1: app switcher gets an opaque privacy cover before backgrounding")
 check("let previousKey = LumiKeychain.apiKey()" in store and "let keyChanged = previousKey != trimmed" in store and "if keyChanged {" in store, "P1: changing or clearing the DeepSeek key clears the old chat context")
 check("notificationTask?.cancel()" in store and "eventNotificationGeneration += 1" in store and "await previous?.value" in store and "generation == self.eventNotificationGeneration" in store, "P1: reminder rescheduling is generation-guarded and serialized")
-check("for candidate in eligible where requests.count < 42" in store and "for offset in offsets" in store and "for event in sorted.prefix(14)" not in store, "P1: every upcoming day gets a day-of reminder before extra early warnings")
+check("for candidate in eligible where requests.count < eventBudget" in store and "for offset in offsets" in store and "for event in sorted.prefix(14)" not in store, "P1: every upcoming day gets a day-of reminder before extra early warnings")
 check("L10n(event.kind == .countdown ? \"期待的日子快到了\" : \"纪念日提醒\")" in store and "L10nFormat(\"今天就是「%@」。\", event.title)" in store and "L10n(\"专注完成\")" in store, "P1: local notification titles and bodies go through localization")
 check("let status = await requestNotificationPermissionIfNeeded()" in store and "status == .denied || status == .notDetermined" in store and "state.settings.notifications = false" in store, "P1: notification switch reflects denied system permission instead of promising delivery")
 check("state.settings.language = language\n        LumiLocalization.current = language\n        if state.settings.notifications { rescheduleEventNotifications() }" in store, "changing language reschedules localized reminders")
@@ -418,7 +420,7 @@ check('.frame(width: 27, alignment: .leading)' not in today_source and '.fixedSi
 check('"https://uapis.cn/api/v1/misc/hotboard?type=xiaohongshu"' in online_source and '(object["list"] as? [[String: Any]])' in online_source and 'Lumi/1.5.27 (iPhone; iOS)' in online_source, "Xiaohongshu feed has an independent fallback source and accepts list-shaped JSON")
 check('"暂时没连上热点服务，点右上角刷新再试一次；也可以先切到微博热搜。"' in today_source and 'store.hotError' in today_source, "hot card explains a failed refresh instead of only saying it is on the way")
 check('private func save() {\n        store.setPhotoNote(assetID: assetID, text: draft)\n        editorFocused = false\n        dismiss()\n    }' in photo_source, "saving a photo note saves then dismisses the sheet")
-check('"待办提醒"' in store and '"「%@」还有 10 分钟到截止时间。"' in store and '"「%@」到时间了。"' in store and 'for todo in datedTodos where requests.count < 58' in store, "dated unfinished to-dos schedule 10-minute and due-time local reminders")
+check('"待办提醒"' in store and '"「%@」还有 10 分钟到截止时间。"' in store and '"「%@」到时间了。"' in store and 'for todo in datedTodos where requests.count < 63' in store, "dated unfinished to-dos schedule 10-minute, due-time and five-minute-overdue local reminders")
 check('rescheduleEventNotifications()' in store[store.find('func addTodo('):store.find('func chooseFeatured(')] and 'addTodo(' in store and 'updateTodo(' in store, "adding/editing/completing/deleting a todo refreshes its reminders")
 
 # --- 1.5.28: Emil-inspired motion pass ----------------------------------------
@@ -432,7 +434,7 @@ check("@Environment(\\.accessibilityReduceMotion) private var reduceMotion" in t
 check("withAnimation(reduceMotion ? nil : LumiMotion.quick) { shift += 1 }" in today_source and "guard !reduceMotion else { return }" in focus, "editorial rotation and focus celebration respect Reduce Motion")
 check("VStack {\n                Spacer()\n                FloatingTabBar(namespace: tabNamespace)" in root_source and ".ignoresSafeArea(edges: .bottom)" in root_source and ".background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))" in root_source and ".padding(.horizontal, 18)" in root_source and ".shadow(color: .black.opacity(0.15), radius: 20, x: 0, y: 9)" not in root_source, "original floating frosted-glass capsule is restored while page content flows underneath its transparent surround")
 check("Carry a little ambient colour through the home-indicator" in theme and "center: .bottom, startRadius: 24, endRadius: 300" in theme, "bottom safe area continues the page ambient gradient instead of a flat black band")
-check(".padding(.bottom, 118)" in today_source and ".padding(.bottom, 118)" in (APP / "PlanViews.swift").read_text(encoding="utf-8") and "padding(.bottom, asTab ? 118 : 34)" in photo_source and "for candidate in eligible where requests.count < 42" in store, "main tab scroll views keep enough bottom content padding to clear the overlaying glass bar")
+check(".padding(.bottom, 118)" in today_source and ".padding(.bottom, 118)" in (APP / "PlanViews.swift").read_text(encoding="utf-8") and "padding(.bottom, asTab ? 118 : 34)" in photo_source and "for candidate in eligible where requests.count < eventBudget" in store, "main tab scroll views keep enough bottom content padding to clear the overlaying glass bar")
 check(".safeAreaInset(edge: .bottom, spacing: 0)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and "Color.clear.frame(height: 84).allowsHitTesting(false)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and "Give the last" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and ".padding(.bottom, 130)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8"), "tools pages reserve the glass bar height and Event Library has a 130pt bottom runway so its last row and scrollbar scroll fully clear")
 
 check(".supportedFamilies([.systemSmall, .systemMedium, .systemLarge])" in widgets and "smallContent" in widgets and "private var visibleCount: Int { family == .systemLarge ? 5 : (family == .systemMedium ? 3 : 1) }" in widgets and "widgetBackdrop(backdropColor)" in widgets, "the anniversary + countdown list widget now has a compact 2x2 small layout with the first day as a hero")

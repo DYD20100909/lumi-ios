@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.1（build 56）
+> 版本：2.2（build 57）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,15 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.2（build 57）· 每日一句、逾期 5 分钟提醒与未办数量
+
+- **每日一句**：设置 →「触感与反馈」新增独立开关（默认开，受「消息提醒」总开关与系统通知权限约束）。每天 **08:30** 推送一条来自本地 `LumiCopy.quotes` 的文案，按 **周一到周日 7 条 repeating weekday 通知** 轮换；无需每天打开 App，也不依赖网络。文案根据下一触发日 + 用户 `quoteShift` 选择。
+- **逾期 5 分钟提醒**：未完成且有截止时间的待办，在截止后 5 分钟追加一条本地通知（即使 Apple 日历同步开启也会保留）；正文明确写「「%@」已经过了截止时间。你还有 %lld 条未办。」（N = 当时所有未完成待办数）。
+- **通知预算重排**：每天文案占 7 个槽位、事件仍最多 42 条；所有待办提醒（提前 / 到点 / 逾期）在 requests 总数 63 以内（+1 专注计时 = 64 上限）。若 Apple 日历同步开启，提前 10 分钟与到点提醒由 Apple 日历负责，拾光的本地待办只保留逾期汇总；关闭同步时恢复本地提前 / 到点提醒。本地通知的备注摘要、重要待办 `.timeSensitive` 和触感预热保持 2.1 的改动。
+- 自定义重置（忘记密码）会同时关闭日历同步、移除 Lumi 专属日历中的待办事件，并把每日一句恢复默认开；普通设置「重置所有数据」保留日历同步开关并自动重算。
+
+**验证（2.2）**：`verify-15.py` **388 checks / 0 errors**（en 1036 / zh-Hant 1036 keys）；GitHub Actions / IPA 记录见交付文件与构建回执；App 与 Widget 均 **2.2 / build 57**。
+
 ### 2.1（build 56）· Apple 日历待办同步、提醒与触感收尾
 
 - **待办写入 Apple 日历**：设置新增「Apple 日历」卡片。开启并授权后，有截止时间且未完成的待办会写入独立日历「拾光 Lumi · 待办」；每条事件带 **提前 10 分钟和到点的 Apple 日历提醒**，重要待办标题前加「重要 ·」，备注来自待办说明。完成、删除、清空截止时间或重置/导入后会自动更新 / 移除。关闭开关会移除该专属日历里的待办事件，不动其他日程；不会读取其他日历。
@@ -32,7 +41,7 @@
 - **触感更跟手**：`LumiFeedback` 复用 `UIImpactFeedbackGenerator` / `UISelectionFeedbackGenerator` / `UINotificationFeedbackGenerator` 并在 `prepare()` 预热；启动、回前台、开启触感后预热 Taptic Engine，轻触反馈用 0.82 强度，减少点击和震动之间的延迟。
 - **帧率与动效审核**：保留 2.1 前的 60 fps 扫秒时钟、启动 splash 期间暂停环境动画、时间轴后台构建、NSCache 有界缓存与并发闸门；复查了 80 处动画调用，继续按按下即反馈、无过度 bounce、Reduce Motion、避免主线程大计算的原则。启动、前景恢复与每个页面共用同一组动效 / 触感令牌。
 
-**验证（2.1）**：`verify-15.py` **385 checks / 0 errors**（en 1032 / zh-Hant 1032 keys）；待补 GitHub Actions build 记录；App 与 Widget 均 **2.1 / build 56**。真机安装后将回填运行号 / IPA 哈希。
+**验证（2.1）**：`verify-15.py` **385 checks / 0 errors**（en 1032 / zh-Hant 1032 keys）；GitHub Actions run `50505801869`（commit `ab2942a` → 远程 `3e875453`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.1 / build 56**；IPA 3,788,644 bytes，SHA-256 `82186369E6518F70CF282F7E95B07EC9063495807DE23A44F8A01F8015CD2CBB`。已通过 Sideloadly 覆盖安装到真机（2.1 / build 56）。Apple 日历权限弹窗、日历事件与 Alert 仍需用户在真机首次开启时确认（无法由 Windows 自动点击）。
 
 ### 1.5.34（build 54）& 1.5.35（build 55）· 日子清单可留空 + 单日焦点排版
 

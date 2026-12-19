@@ -1056,7 +1056,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v2.1 · 为 iOS 18 打造" = "v2.1 · Made for iOS 18";
+"v2.2 · 为 iOS 18 打造" = "v2.2 · Made for iOS 18";
 
 "忘记密码？" = "Forgot passcode?";
 
@@ -1087,6 +1087,10 @@
 "导出完整数据包" = "Export full package";
 
 "Apple 日历" = "Apple Calendar";
+"每日一句" = "Daily line";
+"每天早上 8:30 推送一条措辞温柔的文案，让拾光照亮今天。" = "At 8:30 every morning, a gentle line is delivered to brighten your day.";
+"未完成且有截止时间的待办会在截止前 10 分钟、到点和逾期 5 分钟后提醒；逾期提醒会告诉你还有几条未办。开启 Apple 日历同步后，提前 / 到点提醒由 Apple 日历负责，拾光保留逾期汇总提醒。" = "Dated, unfinished to-dos remind you 10 minutes before, at the due time and 5 minutes after they become overdue. The overdue alert tells you how many to-dos are still open. When Apple Calendar sync is on, Calendar handles the before/due alerts and Lumi keeps the overdue summary.";
+"「%@」已经过了截止时间。你还有 %lld 条未办。" = "“%@” is past its due time. You still have %lld to-do(s) left.";
 "把待办写入 Apple 日历" = "Write to-dos to Apple Calendar";
 "有截止时间且未完成的待办会写入独立日历「拾光 Lumi · 待办」，并由 Apple 日历在提前 10 分钟和到点时提醒。完成、删除或清空截止时间后会自动移除；不会改动你的其他日程。" = "Dated, unfinished to-dos are written to the dedicated “拾光 Lumi · 待办” calendar, and Apple Calendar alerts you 10 minutes before and at the due time. Completing, deleting, or clearing a due date removes the event; your other calendars are never changed.";
 "已开启 · 打开 iPhone「日历」即可看到" = "On · Open Calendar on your iPhone to see them";

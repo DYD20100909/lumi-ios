@@ -55,6 +55,9 @@ final class LumiStore: ObservableObject {
     @Published var faceIDEnabled = UserDefaults.standard.bool(forKey: "LumiFaceIDEnabled")
     /// Optional Apple Calendar mirror for dated, unfinished to-dos.
     @Published var todoCalendarEnabled = UserDefaults.standard.bool(forKey: "LumiTodoCalendarSyncEnabledV1")
+    /// A short good-morning line at 08:30. Defaults to on; only takes effect
+    /// when the master notification switch and system permission allow it.
+    @Published var dailyQuoteEnabled = UserDefaults.standard.object(forKey: "LumiDailyQuoteEnabledV1") as? Bool ?? true
     @Published var isLocked = false
     /// A one-time message shown after the app recovers from a corrupt or
     /// unreadable state.json. The original file is preserved beside it.
@@ -1300,6 +1303,14 @@ final class LumiStore: ObservableObject {
         }
     }
 
+    func setDailyQuoteEnabled(_ enabled: Bool) {
+        guard enabled != dailyQuoteEnabled else { return }
+        dailyQuoteEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "LumiDailyQuoteEnabledV1")
+        rescheduleEventNotifications()
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
     /// Coalesce a burst of todo edits into one EventKit pass. Only changes to
     /// todos call this, so the clock ticking never touches the calendar.
     private func scheduleTodoCalendarSync() {
@@ -1714,6 +1725,11 @@ final class LumiStore: ObservableObject {
         aiMessages = []
         aiPendingApproval = nil
         aiError = nil
+        todoCalendarEnabled = false
+        UserDefaults.standard.set(false, forKey: "LumiTodoCalendarSyncEnabledV1")
+        todoCalendarSyncGeneration += 1
+        todoCalendarSyncTask?.cancel()
+        _ = LumiTodoCalendarSync.removeAll()
         let defaults = UserDefaults.standard
         for key in [
             "LumiFaceIDEnabled", "LumiAIModeV1", "LumiAIHistoryV1",
@@ -1721,6 +1737,7 @@ final class LumiStore: ObservableObject {
             "LumiAISharePhotoNotesV1", "LumiAIShareSettingsV1",
             "LumiTabScrollOffsetsV1", LumiTheme.accentDefaultsKey,
             LumiTheme.fontDefaultsKey, Self.eventZoneDefaultsKey,
+            "LumiTodoCalendarSyncEnabledV1", "LumiDailyQuoteEnabledV1",
         ] {
             defaults.removeObject(forKey: key)
         }
@@ -1730,6 +1747,8 @@ final class LumiStore: ObservableObject {
         aiShareSettings = true
         LumiTheme.setAccentHex("")
         LumiTheme.setFontChoice(.system)
+        dailyQuoteEnabled = true
+        rescheduleEventNotifications()
         showToast("已重置拾光，可以重新开始了。", symbol: "arrow.counterclockwise")
         return true
     }
@@ -1777,6 +1796,7 @@ final class LumiStore: ObservableObject {
 
     private let eventNotificationPrefix = "lumi.event."
     private let todoNotificationPrefix = "lumi.todo."
+    private let dailyQuoteNotificationPrefix = "lumi.daily."
 
     /// Local reminders for days, anniversaries and dated to-dos. iOS keeps at
     /// most 64 pending notifications, so day reminders stop at 42 and to-dos
@@ -1801,9 +1821,9 @@ final class LumiStore: ObservableObject {
             let pending = await center.pendingNotificationRequests()
             guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
             center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter {
-                $0.hasPrefix(prefix) || $0.hasPrefix(todoPrefix)
+                $0.hasPrefix(prefix) || $0.hasPrefix(todoPrefix) || $0.hasPrefix(self.dailyQuoteNotificationPrefix)
             })
-            guard enabled, !events.isEmpty || !todos.isEmpty else { return }
+            guard enabled, !events.isEmpty || !todos.isEmpty || self.dailyQuoteEnabled else { return }
             let status = await self.requestNotificationPermissionIfNeeded()
             guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
             guard status == .authorized || status == .provisional || status == .ephemeral else { return }
@@ -1815,6 +1835,36 @@ final class LumiStore: ObservableObject {
                 return (event, moment)
             }.sorted { $0.moment.targetDate < $1.moment.targetDate }
             var requests: [UNNotificationRequest] = []
+
+            // A different gentle line every weekday at 08:30. Seven repeating
+            // weekday notifications are enough to rotate through a week of
+            // quotes forever, without needing the app to open every day.
+            if self.dailyQuoteEnabled {
+                let dailyPrefix = self.dailyQuoteNotificationPrefix
+                for weekday in 1...7 {
+                    var fireComponents = DateComponents()
+                    fireComponents.weekday = weekday
+                    fireComponents.hour = 8
+                    fireComponents.minute = 30
+                    fireComponents.second = 0
+                    let fireDate = calendar.nextDate(
+                        after: now,
+                        matching: fireComponents,
+                        matchingPolicy: .nextTime
+                    ) ?? now
+                    let content = UNMutableNotificationContent()
+                    content.title = L10n("每日一句")
+                    content.subtitle = "拾光 Lumi"
+                    content.body = LumiLogic.quote(at: fireDate, shift: state.quoteShift)
+                    content.sound = .default
+                    requests.append(UNNotificationRequest(
+                        identifier: "\(dailyPrefix)\(weekday)",
+                        content: content,
+                        trigger: UNCalendarNotificationTrigger(dateMatching: fireComponents, repeats: true)
+                    ))
+                }
+            }
+            let eventBudget = 42 + requests.count
 
             func makeRequest(_ event: DayEvent, _ moment: Moment, _ offset: Int) -> UNNotificationRequest? {
                 let startOfDay = calendar.startOfDay(for: moment.targetDate)
@@ -1836,13 +1886,13 @@ final class LumiStore: ObservableObject {
             // First give every upcoming event its day-of reminder, then use the
             // remaining budget for early warnings on the nearest events. This
             // keeps the 15th+ event from silently receiving nothing.
-            for candidate in eligible where requests.count < 42 {
+            for candidate in eligible where requests.count < eventBudget {
                 if let request = makeRequest(candidate.event, candidate.moment, 0) { requests.append(request) }
             }
-            for candidate in eligible where requests.count < 42 {
+            for candidate in eligible where requests.count < eventBudget {
                 let offsets = candidate.event.strongReminder == true ? [14, 7, 5, 3, 2, 1] : [7, 3, 1]
                 for offset in offsets {
-                    guard requests.count < 42 else { break }
+                    guard requests.count < eventBudget else { break }
                     if let request = makeRequest(candidate.event, candidate.moment, offset) { requests.append(request) }
                 }
             }
@@ -1854,9 +1904,10 @@ final class LumiStore: ObservableObject {
             // write there). Keep Lumi's own pending todo notifications empty so
             // the same reminder never arrives twice.
             let calendarHandlesTodoReminders = todoCalendarEnabled && LumiTodoCalendarSync.hasFullAccess
-            let datedTodos = calendarHandlesTodoReminders ? [] : todos.filter { !$0.isCompleted && $0.dueDate != nil }
+            let datedTodos = todos.filter { !$0.isCompleted && $0.dueDate != nil }
                 .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
-            for todo in datedTodos where requests.count < 58 {
+            let unfinishedTodoCount = todos.filter { !$0.isCompleted }.count
+            for todo in datedTodos where requests.count < 63 {
                 guard let due = todo.dueDate else { continue }
                 let reminderTitle = L10n("待办提醒")
                 let important = todo.priority > 0
@@ -1870,7 +1921,7 @@ final class LumiStore: ObservableObject {
                     ? (compactNote.isEmpty ? L10n("重要") : L10n("重要") + " · " + compactNote)
                     : compactNote
                 let soonDate = due.addingTimeInterval(-600)
-                if soonDate > now.addingTimeInterval(45), requests.count < 58 {
+                if !calendarHandlesTodoReminders, soonDate > now.addingTimeInterval(45), requests.count < 63 {
                     let content = UNMutableNotificationContent()
                     content.title = reminderTitle
                     content.subtitle = subtitle
@@ -1884,7 +1935,7 @@ final class LumiStore: ObservableObject {
                         trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
                     ))
                 }
-                if due > now.addingTimeInterval(45), requests.count < 58 {
+                if !calendarHandlesTodoReminders, due > now.addingTimeInterval(45), requests.count < 63 {
                     let content = UNMutableNotificationContent()
                     content.title = reminderTitle
                     content.subtitle = subtitle
@@ -1894,6 +1945,24 @@ final class LumiStore: ObservableObject {
                     let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: due)
                     requests.append(UNNotificationRequest(
                         identifier: "\(todoPrefix)\(todo.id.uuidString).due",
+                        content: content,
+                        trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                    ))
+                }
+                // Five minutes after the deadline, even when Calendar handles
+                // the earlier reminders: a gentle "still pending" nudge with a
+                // live-ish count of everything left open.
+                let overdue = due.addingTimeInterval(5 * 60)
+                if overdue > now.addingTimeInterval(45), requests.count < 63 {
+                    let content = UNMutableNotificationContent()
+                    content.title = reminderTitle
+                    content.subtitle = subtitle
+                    content.body = L10nFormat("「%@」已经过了截止时间。你还有 %lld 条未办。", todo.title, unfinishedTodoCount)
+                    content.sound = .default
+                    if important { content.interruptionLevel = .timeSensitive }
+                    let components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: overdue)
+                    requests.append(UNNotificationRequest(
+                        identifier: "\(todoPrefix)\(todo.id.uuidString).overdue",
                         content: content,
                         trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
                     ))
