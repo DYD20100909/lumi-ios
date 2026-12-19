@@ -46,15 +46,19 @@ struct RootView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
             }
+            // Let every tab's content extend beneath the floating glass pill
+            // down to the physical bottom edge. Content now shows through the
+            // blur around the bar instead of exposing a flat dark shelf.
+            .ignoresSafeArea(edges: .bottom)
 
-            // A translucent Liquid-Glass-style bar floats over the scrolling
-            // content. Its material extends through the home-indicator safe
-            // area, so whatever is behind it shows through blurred—there is
-            // no solid black shelf below the buttons.
+            // The original floating frosted capsule, over content that now
+            // reaches the bottom edge. Only the capsule has a material fill;
+            // the area around it is transparent and shows the actual page.
             VStack {
                 Spacer()
                 FloatingTabBar(namespace: tabNamespace)
             }
+            .padding(.bottom, 4)
 
             if let toast = store.toast {
                 ToastView(toast: toast)
@@ -335,17 +339,14 @@ struct FloatingTabBar: View {
                 .accessibilityAddTraits(store.tab == tab ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
+        .padding(6)
         .animation(reduceMotion ? nil : LumiMotion.tab, value: store.tab)
-        .background(.ultraThinMaterial, ignoresSafeAreaEdges: [.bottom, .horizontal])
-        .overlay(alignment: .top) {
-            Rectangle()
-                .fill(Color.white.opacity(0.20))
-                .frame(height: 0.6)
-                .ignoresSafeArea(edges: .horizontal)
-        }
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.8)
+        )
+        .padding(.horizontal, 18)
     }
 }
 
