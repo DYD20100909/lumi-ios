@@ -689,6 +689,7 @@
 "打开全屏照片，可双指捏合放大" = "Open the full-screen photo and pinch to zoom.";
 "放大照片" = "Enlarge photo";
 "v1.5.10 · 为 iOS 18 打造" = "v1.5.10 · Built for iOS 18";
+"v1.5.11 · 为 iOS 18 打造" = "v1.5.11 · Built for iOS 18";
 
 /* 1.5.10 AI permissions and chat actions */
 "不开放：锁屏密码、面容 ID、DeepSeek API Key" = "Not shared: passcode, Face ID, or DeepSeek API Key";
@@ -719,3 +720,36 @@
 "拾光设置已按你的确认更新。" = "Lumi settings updated with your approval.";
 "已更新这一天的专注记录。" = "Focus record for this day updated.";
 "已删除这一天的专注记录。" = "Focus record for this day deleted.";
+
+/* 1.5.11 timeline calendar, videos and all-day filters */
+" · 每年重复" = " · Repeats yearly";
+"%@ %@ 的记录" = "%@ %@ records";
+"%lld 次专注" = "%lld focus sessions";
+"上个月" = "Previous month";
+"下个月" = "Next month";
+"共 %lld 分钟" = "%lld min in total";
+"共 %lld 项" = "%lld items";
+"只属于这段视频的备注" = "A note just for this video";
+"回到本月" = "This month";
+"拍下一张照片或一段视频，或者去系统设置里允许拾光访问照片。" = "Take a photo or a video, or allow Lumi to access Photos in Settings.";
+"拾光只读取照片和视频显示时间轴，不会上传、也不会把照片或视频再保存一份。你可以在系统设置里选择「有限访问」或「完全访问」。" = "Lumi only reads photos and videos to show the timeline. They are never uploaded or copied. In Settings you can choose Limited or Full Access.";
+"按拍摄时间浏览系统相册里的照片和视频。照片与视频下面会显示你写过的备注；也可以切到日历，用日子、日记、照片、视频、专注等筛选翻看每一天。媒体留在系统相册，不会复制一份。" = "Browse photos and videos from your library by capture time. Notes you wrote appear beneath them; switch to Calendar to filter days, diary entries, photos, videos, and focus by day. Your media stays in Photos and is never copied.";
+"换一个筛选，或回到日历点另一天看看。" = "Try another filter, or tap a different day on the calendar.";
+"换一个筛选，看看全部照片和视频；点开一张照片或一段视频，也能写下只属于它的备注。" = "Try another filter to see all photos and videos. Open one to add a private note just for it.";
+"播放视频" = "Play video";
+"日历" = "Calendar";
+"日记" = "Diary";
+"本月媒体 %lld · 日子 %lld · 日记 %lld" = "This month: %lld media · %lld days · %lld diary entries";
+"查看全部" = "Show all";
+"查看视频%@" = "View video%@";
+"没有符合当前筛选的内容" = "Nothing matches this filter";
+"点一天，看当天的日子、日记、照片、视频与专注" = "Tap a day to see its days, diary, photos, videos and focus";
+"照片与视频" = "Photos & videos";
+"照片和视频都直接引用系统相册，不会在应用内重复保存；App 内备注只存在这台设备，不会写回照片或视频。" = "Photos and videos are referenced directly from the library — nothing is copied into Lumi. Notes stay only on this device and never write back to your media.";
+"系统相册里还没有可显示的照片或视频" = "There are no photos or videos to display yet";
+"视频" = "Video";
+"视频与备注" = "Video & note";
+"视频暂时无法加载" = "This video can't be loaded right now";
+"这一天没有符合当前筛选的记录" = "Nothing on this day matches the filter";
+"这一天的记录" = "This day's records";
+"选择照片或视频" = "Choose photo or video";

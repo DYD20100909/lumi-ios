@@ -1,6 +1,8 @@
 import Photos
 import SwiftUI
 import UIKit
+import AVKit
+import AVFoundation
 
 struct TimelinePhotoSelection: Identifiable {
     let asset: PHAsset
@@ -25,11 +27,18 @@ struct TimelinePhotoMonth: Identifiable {
 struct LumiTimelineSnapshot {
     var allMonths: [TimelinePhotoMonth] = []
     var annotatedMonths: [TimelinePhotoMonth] = []
+    var photoMonths: [TimelinePhotoMonth] = []
+    var videoMonths: [TimelinePhotoMonth] = []
     var allAssets: [PHAsset] = []
     var annotatedAssets: [PHAsset] = []
     var allIndex: [String: Int] = [:]
     var annotatedIndex: [String: Int] = [:]
     var annotatedCount = 0
+    var photoCount = 0
+    var videoCount = 0
+    var mediaDays: [String: [TimelinePhotoItem]] = [:]
+    var diaryDays: [String: [TimelineCalendarDiaryItem]] = [:]
+    var diaryCount = 0
 }
 
 struct TimelineDiaryNote: Identifiable {
@@ -135,18 +144,36 @@ final class LumiPhotoTimelineModel: ObservableObject {
 private enum LumiTimelineBuilder {
     static func make(assets: [PHAsset], state: AppState) -> LumiTimelineSnapshot {
         var diaryByAsset: [String: [TimelineDiaryNote]] = [:]
+        var diaryDays: [String: [TimelineCalendarDiaryItem]] = [:]
+        var diaryCount = 0
         for event in state.events {
             for entry in event.entries ?? [] {
+                let entryText = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !entryText.isEmpty || entry.photoAssetID != nil {
+                    diaryDays[LumiLogic.dateKey(entry.date), default: []].append(
+                        TimelineCalendarDiaryItem(
+                            id: entry.id,
+                            eventID: event.id,
+                            eventTitle: event.title,
+                            text: entryText,
+                            date: entry.date,
+                            photoAssetID: entry.photoAssetID
+                        )
+                    )
+                    diaryCount += 1
+                }
                 guard let assetID = entry.photoAssetID else { continue }
-                let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { continue }
+                guard !entryText.isEmpty else { continue }
                 diaryByAsset[assetID, default: []].append(
-                    TimelineDiaryNote(id: entry.id, eventID: event.id, eventTitle: event.title, text: text, date: entry.date)
+                    TimelineDiaryNote(id: entry.id, eventID: event.id, eventTitle: event.title, text: entryText, date: entry.date)
                 )
             }
         }
         for key in diaryByAsset.keys {
             diaryByAsset[key]?.sort { $0.date > $1.date }
+        }
+        for key in diaryDays.keys {
+            diaryDays[key]?.sort { $0.date > $1.date }
         }
         let ownNotes = state.photoNotes ?? [:]
         let calendar = Calendar.current
@@ -183,9 +210,14 @@ private enum LumiTimelineBuilder {
 
         var allBuckets: [String: [TimelinePhotoItem]] = [:]
         var annotatedBuckets: [String: [TimelinePhotoItem]] = [:]
+        var photoBuckets: [String: [TimelinePhotoItem]] = [:]
+        var videoBuckets: [String: [TimelinePhotoItem]] = [:]
+        var mediaDays: [String: [TimelinePhotoItem]] = [:]
         var allIndex: [String: Int] = [:]
         var annotatedIndex: [String: Int] = [:]
         var annotatedAssets: [PHAsset] = []
+        var photoCount = 0
+        var videoCount = 0
 
         for (index, asset) in assets.enumerated() {
             let id = asset.localIdentifier
@@ -224,6 +256,14 @@ private enum LumiTimelineBuilder {
             )
             let key = monthKey(for: date)
             allBuckets[key, default: []].append(item)
+            mediaDays[LumiLogic.dateKey(date), default: []].append(item)
+            if asset.mediaType == .video {
+                videoBuckets[key, default: []].append(item)
+                videoCount += 1
+            } else {
+                photoBuckets[key, default: []].append(item)
+                photoCount += 1
+            }
             if summary != nil {
                 annotatedBuckets[key, default: []].append(item)
                 annotatedAssets.append(asset)
@@ -237,14 +277,27 @@ private enum LumiTimelineBuilder {
         let annotatedMonths = annotatedBuckets.keys.sorted(by: >).map { key in
             TimelinePhotoMonth(id: key, title: monthTitle(for: key), items: annotatedBuckets[key] ?? [])
         }
+        let photoMonths = photoBuckets.keys.sorted(by: >).map { key in
+            TimelinePhotoMonth(id: key, title: monthTitle(for: key), items: photoBuckets[key] ?? [])
+        }
+        let videoMonths = videoBuckets.keys.sorted(by: >).map { key in
+            TimelinePhotoMonth(id: key, title: monthTitle(for: key), items: videoBuckets[key] ?? [])
+        }
         return LumiTimelineSnapshot(
             allMonths: allMonths,
             annotatedMonths: annotatedMonths,
+            photoMonths: photoMonths,
+            videoMonths: videoMonths,
             allAssets: assets,
             annotatedAssets: annotatedAssets,
             allIndex: allIndex,
             annotatedIndex: annotatedIndex,
-            annotatedCount: annotatedAssets.count
+            annotatedCount: annotatedAssets.count,
+            photoCount: photoCount,
+            videoCount: videoCount,
+            mediaDays: mediaDays,
+            diaryDays: diaryDays,
+            diaryCount: diaryCount
         )
     }
 }
@@ -257,14 +310,21 @@ struct PhotoTimelineView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model = LumiPhotoTimelineModel()
     @State private var selection: TimelinePhotoSelection?
-    @State private var showsOnlyAnnotated = false
+    @State private var selectedCalendarDay: TimelineCalendarDaySelection?
+    @State private var filter: TimelineFilter = .all
+    @State private var viewMode: TimelineViewMode = .timeline
     var isSheetRoot = false
     var asTab = false
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
 
     private var displayedMonths: [TimelinePhotoMonth] {
-        showsOnlyAnnotated ? model.snapshot.annotatedMonths : model.snapshot.allMonths
+        switch filter {
+        case .noted: return model.snapshot.annotatedMonths
+        case .photos: return model.snapshot.photoMonths
+        case .videos: return model.snapshot.videoMonths
+        default: return model.snapshot.allMonths
+        }
     }
 
     private var annotatedCount: Int {
@@ -275,9 +335,16 @@ struct PhotoTimelineView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
                 header
+                if model.status == .authorized || model.status == .limited {
+                    TimelineModeSwitch(mode: $viewMode)
+                }
                 switch model.status {
                 case .authorized, .limited:
-                    timelineContent
+                    if viewMode == .calendar {
+                        calendarContent
+                    } else {
+                        timelineContent
+                    }
                 case .denied, .restricted:
                     permissionDenied
                 default:
@@ -316,14 +383,24 @@ struct PhotoTimelineView: View {
         .onChange(of: store.state) { _, newState in
             model.rebuild(from: newState)
         }
-        .onChange(of: showsOnlyAnnotated) { _, _ in
+        .onChange(of: filter) { _, _ in
             model.resetPrefetch()
+        }
+        .onChange(of: viewMode) { _, newMode in
+            model.resetPrefetch()
+            if newMode == .timeline, !TimelineFilter.timelineOptions.contains(filter) {
+                filter = .all
+            }
         }
         .onDisappear {
             model.resetPrefetch()
         }
         .sheet(item: $selection) { item in
             PhotoNoteDetailView(asset: item.asset)
+                .environmentObject(store)
+        }
+        .sheet(item: $selectedCalendarDay) { item in
+            TimelineCalendarDayDetailView(selection: item, model: model)
                 .environmentObject(store)
         }
     }
@@ -335,12 +412,12 @@ struct PhotoTimelineView: View {
                     .font(LumiTheme.font(size: 25, weight: .bold, design: .rounded))
                 Spacer()
                 if model.status == .authorized || model.status == .limited {
-                    Text(L10nFormat("%lld 张", model.assets.count))
+                    Text(L10nFormat("共 %lld 项", model.assets.count))
                         .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
-            Text("按拍摄时间浏览系统相册。照片下面会直接显示你写过的备注，也可以点「有备注」只看写过的照片；点开仍可继续写私有备注。照片留在系统相册，不会复制一份。")
+            Text("按拍摄时间浏览系统相册里的照片和视频。照片与视频下面会显示你写过的备注；也可以切到日历，用日子、日记、照片、视频、专注等筛选翻看每一天。媒体留在系统相册，不会复制一份。")
                 .font(LumiTheme.font(size: 12))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
@@ -379,6 +456,17 @@ struct PhotoTimelineView: View {
         }
     }
 
+    private var calendarContent: some View {
+        TimelineCalendarBoard(
+            snapshot: model.snapshot,
+            events: store.state.events,
+            stats: store.state.stats,
+            filter: $filter
+        ) { day in
+            selectedCalendarDay = day
+        }
+    }
+
     @ViewBuilder private var timelineContent: some View {
         if model.isLoading && model.assets.isEmpty {
             ProgressView("正在整理时间轴…")
@@ -390,9 +478,9 @@ struct PhotoTimelineView: View {
                 Image(systemName: "photo.on.rectangle.angled")
                     .font(LumiTheme.font(size: 30, weight: .medium))
                     .foregroundStyle(LumiTheme.accent)
-                Text("系统相册里还没有可显示的照片")
+                Text("系统相册里还没有可显示的照片或视频")
                     .font(LumiTheme.font(size: 15, weight: .semibold))
-                Text("拍下一张，或者去系统设置里允许拾光访问照片。")
+                Text("拍下一张照片或一段视频，或者去系统设置里允许拾光访问照片。")
                     .font(LumiTheme.font(size: 12))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .multilineTextAlignment(.center)
@@ -407,15 +495,15 @@ struct PhotoTimelineView: View {
                     Image(systemName: "note.text")
                         .font(LumiTheme.font(size: 30, weight: .medium))
                         .foregroundStyle(LumiTheme.accent)
-                    Text("还没有照片备注")
+                    Text("没有符合当前筛选的内容")
                         .font(LumiTheme.font(size: 16, weight: .bold, design: .rounded))
-                    Text("回到「全部照片」，点开一张照片写下备注，它就会带着文字出现在这里。")
+                    Text("换一个筛选，看看全部照片和视频；点开一张照片或一段视频，也能写下只属于它的备注。")
                         .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .multilineTextAlignment(.center)
                         .lineSpacing(2)
-                    Button("查看全部照片") {
-                        showsOnlyAnnotated = false
+                    Button("查看全部") {
+                        filter = .all
                     }
                     .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
                 }
@@ -445,9 +533,9 @@ struct PhotoTimelineView: View {
                                     )
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(L10nFormat("查看照片%@", item.accessibilityText))
+                                .accessibilityLabel(L10nFormat(item.asset.mediaType == .video ? "查看视频%@" : "查看照片%@", item.accessibilityText))
                                 .onAppear {
-                                    model.noteVisible(item.id, annotatedOnly: showsOnlyAnnotated)
+                                    model.noteVisible(item.id, annotatedOnly: filter == .noted)
                                 }
                             }
                         }
@@ -458,32 +546,29 @@ struct PhotoTimelineView: View {
     }
 
     private var filterBar: some View {
-        HStack(spacing: 8) {
-            Button {
-                showsOnlyAnnotated = false
-            } label: {
-                Label(L10nFormat("全部照片 %lld", model.assets.count), systemImage: "photo.on.rectangle")
-                    .font(LumiTheme.font(size: 12.5, weight: .semibold))
-                    .foregroundStyle(showsOnlyAnnotated ? LumiTheme.secondaryLabel : Color.white)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.raised.opacity(0.72) : LumiTheme.accentSolid))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(TimelineFilter.timelineOptions) { option in
+                    TimelineFilterChip(
+                        filter: option,
+                        isSelected: filter == option,
+                        count: timelineFilterCount(option)
+                    ) {
+                        filter = option
+                    }
+                    .disabled(timelineFilterCount(option) == 0 && option != .all)
+                    .opacity(timelineFilterCount(option) == 0 && option != .all ? 0.45 : 1)
+                }
             }
-            .buttonStyle(LumiPressStyle(scale: 0.96))
-            Button {
-                showsOnlyAnnotated = true
-            } label: {
-                Label(L10nFormat("有备注 %lld", annotatedCount), systemImage: "note.text")
-                    .font(LumiTheme.font(size: 12.5, weight: .semibold))
-                    .foregroundStyle(showsOnlyAnnotated ? Color.white : LumiTheme.secondaryLabel)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.72)))
-            }
-            .buttonStyle(LumiPressStyle(scale: 0.96))
-            .disabled(annotatedCount == 0)
-            .opacity(annotatedCount == 0 ? 0.55 : 1)
-            Spacer(minLength: 0)
+        }
+    }
+
+    private func timelineFilterCount(_ option: TimelineFilter) -> Int {
+        switch option {
+        case .photos: return model.snapshot.photoCount
+        case .videos: return model.snapshot.videoCount
+        case .noted: return model.snapshot.annotatedCount
+        default: return model.snapshot.allAssets.count
         }
     }
 
@@ -494,7 +579,7 @@ struct PhotoTimelineView: View {
                 .foregroundStyle(LumiTheme.accent)
             Text("需要允许访问系统相册")
                 .font(LumiTheme.font(size: 17, weight: .bold, design: .rounded))
-            Text("拾光只读取照片显示时间轴，不会上传、也不会把照片再保存一份。你可以在系统设置里选择「有限访问」或「完全访问」。")
+            Text("拾光只读取照片和视频显示时间轴，不会上传、也不会把照片或视频再保存一份。你可以在系统设置里选择「有限访问」或「完全访问」。")
                 .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .multilineTextAlignment(.center)
@@ -557,6 +642,20 @@ struct TimelinePhotoCard: View {
                             .padding(8)
                             .accessibilityHidden(true)
                     }
+                    if asset.mediaType == .video {
+                        HStack(spacing: 4) {
+                            Image(systemName: "play.fill")
+                            Text(Self.videoDuration(asset.duration))
+                        }
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Color.black.opacity(0.58)))
+                        .padding(8)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .accessibilityHidden(true)
+                    }
                 }
             }
             .aspectRatio(1, contentMode: .fit)
@@ -616,6 +715,11 @@ struct TimelinePhotoCard: View {
             image = loaded
         }
     }
+
+    private static func videoDuration(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
 }
 
 struct PhotoNoteDetailView: View {
@@ -629,6 +733,7 @@ struct PhotoNoteDetailView: View {
     @FocusState private var editorFocused: Bool
 
     private var assetID: String { asset.localIdentifier }
+    private var isVideo: Bool { asset.mediaType == .video }
     private var existingNote: LumiPhotoNote? { store.photoNote(for: assetID) }
     private var relatedDiaryNotes: [TimelineDiaryNote] { store.photoDiaryNotes(for: assetID) }
 
@@ -636,7 +741,7 @@ struct PhotoNoteDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    photo
+                    mediaSection
                     metadata
                     if !relatedDiaryNotes.isEmpty {
                         diaryNotesSection
@@ -649,7 +754,7 @@ struct PhotoNoteDetailView: View {
             }
             .background(LumiTheme.background.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("照片与备注")
+            .navigationTitle(isVideo ? "视频与备注" : "照片与备注")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -664,10 +769,26 @@ struct PhotoNoteDetailView: View {
             guard !didLoad else { return }
             didLoad = true
             draft = existingNote?.text ?? ""
-            image = await LumiPhotoLibrary.requestFullImage(for: assetID)
+            if !isVideo {
+                image = await LumiPhotoLibrary.requestFullImage(for: assetID)
+            }
         }
         .fullScreenCover(item: $viewerItem) { item in
             FullScreenPhotoViewer(image: item.image)
+        }
+    }
+
+    @ViewBuilder private var mediaSection: some View {
+        if isVideo {
+            TimelineVideoPlayerView(asset: asset)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 210, maxHeight: 460)
+                .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black))
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                .accessibilityLabel("播放视频")
+        } else {
+            photo
         }
     }
 
@@ -710,7 +831,7 @@ struct PhotoNoteDetailView: View {
 
     private var metadata: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "photo")
+            Image(systemName: isVideo ? "video" : "photo")
                 .font(LumiTheme.font(size: 14, weight: .semibold))
                 .foregroundStyle(LumiTheme.accent)
                 .frame(width: 34, height: 34)
@@ -733,7 +854,7 @@ struct PhotoNoteDetailView: View {
     private var noteEditor: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("只属于这张照片的备注")
+                    Text(L10n(isVideo ? "只属于这段视频的备注" : "只属于这张照片的备注"))
                     .font(LumiTheme.font(size: 14, weight: .bold, design: .rounded))
                 Spacer()
                 Text("\(draft.count)/1000")
@@ -830,5 +951,56 @@ struct PhotoNoteDetailView: View {
     private func save() {
         store.setPhotoNote(assetID: assetID, text: draft)
         editorFocused = false
+    }
+}
+
+/// PhotoKit-backed playback for video assets that remain in the system library.
+/// The player is recreated per asset and paused when its row leaves the screen.
+struct TimelineVideoPlayerView: View {
+    let asset: PHAsset
+    @State private var player: AVPlayer?
+    @State private var didFail = false
+
+    var body: some View {
+        ZStack {
+            Color.black
+            if let player {
+                VideoPlayer(player: player)
+            } else if didFail {
+                VStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 22, weight: .semibold))
+                    Text("视频暂时无法加载")
+                        .font(LumiTheme.font(size: 12, weight: .semibold))
+                }
+                .foregroundStyle(.white.opacity(0.9))
+            } else {
+                ProgressView().tint(.white)
+            }
+        }
+        .task(id: asset.localIdentifier) {
+            await load()
+        }
+        .onDisappear {
+            player?.pause()
+        }
+    }
+
+    private func load() async {
+        didFail = false
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        options.deliveryMode = .automatic
+        let avAsset: AVAsset? = await withCheckedContinuation { continuation in
+            PHImageManager.default().requestAVAsset(forVideo: asset, options: options) { avAsset, _, _ in
+                continuation.resume(returning: avAsset)
+            }
+        }
+        guard !Task.isCancelled else { return }
+        if let avAsset {
+            player = AVPlayer(playerItem: AVPlayerItem(asset: avAsset))
+        } else {
+            didFail = true
+        }
     }
 }

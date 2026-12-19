@@ -847,8 +847,8 @@ struct EventEditorSheet: View {
                             }
                         }
                         HStack(spacing: 8) {
-                            PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                                Label(L10n(isPhotoLoading ? "读取中…" : "选择照片"), systemImage: "photo.on.rectangle.angled")
+                            PhotosPicker(selection: $selectedPhoto, matching: .any(of: [.images, .videos])) {
+                                Label(L10n(isPhotoLoading ? "读取中…" : "选择照片或视频"), systemImage: "photo.on.rectangle.angled")
                                     .font(LumiTheme.font(size: 12, weight: .semibold))
                                     .foregroundStyle(LumiTheme.accent)
                                     .padding(.horizontal, 12)
@@ -864,15 +864,15 @@ struct EventEditorSheet: View {
                                     .font(LumiTheme.font(size: 12, weight: .semibold))
                             }
                             .buttonStyle(LumiPressStyle(scale: 0.95))
-                            .disabled(diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pendingPhotoData == nil)
-                            .opacity(diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pendingPhotoData == nil ? 0.45 : 1)
+                            .disabled(diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pendingPhotoData == nil && pendingAssetID == nil)
+                            .opacity(diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pendingPhotoData == nil && pendingAssetID == nil ? 0.45 : 1)
                         }
                         if let diaryError {
                             Label(L10n(diaryError), systemImage: "exclamationmark.circle.fill")
                                 .font(LumiTheme.font(size: 11, weight: .medium))
                                 .foregroundStyle(Color.red)
                         }
-                        Text("照片直接引用系统相册，不会在应用内重复保存；App 内备注只存在这台设备，不会写回照片。")
+                        Text("照片和视频都直接引用系统相册，不会在应用内重复保存；App 内备注只存在这台设备，不会写回照片或视频。")
                             .font(LumiTheme.font(size: 10))
                             .foregroundStyle(LumiTheme.tertiaryLabel)
                             .fixedSize(horizontal: false, vertical: true)

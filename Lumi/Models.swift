@@ -114,7 +114,13 @@ enum LumiPhotoLibrary {
     static func fetchImageAssets() -> [PHAsset] {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        options.predicate = NSPredicate(format: "mediaType == %d", PHAssetMediaType.image.rawValue)
+        // The timeline is the user's visual diary, so videos belong in it too.
+        // Anything that cannot supply a thumbnail (audio, unknown media) is left out.
+        options.predicate = NSPredicate(
+            format: "mediaType == %d OR mediaType == %d",
+            PHAssetMediaType.image.rawValue,
+            PHAssetMediaType.video.rawValue
+        )
         var assets: [PHAsset] = []
         let result = PHAsset.fetchAssets(with: options)
         result.enumerateObjects { asset, _, _ in assets.append(asset) }
