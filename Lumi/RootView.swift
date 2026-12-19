@@ -25,6 +25,8 @@ struct RootView: View {
                             DaysView()
                         case .timeline:
                             PhotoTimelineView(asTab: true)
+                        case .tools:
+                            ToolsTabView()
                         case .focus:
                             FocusView()
                         }

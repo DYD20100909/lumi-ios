@@ -444,7 +444,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.7 · 为 iOS 18 打造")
+                    Text("v1.5.8 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -780,51 +780,40 @@ struct EventLibraryView: View {
     }
 }
 
-struct ToolsSheet: View {
+struct ToolsListView: View {
     @EnvironmentObject private var store: LumiStore
-    @Environment(\.dismiss) private var dismiss
+    var showsHeading = true
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if showsHeading {
                     Text("小工具")
                         .font(LumiTheme.font(size: 26, weight: .bold, design: .rounded))
-                    Text("日期计算器、里程碑、照片相册和事件库都放在这里。")
-                        .font(LumiTheme.font(size: 12))
-                        .foregroundStyle(LumiTheme.secondaryLabel)
-                    NavigationLink { PhotoTimelineView() } label: {
-                        row("照片时间轴", "系统相册时间轴与私有照片备注", "photo.on.rectangle.angled")
-                    }.buttonStyle(LumiPressStyle(scale: 0.985))
-                    NavigationLink { DateCalculatorView() } label: {
-                        row("日期计算器", "算一算两个日子相隔多少天", "calendar.badge.clock")
-                    }.buttonStyle(LumiPressStyle(scale: 0.985))
-                    NavigationLink { MilestonesView().environmentObject(store) } label: {
-                        row("里程碑", "看看纪念日的下一个整百天", "flag.checkered")
-                    }.buttonStyle(LumiPressStyle(scale: 0.985))
-                    NavigationLink { AlbumGalleryView().environmentObject(store) } label: {
-                        row("倒数日相册", "日子日记里保存的照片", "photo.stack")
-                    }.buttonStyle(LumiPressStyle(scale: 0.985))
-                    NavigationLink { EventLibraryView().environmentObject(store) } label: {
-                        row("事件库", "从常见的小日子开始", "books.vertical.fill")
-                    }.buttonStyle(LumiPressStyle(scale: 0.985))
                 }
-                .padding(20)
+                Text("日期计算器、里程碑、照片相册和事件库都放在这里。")
+                    .font(LumiTheme.font(size: 12))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                NavigationLink { PhotoTimelineView() } label: {
+                    row("照片时间轴", "系统相册时间轴与私有照片备注", "photo.on.rectangle.angled")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
+                NavigationLink { DateCalculatorView() } label: {
+                    row("日期计算器", "算一算两个日子相隔多少天", "calendar.badge.clock")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
+                NavigationLink { MilestonesView().environmentObject(store) } label: {
+                    row("里程碑", "看看纪念日的下一个整百天", "flag.checkered")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
+                NavigationLink { AlbumGalleryView().environmentObject(store) } label: {
+                    row("倒数日相册", "日子日记里保存的照片", "photo.stack")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
+                NavigationLink { EventLibraryView().environmentObject(store) } label: {
+                    row("事件库", "从常见的小日子开始", "books.vertical.fill")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
             }
-            .background(LumiTheme.background.ignoresSafeArea())
-            .navigationTitle("更多")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
-                        .fontWeight(.semibold)
-                        .foregroundStyle(LumiTheme.accent)
-                }
-            }
+            .padding(20)
+            .padding(.bottom, 96)
         }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(32)
+        .background(LumiTheme.background.ignoresSafeArea())
     }
 
     private func row(_ title: String, _ subtitle: String, _ symbol: String) -> some View {
@@ -848,6 +837,38 @@ struct ToolsSheet: View {
         .frame(minHeight: 58)
         .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(LumiTheme.card))
         .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+    }
+}
+
+struct ToolsTabView: View {
+    var body: some View {
+        NavigationStack {
+            ToolsListView(showsHeading: false)
+                .navigationTitle("小工具")
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}
+
+struct ToolsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ToolsListView()
+                .navigationTitle("更多")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("完成") { dismiss() }
+                            .fontWeight(.semibold)
+                            .foregroundStyle(LumiTheme.accent)
+                    }
+                }
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(32)
     }
 }
 

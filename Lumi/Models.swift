@@ -521,9 +521,9 @@ struct DayStat: Codable, Equatable {
 }
 
 enum LumiTab: String, Codable, CaseIterable, Identifiable {
-    case today, days, timeline, focus
+    case today, days, timeline, tools, focus
 
-    static var allCases: [LumiTab] { [.today, .days, .timeline, .focus] }
+    static var allCases: [LumiTab] { [.today, .days, .timeline, .tools, .focus] }
 
     var id: String { rawValue }
     var title: String {
@@ -531,6 +531,7 @@ enum LumiTab: String, Codable, CaseIterable, Identifiable {
         case .today: return L10n("今天")
         case .days: return L10n("日子")
         case .timeline: return L10n("时间轴")
+        case .tools: return L10n("小工具")
         case .focus: return L10n("专注")
         }
     }
@@ -539,6 +540,7 @@ enum LumiTab: String, Codable, CaseIterable, Identifiable {
         case .today: return "sun.max"
         case .days: return "calendar"
         case .timeline: return "clock.arrow.circlepath"
+        case .tools: return "wrench.and.screwdriver.fill"
         case .focus: return "timer"
         }
     }
