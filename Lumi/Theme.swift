@@ -275,30 +275,37 @@ struct LumiInterfaceStyleBridge: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.style = style
-        controller.applyStyle()
+        controller.setStyle(style)
     }
 
     final class Controller: UIViewController {
         var style: UIUserInterfaceStyle = .unspecified
 
+        func setStyle(_ newStyle: UIUserInterfaceStyle) {
+            guard style != newStyle else { return }
+            style = newStyle
+            applyStyleIfNeeded()
+        }
+
         override func didMove(toParent parent: UIViewController?) {
             super.didMove(toParent: parent)
-            applyStyle()
+            applyStyleIfNeeded()
         }
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
-            applyStyle()
+            applyStyleIfNeeded()
         }
 
-        func applyStyle() {
+        func applyStyleIfNeeded() {
             guard isViewLoaded else { return }
             var top: UIViewController? = self
             while let parent = top?.parent { top = parent }
-            top?.overrideUserInterfaceStyle = style
-            top?.view.setNeedsLayout()
-            top?.view.layoutIfNeeded()
+            guard let top, top.overrideUserInterfaceStyle != style else { return }
+            // Assigning the override invalidates the trait collection on its
+            // own. Forcing layoutIfNeeded here used to synchronously lay out the
+            // whole Settings sheet on every SwiftUI update pass.
+            top.overrideUserInterfaceStyle = style
         }
     }
 }

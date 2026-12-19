@@ -697,6 +697,7 @@
 "v1.5.16 · 为 iOS 18 打造" = "v1.5.16 · Built for iOS 18";
 "v1.5.17 · 为 iOS 18 打造" = "v1.5.17 · Built for iOS 18";
 "v1.5.18 · 为 iOS 18 打造" = "v1.5.18 · Built for iOS 18";
+"v1.5.19 · 为 iOS 18 打造" = "v1.5.19 · Built for iOS 18";
 
 /* 1.5.10 AI permissions and chat actions */
 "不开放：锁屏密码、面容 ID、DeepSeek API Key" = "Not shared: passcode, Face ID, or DeepSeek API Key";
@@ -777,3 +778,4 @@
 "选择小组件显示的日子" = "Choose widget days";
 "那一天 · 默认显示" = "That Day · default";
 "那一天默认哪一天 · 日子清单可多选" = "Default day for That Day · pick several for Day list";
+"导出备份失败，请稍后再试。" = "Could not create the backup. Please try again.";

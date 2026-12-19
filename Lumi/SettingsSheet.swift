@@ -5,6 +5,7 @@ struct SettingsSheet: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
+    @State private var exportShare: ExportShareItem?
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,9 @@ struct SettingsSheet: View {
             Button("重置", role: .destructive) { store.resetAll() }
         } message: {
             Text("所有日子、专注记录与设置都会回到初始状态，且无法撤销。")
+        }
+        .sheet(item: $exportShare) { item in
+            LumiExportActivityView(url: item.url)
         }
     }
 
@@ -321,24 +325,28 @@ struct SettingsSheet: View {
                 .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
-            if let url = store.exportFileURL() {
-                ShareLink(item: url) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "square.and.arrow.up")
-                        Text("导出备份")
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(LumiTheme.font(size: 11, weight: .semibold))
-                            .foregroundStyle(LumiTheme.tertiaryLabel)
-                    }
-                    .font(LumiTheme.font(size: 14, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 14)
-                    .frame(height: 46)
-                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.72)))
+            Button {
+                guard let url = store.exportFileURL() else {
+                    store.showToast("导出备份失败，请稍后再试。", symbol: "exclamationmark.triangle.fill", error: true)
+                    return
                 }
-                .buttonStyle(LumiPressStyle(scale: 0.985))
+                exportShare = ExportShareItem(url: url)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "square.and.arrow.up")
+                    Text("导出备份")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                }
+                .font(LumiTheme.font(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 14)
+                .frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.72)))
             }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
             Button(role: .destructive) {
                 confirmReset = true
             } label: {
@@ -451,7 +459,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.18 · 为 iOS 18 打造")
+                    Text("v1.5.19 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -1029,4 +1037,23 @@ struct ZoomablePhotoScrollView: UIViewRepresentable {
             scrollView.zoom(to: CGRect(x: x, y: y, width: width, height: height), animated: true)
         }
     }
+}
+
+private struct ExportShareItem: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+/// The export is generated only when the user taps 导出备份. The old ShareLink
+/// evaluated `exportFileURL()` from `SettingsSheet.body`, so every settings
+/// body pass pretty-printed and synchronously wrote the whole app state on the
+/// main thread just to construct the screen.
+private struct LumiExportActivityView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

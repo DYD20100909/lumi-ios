@@ -1137,8 +1137,10 @@ final class LumiStore: ObservableObject {
         formatter.calendar = LumiLogic.calendar
         formatter.dateFormat = "yyyy-MM-dd"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lumi-backup-\(formatter.string(from: Date())).json")
+        // Compact encoding: the previous pretty-printed + sorted output was
+        // needlessly expensive for a temporary file that is only read by the
+        // importer (and it used to run on every Settings body evaluation).
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         guard let data = try? encoder.encode(state) else { return nil }
         do {
             try data.write(to: url, options: .atomic)
