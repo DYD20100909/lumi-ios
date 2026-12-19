@@ -18,12 +18,18 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: Lumi
+        excludes:
+          - Info.plist
+      - path: LumiShared
+    dependencies:
+      - target: LumiWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lumi.moments
         PRODUCT_NAME: Lumi
-        MARKETING_VERSION: "1.4.1"
-        CURRENT_PROJECT_VERSION: "5"
+        MARKETING_VERSION: "1.5.0"
+        CURRENT_PROJECT_VERSION: "6"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Lumi/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: "拾光 Lumi"
@@ -41,11 +47,34 @@ targets:
         ENABLE_PREVIEWS: YES
         SUPPORTED_PLATFORMS: "iphoneos iphonesimulator"
         SDKROOT: iphoneos
+  LumiWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: LumiWidgets
+      - path: LumiShared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lumi.moments.widgets
+        PRODUCT_NAME: LumiWidgets
+        MARKETING_VERSION: "1.5.0"
+        CURRENT_PROJECT_VERSION: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: LumiWidgets/Info.plist
+        SKIP_INSTALL: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        CODE_SIGN_STYLE: Automatic
+        SUPPORTS_MACCATALYST: NO
+        SDKROOT: iphoneos
 schemes:
   Lumi:
     build:
       targets:
         Lumi: all
+        LumiWidgets: all
     run:
       config: Debug
     archive:

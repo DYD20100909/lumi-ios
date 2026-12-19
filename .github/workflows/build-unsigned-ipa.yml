@@ -5,6 +5,9 @@ on:
   push:
     paths:
       - 'Lumi/**'
+      - 'LumiShared/**'
+      - 'LumiWidgets/**'
+      - 'project.yml'
       - 'Lumi.xcodeproj/**'
       - '.github/workflows/build-unsigned-ipa.yml'
 
@@ -18,6 +21,11 @@ jobs:
 
       - name: Show Xcode version
         run: xcodebuild -version
+
+      - name: Generate Xcode project with widget extension
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec project.yml
 
       - name: Build unsigned app for iPhone
         shell: bash

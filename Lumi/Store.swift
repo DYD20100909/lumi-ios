@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UserNotifications
+import ActivityKit
 
 enum DurationAdjustment {
     case focus, short, long, cycles
@@ -348,6 +349,7 @@ final class LumiStore: ObservableObject {
             state.timer.endsAt = nil
             cancelTimerNotification()
             showToast(state.timer.mode == .focus ? "已暂停，慢慢来。" : "已暂停休息计时。", symbol: "pause.fill")
+            syncLiveActivity()
             return
         }
         let total = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
@@ -360,6 +362,7 @@ final class LumiStore: ObservableObject {
             scheduleTimerNotification()
         }
         showToast(state.timer.mode == .focus ? "开始专注，把这一刻留给自己。" : "开始休息，好好歇一歇。", symbol: state.timer.mode == .focus ? "play.fill" : "cup.and.saucer.fill")
+        syncLiveActivity()
     }
 
     func resetTimer() {
@@ -369,6 +372,7 @@ final class LumiStore: ObservableObject {
         state.timer.remaining = state.timer.totalDuration
         cancelTimerNotification()
         showToast("已重置本轮计时。", symbol: "arrow.counterclockwise")
+        endLiveActivity()
     }
 
     func skipTimer() {
@@ -388,6 +392,7 @@ final class LumiStore: ObservableObject {
         state.timer.remaining = state.timer.totalDuration
         cancelTimerNotification()
         showToast("已切换到「\(state.timer.mode.title)」，本轮不计入统计。", symbol: "forward.fill")
+        endLiveActivity()
     }
 
     func setMode(_ mode: TimerMode) {
@@ -400,6 +405,7 @@ final class LumiStore: ObservableObject {
         if mode == .focus, state.timer.cycleDone >= state.settings.cycles { state.timer.cycleDone = 0 }
         cancelTimerNotification()
         if state.settings.haptics { LumiFeedback.selection() }
+        endLiveActivity()
     }
 
     private func finishTimer(at date: Date) {
@@ -444,6 +450,45 @@ final class LumiStore: ObservableObject {
         let doneCopy = (doneMode == .focus ? "专注完成。做得很好，起身走走，喝口水吧。" : "休息结束。带着好心情继续出发吧。") + overdueNote
         let nextCopy = settings.autoNext ? "下一段「\(nextMode.title)」已经开始。" : "下一段「\(nextMode.title)」已经准备好。"
         showToast(doneCopy + " " + nextCopy, symbol: "sparkles")
+        syncLiveActivity()
+    }
+
+    // MARK: - Live Activity (lock screen + Dynamic Island)
+
+    private func syncLiveActivity() {
+        let timer = state.timer
+        let total = timer.totalDuration > 0 ? timer.totalDuration : LumiLogic.duration(for: timer.mode, settings: state.settings)
+        let remaining = currentRemaining
+        let active = timer.running || (timer.remaining > 0 && timer.remaining < total - 1)
+        guard active else {
+            endLiveActivity()
+            return
+        }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let contentState = LumiActivityAttributes.ContentState(
+            modeTitle: timer.mode.title,
+            endsAt: Date().addingTimeInterval(max(1, remaining)),
+            paused: !timer.running,
+            progress: max(0, min(1, 1 - remaining / max(1, total))),
+            cycleText: timer.mode == .focus ? "\(timer.cycleDone) / \(state.settings.cycles) 轮" : "歇一会儿"
+        )
+        let content = ActivityContent(state: contentState, staleDate: Date().addingTimeInterval(max(1, remaining) + 60))
+        if let existing = Activity<LumiActivityAttributes>.activities.first {
+            Task { await existing.update(content) }
+        } else {
+            let attributes = LumiActivityAttributes(appName: "拾光 Lumi · \(timer.mode.title)")
+            Task { _ = try? await Activity<LumiActivityAttributes>.request(attributes: attributes, content: content, pushType: nil) }
+        }
+    }
+
+    private func endLiveActivity() {
+        let activities = Activity<LumiActivityAttributes>.activities
+        guard !activities.isEmpty else { return }
+        Task {
+            for activity in activities {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
     }
 
     func adjustDuration(_ kind: DurationAdjustment, by delta: Int) {
