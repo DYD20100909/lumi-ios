@@ -254,7 +254,7 @@ private func widgetBackdrop(_ accent: Color) -> some View {
 struct LumiFocusLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LumiActivityAttributes.self) { context in
-            let strings = LumiWidgetStrings(language: context.state.language ?? "zh-Hans")
+            let strings = LumiWidgetStrings(language: context.state.language ?? LumiWidgetStrings.deviceLanguageCode)
             let modeTitle = strings.modeName(for: context.state.mode, fallback: context.state.modeTitle)
             let cycleText = strings.cycleLabel(mode: context.state.mode, done: context.state.cycleDone, cycles: context.state.cycles, fallback: context.state.cycleText)
             HStack(spacing: 12) {
@@ -305,10 +305,10 @@ struct LumiFocusLiveActivity: Widget {
             .activityBackgroundTint(Color(red: 0.10, green: 0.085, blue: 0.12))
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let strings = LumiWidgetStrings(language: context.state.language ?? "zh-Hans")
+            let strings = LumiWidgetStrings(language: context.state.language ?? LumiWidgetStrings.deviceLanguageCode)
             let modeTitle = strings.modeName(for: context.state.mode, fallback: context.state.modeTitle)
             let cycleText = strings.cycleLabel(mode: context.state.mode, done: context.state.cycleDone, cycles: context.state.cycles, fallback: context.state.cycleText)
-            DynamicIsland {
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Image(systemName: context.state.paused ? "pause.fill" : "hourglass")
                         .foregroundStyle(Color(red: 0.95, green: 0.52, blue: 0.65))
