@@ -611,3 +611,14 @@
 "数据来自 60s API" = "Data from 60s API";
 
 "照片直接引用系统相册，不会在应用内重复保存；App 内备注只存在这台设备，不会写回照片。" = "Photos are referenced directly from your library and never copied into Lumi. In-app notes stay on this device and are never written back to the photo.";
+
+/* Accessibility format strings */
+"已输入 %lld 位，共 6 位" = "%lld of 6 digits entered";
+"分类：%@，%lld 个日子%@" = "Category: %@, %lld days%@";
+"编辑「%@」" = "Edit %@";
+"「%@」的更多操作" = "More actions for %@";
+"颜色：%@%@" = "Color: %@%@";
+"外观：%@" = "Appearance: %@";
+"强调色：%@%@" = "Accent color: %@%@";
+"界面字体：%@%@" = "Interface font: %@%@";
+"完成铃声：%@%@" = "Completion chime: %@%@";

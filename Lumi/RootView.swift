@@ -186,7 +186,7 @@ struct TopBar: View {
                     .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
             }
             .buttonStyle(LumiPressStyle(scale: 0.9))
-            .accessibilityLabel("外观：\(store.state.settings.appearance.title)")
+            .accessibilityLabel(L10nFormat("外观：%@", store.state.settings.appearance.title))
 
             Button {
                 LumiFeedback.tap()

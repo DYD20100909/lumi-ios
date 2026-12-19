@@ -98,7 +98,7 @@ struct SettingsSheet: View {
                         .overlay(Circle().strokeBorder(selected ? presetColor(preset.hex) : Color.clear, lineWidth: 2))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.88))
-                    .accessibilityLabel("强调色：\(preset.name)\(selected ? "，已选中" : "")")
+                    .accessibilityLabel(L10nFormat("强调色：%@%@", preset.name, selected ? L10n("，已选中") : ""))
                 }
             }
             ColorPicker(
@@ -141,7 +141,7 @@ struct SettingsSheet: View {
                             .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(selected ? LumiTheme.accent.opacity(0.55) : Color.clear, lineWidth: 1.4))
                         }
                         .buttonStyle(LumiPressStyle(scale: 0.94))
-                        .accessibilityLabel("界面字体：\(choice.title)\(selected ? "，已选中" : "")")
+                        .accessibilityLabel(L10nFormat("界面字体：%@%@", choice.title, selected ? L10n("，已选中") : ""))
                     }
                 }
                 .padding(.vertical, 2)
@@ -283,7 +283,7 @@ struct SettingsSheet: View {
                         .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.94))
-                    .accessibilityLabel("完成铃声：\(style.title)\(selected ? "，已选中" : "")")
+                    .accessibilityLabel(L10nFormat("完成铃声：%@%@", style.title, selected ? L10n("，已选中") : ""))
                 }
             }
             Toggle(isOn: Binding(

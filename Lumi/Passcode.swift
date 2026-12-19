@@ -189,7 +189,7 @@ struct PasscodeLockView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("已输入 \(input.count) 位，共 6 位")
+        .accessibilityLabel(L10nFormat("已输入 %lld 位，共 6 位", input.count))
     }
 
     private var keypad: some View {

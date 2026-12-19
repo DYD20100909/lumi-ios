@@ -49,7 +49,7 @@ struct EventCategoryChips: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: symbol).font(LumiTheme.font(size: 10.5, weight: .semibold))
-                Text("\(title) \(count)").font(LumiTheme.font(size: 12, weight: .semibold))
+                Text((category == nil ? L10n("全部") : title) + " \(count)").font(LumiTheme.font(size: 12, weight: .semibold))
             }
             .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
             .padding(.horizontal, 12)
@@ -57,7 +57,7 @@ struct EventCategoryChips: View {
             .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.8)))
         }
         .buttonStyle(LumiPressStyle(scale: 0.94))
-        .accessibilityLabel("分类：\(title)，\(count) 个日子\(selected ? "，已选中" : "")")
+        .accessibilityLabel(L10nFormat("分类：%@，%lld 个日子%@", title, count, selected ? L10n("，已选中") : ""))
     }
 }
 
@@ -296,7 +296,7 @@ struct EventCardView: View {
                         .background(Circle().fill(LumiTheme.card.opacity(0.62)))
                 }
                 .buttonStyle(LumiPressStyle())
-                .accessibilityLabel("编辑「\(event.title)」")
+                .accessibilityLabel(L10nFormat("编辑「%@」", event.title))
 
                 Menu {
                     Button(action: onEdit) { Label("编辑", systemImage: "square.and.pencil") }
@@ -308,7 +308,7 @@ struct EventCardView: View {
                         .frame(width: 34, height: 30)
                         .background(Circle().fill(LumiTheme.card.opacity(0.62)))
                 }
-                .accessibilityLabel("「\(event.title)」的更多操作")
+                .accessibilityLabel(L10nFormat("「%@」的更多操作", event.title))
             }
 
             Text(event.title)
@@ -665,7 +665,7 @@ struct EventEditorSheet: View {
                                     .frame(maxWidth: .infinity)
                                 }
                                 .buttonStyle(LumiPressStyle(scale: 0.9))
-                                .accessibilityLabel("颜色：\(swatch.name)\(color == swatch ? "，已选中" : "")")
+                                .accessibilityLabel(L10nFormat("颜色：%@%@", swatch.name, color == swatch ? L10n("，已选中") : ""))
                             }
                         }
                         Text(L10nFormat("已选：%@", color.name))
