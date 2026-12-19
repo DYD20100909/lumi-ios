@@ -185,6 +185,20 @@ final class LumiStore: ObservableObject {
         aiError = nil
     }
 
+    /// Read-only app context for the assistant. It contains only the user's
+    /// own Lumi records and is sent only after the user sends an AI message.
+    private func appContextSummary() -> String {
+        let now = Date()
+        let eventLines = state.events.prefix(30).map { event -> String in
+            let moment = LumiLogic.moment(for: event, at: now)
+            let date = LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: false)
+            return "- [\(event.kind.title)/\(event.resolvedCategory.title)] \(event.title) · \(date) · \(event.note.prefix(40))"
+        }.joined(separator: "\n")
+        let todayKey = LumiLogic.dateKey(now)
+        let todayStat = state.stats[todayKey] ?? DayStat()
+        return "当前时间：\(LumiLogic.cnDateTime(now))\n共 \(state.events.count) 个日子：\n\(eventLines)\n今日专注：\(todayStat.sessions) 次，\(todayStat.focusSeconds) 秒。\n当前首页主卡：\(featuredEvent?.title ?? "自动挑选")。"
+    }
+
     private func persistAIHistory() {
         if let data = try? JSONEncoder().encode(Array(aiMessages.suffix(60))) {
             UserDefaults.standard.set(data, forKey: "LumiAIHistoryV1")
@@ -207,7 +221,7 @@ final class LumiStore: ObservableObject {
         isAISending = true
         defer { isAISending = false }
 
-        let systemPrompt = "你是拾光 Lumi 里的 AI 小助手「小光」。说话温柔、具体、简洁，优先用中文回答；不要声称你能看到用户的倒数日、专注记录、照片或私人数据，除非用户在对话中告诉你。不要编造事实，也不要给出医疗、法律或投资方面的确定性建议。"
+        let systemPrompt = "你是拾光 Lumi 里的 AI 小助手「小光」。说话温柔、具体、简洁，优先用中文回答；不要编造事实，也不要给出医疗、法律或投资方面的确定性建议。下面是用户授权你在本轮读取的 App 上下文，只有用户输入才会触发发送：\n" + appContextSummary()
         var messages: [[String: String]] = [["role": "system", "content": systemPrompt]]
         messages += aiMessages.suffix(16).map { ["role": $0.role, "content": $0.text] }
         guard let url = URL(string: "https://api.deepseek.com/chat/completions") else { return }
