@@ -213,6 +213,48 @@ extension Color {
     }
 }
 
+/// SwiftUI's `.preferredColorScheme(nil)` sometimes leaves an already-presented
+/// sheet on its previous dark UIKit trait. This zero-size bridge clears or sets
+/// the presented controller's override directly so “跟随系统” really follows
+/// the system while the Settings sheet stays open.
+struct LumiInterfaceStyleBridge: UIViewControllerRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIViewController(context: Context) -> Controller {
+        let controller = Controller()
+        controller.style = style
+        return controller
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.style = style
+        controller.applyStyle()
+    }
+
+    final class Controller: UIViewController {
+        var style: UIUserInterfaceStyle = .unspecified
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            applyStyle()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            applyStyle()
+        }
+
+        func applyStyle() {
+            guard isViewLoaded else { return }
+            var top: UIViewController? = self
+            while let parent = top?.parent { top = parent }
+            top?.overrideUserInterfaceStyle = style
+            top?.view.setNeedsLayout()
+            top?.view.layoutIfNeeded()
+        }
+    }
+}
+
 // MARK: - Button styles
 
 struct LumiPressStyle: ButtonStyle {

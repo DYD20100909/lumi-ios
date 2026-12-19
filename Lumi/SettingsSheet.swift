@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SettingsSheet: View {
     @EnvironmentObject private var store: LumiStore
@@ -33,11 +34,20 @@ struct SettingsSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
+        .background(LumiInterfaceStyleBridge(style: uiOverrideStyle).frame(width: 0, height: 0))
         .alert("重置所有数据？", isPresented: $confirmReset) {
             Button("取消", role: .cancel) {}
             Button("重置", role: .destructive) { store.resetAll() }
         } message: {
             Text("所有日子、专注记录与设置都会回到初始状态，且无法撤销。")
+        }
+    }
+
+    private var uiOverrideStyle: UIUserInterfaceStyle {
+        switch store.state.settings.appearance {
+        case .dark: return .dark
+        case .light: return .light
+        case .system: return .unspecified
         }
     }
 
@@ -255,7 +265,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.4.0 · 为 iOS 18 打造")
+                    Text("v1.4.1 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
