@@ -125,7 +125,10 @@ final class LumiStore: ObservableObject {
         )
         let validIDs = Set(widgetEvents.map(\.id))
         let pinnedEventIDs = Array((state.widgetEventIDs ?? []).map(\.uuidString).filter(validIDs.contains).prefix(5))
-        let preferredDefaultID = state.widgetFeaturedEventID?.uuidString.flatMap { validIDs.contains($0) ? $0 : nil }
+        let preferredDefaultID: String? = state.widgetFeaturedEventID.flatMap { id -> String? in
+            let value = id.uuidString
+            return validIDs.contains(value) ? value : nil
+        }
         var snapshot: LumiWidgetSnapshot
         if let event = featuredEvent {
             let moment = LumiLogic.moment(for: event, at: now)
