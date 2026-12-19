@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.31</string>" in plist and "<string>51</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.31"' in project and 'CURRENT_PROJECT_VERSION: "51"' in project, "project.yml version/build is final")
-check("<string>1.5.31</string>" in widget_plist and "<string>51</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.32</string>" in plist and "<string>52</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.32"' in project and 'CURRENT_PROJECT_VERSION: "52"' in project, "project.yml version/build is final")
+check("<string>1.5.32</string>" in widget_plist and "<string>52</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.31" in all_swift, "about page displays final version")
+check("v1.5.32" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -286,11 +286,12 @@ check("defaults.synchronize()" in widget_swift and "static var isSharedContainer
 check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
 check("import Security" in widget_swift and "sharedKeychainAccessGroup" in widget_swift and "saveToSharedKeychain" in widget_swift and "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly" in widget_swift and "SecItemUpdate" in widget_swift, "free-signing widget bridge uses a shared keychain access group when App Groups are stripped")
 check("func suggestedEntities() async throws -> [LumiWidgetEntity] {\n        LumiWidgetStore.load().allEvents.map(LumiWidgetEntity.init(event:))" in widget_swift, "widget day picker suggests every saved day without requiring in-app selection")
+check("var day1: LumiWidgetEntity?" in widget_swift and "var day2: LumiWidgetEntity?" in widget_swift and "var day5: LumiWidgetEntity?" in widget_swift and "var pickedEvents: [LumiWidgetEntity]" in widget_swift and "configuration.pickedEvents.map(\\.id)" in widget_swift, "each days-list widget exposes five independent entity pickers instead of an empty optional array collection")
 check("忘记密码？" in all_swift and "func resetForForgottenPasscode()" in all_swift and "LumiPasscodeStore.clear()" in all_swift and "重置整个应用" in all_swift, "the lock screen offers a confirmed full-app reset for a forgotten passcode")
 check("func rebuild(from state: AppState) async" in all_swift and "LumiTimelineBuilder.make(assets: assets, state: state, language: language)" in all_swift and '"拍摄时间未知", language: language' in all_swift, "photo timeline snapshots are built off the main actor for large libraries")
 check("TimelineView(.animation(minimumInterval: 1.0, paused: reduceMotion || paused))" in all_swift and "1.0 / 24.0" not in all_swift, "the analog clock no longer forces 24 full Canvas redraws per second on the home screen")
 check("数据与 iCloud 备份" in all_swift and "导出 / iCloud 备份" in all_swift and "系统分享面板" in all_swift, "backup UI explains the working iCloud Drive path through the system share sheet")
-check("Designed & developed by Daniel." in all_swift and "v1.5.31" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v1.5.32" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 

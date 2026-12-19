@@ -746,7 +746,7 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
     private func makeEntry(configuration: LumiDaysConfiguration) -> LumiDaysEntry {
         let now = Date()
         let snapshot = LumiWidgetStore.load()
-        let selectedIDs = configuration.events?.map(\.id) ?? []
+        let selectedIDs = configuration.pickedEvents.map(\.id)
         let configured = selectedIDs.compactMap { identifier in
             snapshot.allEvents.first(where: { $0.id == identifier })
         }
