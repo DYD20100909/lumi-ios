@@ -635,6 +635,44 @@ struct HotTopicsCard: View {
     @EnvironmentObject private var store: LumiStore
 
     var body: some View {
+        if store.state.settings.hotEnabled {
+            HotTopicsContent()
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 5) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(LumiTheme.accent)
+                    Text("今日热点")
+                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    Spacer()
+                }
+                Text("想把今天的热点放进来吗？")
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .tracking(-0.4)
+                Text("默认关闭，不会主动联网。开启后每 30 分钟从 60s API 读取一次微博热搜，并过滤明显的负面词；只发送通用请求，不携带你的日子或专注记录。可随时在设置里关闭。")
+                    .font(.system(size: 12))
+                    .lineSpacing(2)
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    store.setHotEnabled(true)
+                } label: {
+                    Label(store.isHotLoading ? "正在开启…" : "开启今日热点", systemImage: "globe")
+                }
+                .buttonStyle(LumiPrimaryButtonStyle())
+                .disabled(store.isHotLoading)
+            }
+            .lumiCard(corner: 24, padding: 18)
+        }
+    }
+}
+
+struct HotTopicsContent: View {
+    @EnvironmentObject private var store: LumiStore
+
+    var body: some View {
         let hot = store.state.online.hot
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .bottom, spacing: 8) {

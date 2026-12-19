@@ -133,6 +133,7 @@ struct TimerState: Codable, Equatable {
     var running: Bool = false
     var endsAt: Date? = nil
     var remaining: TimeInterval = 25 * 60
+    var totalDuration: TimeInterval = 25 * 60
     var cycleDone: Int = 0
 }
 
@@ -172,6 +173,7 @@ struct LumiSettings: Codable, Equatable {
     var notifications: Bool = true
     var haptics: Bool = true
     var appearance: LumiAppearance = .system
+    var hotEnabled: Bool = false
 }
 
 struct OnlineQuote: Codable, Equatable {
@@ -357,7 +359,7 @@ enum LumiLogic {
     }
 
     static func remaining(timer: TimerState, settings: LumiSettings, at now: Date) -> TimeInterval {
-        let total = duration(for: timer.mode, settings: settings)
+        let total = timer.totalDuration > 0 ? timer.totalDuration : duration(for: timer.mode, settings: settings)
         if timer.running, let end = timer.endsAt {
             return min(total, max(0, end.timeIntervalSince(now)))
         }

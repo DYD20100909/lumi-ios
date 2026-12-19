@@ -136,11 +136,25 @@ struct SettingsSheet: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("关于联网功能")
                     .font(.system(size: 12, weight: .semibold))
-                Text("「今日热点」每 30 分钟从 60s API 读取微博热搜；「联网拾句」从 Hitokoto 取一句诗词；「联网校时」访问 timeapi.io 校准此刻时钟。只发送通用请求，不携带你的日子、专注记录或账号信息。")
+                Text("「今日热点」默认关闭，开启后每 30 分钟从 60s API 读取微博热搜并过滤明显负面词；「联网拾句」从 Hitokoto 取一句诗词；「联网校时」访问 timeapi.io 校准此刻时钟。只发送通用请求，不携带你的日子、专注记录或账号信息。")
                     .font(.system(size: 11.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
+                Toggle(isOn: Binding(
+                    get: { store.state.settings.hotEnabled },
+                    set: { store.setHotEnabled($0) }
+                )) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("今日热点（微博热搜）")
+                            .font(.system(size: 12, weight: .medium))
+                        Text(store.state.settings.hotEnabled ? "已开启 · 可在今天页查看" : "默认关闭 · 需要时再开启")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                }
+                .tint(LumiTheme.accent)
+                .padding(.top, 4)
             }
         }
         .lumiCard(corner: 24, padding: 16)

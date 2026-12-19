@@ -188,7 +188,7 @@ final class LumiStore: ObservableObject {
     }
 
     var currentProgress: Double {
-        let total = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        let total = state.timer.totalDuration > 0 ? state.timer.totalDuration : LumiLogic.duration(for: state.timer.mode, settings: state.settings)
         guard total > 0 else { return 0 }
         return min(1, max(0, 1 - currentRemaining / total))
     }
@@ -218,9 +218,9 @@ final class LumiStore: ObservableObject {
             showToast(state.timer.mode == .focus ? "已暂停，慢慢来。" : "已暂停休息计时。", symbol: "pause.fill")
             return
         }
-        if state.timer.remaining <= 0 {
-            state.timer.remaining = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
-        }
+        let total = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        if state.timer.totalDuration <= 0 { state.timer.totalDuration = total }
+        if state.timer.remaining <= 0 { state.timer.remaining = state.timer.totalDuration }
         state.timer.running = true
         state.timer.endsAt = Date().addingTimeInterval(state.timer.remaining)
         if state.settings.notifications {
@@ -233,7 +233,8 @@ final class LumiStore: ObservableObject {
     func resetTimer() {
         state.timer.running = false
         state.timer.endsAt = nil
-        state.timer.remaining = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        state.timer.totalDuration = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        state.timer.remaining = state.timer.totalDuration
         cancelTimerNotification()
         showToast("已重置本轮计时。", symbol: "arrow.counterclockwise")
     }
@@ -251,7 +252,8 @@ final class LumiStore: ObservableObject {
         if state.timer.mode == .focus, state.timer.cycleDone >= state.settings.cycles {
             state.timer.cycleDone = 0
         }
-        state.timer.remaining = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        state.timer.totalDuration = LumiLogic.duration(for: state.timer.mode, settings: state.settings)
+        state.timer.remaining = state.timer.totalDuration
         cancelTimerNotification()
         showToast("已切换到「\(state.timer.mode.title)」，本轮不计入统计。", symbol: "forward.fill")
     }
@@ -261,7 +263,8 @@ final class LumiStore: ObservableObject {
         state.timer.mode = mode
         state.timer.endsAt = nil
         state.timer.running = false
-        state.timer.remaining = LumiLogic.duration(for: mode, settings: state.settings)
+        state.timer.totalDuration = LumiLogic.duration(for: mode, settings: state.settings)
+        state.timer.remaining = state.timer.totalDuration
         if mode == .focus, state.timer.cycleDone >= state.settings.cycles { state.timer.cycleDone = 0 }
         cancelTimerNotification()
         if state.settings.haptics { LumiFeedback.selection() }
@@ -270,10 +273,12 @@ final class LumiStore: ObservableObject {
     private func finishTimer(at date: Date) {
         let doneMode = state.timer.mode
         let settings = state.settings
+        let roundSeconds = Int((state.timer.totalDuration > 0 ? state.timer.totalDuration : LumiLogic.duration(for: doneMode, settings: settings)).rounded())
+        let completedAt = state.timer.endsAt ?? date
         if doneMode == .focus {
-            let key = LumiLogic.dateKey(date)
+            let key = LumiLogic.dateKey(completedAt)
             var stat = state.stats[key] ?? DayStat()
-            stat.focusSeconds += settings.focusMinutes * 60
+            stat.focusSeconds += roundSeconds
             stat.sessions += 1
             state.stats[key] = stat
             state.timer.cycleDone = min(settings.cycles, state.timer.cycleDone + 1)
@@ -288,17 +293,23 @@ final class LumiStore: ObservableObject {
         state.timer.mode = nextMode
         state.timer.running = false
         state.timer.endsAt = nil
-        state.timer.remaining = LumiLogic.duration(for: nextMode, settings: settings)
+        let nextTotal = LumiLogic.duration(for: nextMode, settings: settings)
+        state.timer.totalDuration = nextTotal
+        state.timer.remaining = nextTotal
         if settings.autoNext {
+            let nextBase = date.timeIntervalSince(completedAt) > 2 ? date : completedAt
             state.timer.running = true
-            state.timer.endsAt = date.addingTimeInterval(state.timer.remaining)
+            state.timer.endsAt = nextBase.addingTimeInterval(nextTotal)
         }
         cancelTimerNotification()
         if state.timer.running, settings.notifications { scheduleTimerNotification() }
         completionCount += 1
         if settings.haptics { LumiFeedback.success(enabled: true) }
         if settings.sound { LumiFeedback.chime() }
-        let doneCopy = doneMode == .focus ? "专注完成。做得很好，起身走走，喝口水吧。" : "休息结束。带着好心情继续出发吧。"
+        let overdueNote = date.timeIntervalSince(completedAt) > 60
+            ? " 这一轮在 \(LumiLogic.cnDateTime(completedAt)) 已经结束，已补记到当天。"
+            : ""
+        let doneCopy = (doneMode == .focus ? "专注完成。做得很好，起身走走，喝口水吧。" : "休息结束。带着好心情继续出发吧。") + overdueNote
         let nextCopy = settings.autoNext ? "下一段「\(nextMode.title)」已经开始。" : "下一段「\(nextMode.title)」已经准备好。"
         showToast(doneCopy + " " + nextCopy, symbol: "sparkles")
     }
@@ -313,10 +324,13 @@ final class LumiStore: ObservableObject {
         }
         guard settings != state.settings else { return }
         let mode = state.timer.mode
+        let previousTotal = state.timer.totalDuration > 0 ? state.timer.totalDuration : LumiLogic.duration(for: mode, settings: state.settings)
+        let freshIdle = !state.timer.running && state.timer.remaining >= previousTotal - 1
         state.settings = settings
         state.timer.cycleDone = min(state.timer.cycleDone, settings.cycles)
-        if !state.timer.running {
-            state.timer.remaining = LumiLogic.duration(for: mode, settings: settings)
+        if freshIdle {
+            state.timer.totalDuration = LumiLogic.duration(for: mode, settings: settings)
+            state.timer.remaining = state.timer.totalDuration
             state.timer.endsAt = nil
         }
         if settings.haptics { LumiFeedback.selection() }
@@ -324,6 +338,8 @@ final class LumiStore: ObservableObject {
 
     func resetDurations() {
         let mode = state.timer.mode
+        let previousTotal = state.timer.totalDuration > 0 ? state.timer.totalDuration : LumiLogic.duration(for: mode, settings: state.settings)
+        let freshIdle = !state.timer.running && state.timer.remaining >= previousTotal - 1
         var settings = state.settings
         settings.focusMinutes = 25
         settings.shortMinutes = 5
@@ -331,8 +347,9 @@ final class LumiStore: ObservableObject {
         settings.cycles = 4
         state.settings = settings
         state.timer.cycleDone = 0
-        if !state.timer.running {
-            state.timer.remaining = LumiLogic.duration(for: mode, settings: settings)
+        if freshIdle {
+            state.timer.totalDuration = LumiLogic.duration(for: mode, settings: settings)
+            state.timer.remaining = state.timer.totalDuration
             state.timer.endsAt = nil
         }
         showToast("已恢复默认的专注节奏。", symbol: "arrow.counterclockwise")
@@ -403,21 +420,41 @@ final class LumiStore: ObservableObject {
     }
 
     func startHotLoadIfNeeded() {
-        guard tab == .today, !isHotLoading, Date() >= hotNextAttempt, !hotIsFresh else { return }
+        guard tab == .today, state.settings.hotEnabled, !isHotLoading, Date() >= hotNextAttempt, !hotIsFresh else { return }
         isHotLoading = true
         Task { await performHotLoad(manual: false) }
     }
 
     func refreshHot(manual: Bool = false) async {
-        guard !isHotLoading else { return }
+        guard state.settings.hotEnabled, !isHotLoading else { return }
         isHotLoading = true
         await performHotLoad(manual: manual)
+    }
+
+    func setHotEnabled(_ enabled: Bool) {
+        state.settings.hotEnabled = enabled
+        hotNextAttempt = .distantPast
+        if enabled {
+            Task { await refreshHot(manual: true) }
+        } else {
+            state.online.hot = []
+            state.online.hotFetchedAt = nil
+            state.online.hotSource = ""
+            hotError = false
+        }
+    }
+
+    private func isGentleHotTitle(_ title: String) -> Bool {
+        let pattern = "死因|死亡|去世|离世|遇害|遇难|身亡|遗体|尸体|血案|凶杀|杀人|枪击|爆炸|坠楼|坠亡|自杀|轻生|车祸|地震|海啸|台风|洪水|山火|疫情|绝症|重病|癌症|退婚|离婚|出轨|家暴|性侵|猥亵|强奸|嫖娼|毒品|赌博|判刑|被捕|落马|双开|战争|导弹|空袭|袭击|伤亡|失踪|遇险|诈骗|传销|色情|裸照|虐童|霸凌"
+        return title.range(of: pattern, options: .regularExpression) == nil
     }
 
     private func performHotLoad(manual: Bool) async {
         do {
             let result = try await OnlineService.fetchHot()
-            state.online.hot = result.items
+            let filteredItems = result.items.filter { isGentleHotTitle($0.title) }
+            guard !filteredItems.isEmpty else { throw OnlineServiceError.empty }
+            state.online.hot = filteredItems
             state.online.hotFetchedAt = Date()
             state.online.hotSource = result.source
             hotError = false
