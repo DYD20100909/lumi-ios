@@ -24,7 +24,8 @@ targets:
         PRODUCT_NAME: Lumi
         MARKETING_VERSION: "1.2.0"
         CURRENT_PROJECT_VERSION: "2"
-        GENERATE_INFOPLIST_FILE: YES
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: Lumi/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: "拾光 Lumi"
         INFOPLIST_KEY_CADisableMinimumFrameDurationOnPhone: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
