@@ -914,6 +914,9 @@ extension LumiStore {
         guard !text.isEmpty || !photoAssetID.isEmpty else {
             return aiJSONResult(ok: false, message: "这条日记既没有文字也没有照片，请提供 text 或 photo_asset_id。")
         }
+        if !photoAssetID.isEmpty, !LumiPhotoLibrary.assetExists(photoAssetID) {
+            return aiJSONResult(ok: false, message: "在系统相册里找不到这个 photo_asset_id。请先用 list_events 核对已有照片引用，不要编造相册 ID。")
+        }
         let now = Date()
         let datePart = args["date"] as? String ?? LumiLogic.dateKey(now)
         let timePart = args["time"] as? String ?? LumiLogic.hmString(now)
@@ -989,6 +992,9 @@ extension LumiStore {
             } else if wantsRemovePhoto {
                 return aiJSONResult(ok: false, message: "不要同时提供 remove_photo=true 和 photo_asset_id。")
             } else {
+                guard LumiPhotoLibrary.assetExists(trimmed) else {
+                    return aiJSONResult(ok: false, message: "在系统相册里找不到这个 photo_asset_id。请使用已有的相册照片引用，不要编造 ID。")
+                }
                 if entry.photoAssetID != trimmed || entry.photoFileName != nil { changeCount += 1 }
                 entry.photoAssetID = trimmed
                 entry.photoFileName = nil
@@ -1046,6 +1052,9 @@ extension LumiStore {
         let text = (args["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !assetID.isEmpty else { return aiJSONResult(ok: false, message: "缺少 asset_id。") }
         guard !text.isEmpty else { return aiJSONResult(ok: false, message: "备注不能为空；要删除备注请调用 delete_photo_note。") }
+        guard LumiPhotoLibrary.assetExists(assetID) else {
+            return aiJSONResult(ok: false, message: "在系统相册里找不到这个 asset_id，不能给不存在的照片写备注。")
+        }
         guard text.count <= 1000 else {
             return aiJSONResult(ok: false, message: "照片备注最多 1000 个字符；请缩短后再试，不会悄悄截断。")
         }

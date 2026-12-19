@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.25</string>" in plist and "<string>39</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.25"' in project and 'CURRENT_PROJECT_VERSION: "39"' in project, "project.yml version/build is final")
-check("<string>1.5.25</string>" in widget_plist and "<string>39</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.26</string>" in plist and "<string>40</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.26"' in project and 'CURRENT_PROJECT_VERSION: "40"' in project, "project.yml version/build is final")
+check("<string>1.5.26</string>" in widget_plist and "<string>40</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.25" in all_swift, "about page displays final version")
+check("v1.5.26" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -284,7 +284,7 @@ check("return elapsed >= 0 ? elapsed : nil" in widget_swift and "daysToNextAnniv
 check("if event.kind == .countdown && moment.state == .passed { return nil }" not in (APP / "Store.swift").read_text(encoding="utf-8"), "widget snapshot keeps passed countdowns so a pinned widget never loses its event")
 check("defaults.synchronize()" in widget_swift and "static var isSharedContainerAvailable: Bool" in widget_swift and "func refreshWidgets()" in all_swift and "widgetSyncStatus" in all_swift, "widget writes are flushed and the app reports the real shared-container status")
 check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
-check("Designed & developed by Daniel." in all_swift and "v1.5.25" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v1.5.26" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -389,6 +389,11 @@ check("attachedSummary" in root_source and "原图不上传；下面的本机文
 check("value.count > 4000" in root_source and "String(value.prefix(4000))" in root_source and "Text(\"\\(draft.count)/4000\")" in root_source and "guard text.count <= 4000" in root_source, "P1: message input is capped at 4,000 characters with a visible counter and no silent send")
 check("备注最多 180 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "今日纸条最多 160 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "照片备注最多 1000 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "待办说明最多 500 个字符；请缩短后再试，不会悄悄截断。" in ai_tools, "P1: AI note/sticky/photo-note/todo writes reject overlong input before confirmation")
 check("let rawTime = aiApprovalText(args, \"due_time\")" in approval_source and "let effectiveTime = rawTime.isEmpty" in approval_source and "截止时间：\\(old) → \\(raw)" in approval_source, "P1: update_todo approval shows the effective old time when only due_date is supplied")
+
+# --- 1.5.26: real photo-asset validation, keychain accessibility ------------
+check("static func assetExists(_ identifier: String) -> Bool" in models and "PHAsset.fetchAssets(withLocalIdentifiers: [cleaned]" in models, "P1: AI photo references can be validated against the system Photos library")
+check("if !photoAssetID.isEmpty, !LumiPhotoLibrary.assetExists(photoAssetID)" in ai_tools and "guard LumiPhotoLibrary.assetExists(trimmed)" in ai_tools and "guard LumiPhotoLibrary.assetExists(assetID)" in ai_tools, "P1: add/update diary and photo-note AI writes reject fabricated photo asset IDs")
+check("kSecAttrAccessibleWhenUnlockedThisDeviceOnly" in models and "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly" not in models, "P1: DeepSeek API Key is accessible only while the device is unlocked")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

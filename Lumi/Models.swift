@@ -61,6 +61,14 @@ struct LumiDateStamp: Codable, Equatable {
 }
 
 enum LumiPhotoLibrary {
+    /// Validate AI-provided asset references against the real local Photos
+    /// library. This is a read-only existence check, not permission to edit.
+    static func assetExists(_ identifier: String) -> Bool {
+        let cleaned = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return false }
+        return PHAsset.fetchAssets(withLocalIdentifiers: [cleaned], options: nil).count > 0
+    }
+
     /// Photos shown in the timeline are decoded at about 600 px.  A previous
     /// plain dictionary kept up to 180 images (plus full-resolution detail
     /// images) alive at once, which could quickly exhaust the phone's memory
@@ -330,7 +338,7 @@ enum LumiKeychain {
         guard let data = value.data(using: .utf8) else { return false }
         let changes: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String,
         ]
         let updated = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
         if updated == errSecSuccess { return true }
