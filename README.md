@@ -150,7 +150,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.20 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50458048539`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.20 / build 34），包含设置卡片真正惰性构建、导出/样式桥接卡帧修复、App 内小组件选日，并保留照片缩放修复、独立 LumiClock、首页新层级、热点修复、滚动记忆、时间轴日历与照片/视频。打包时 USB 中仍没有 iPhone，因此**这一版尚未通过 Sideloadly 安装到手机**；IPA 在 `D:\Sideloadly\Lumi-iOS-1.5.20-final.ipa` 与交付目录中。手机上最后安装的仍是 1.5.10（13:10，DB id 14）；1.5.11–1.5.19 只编译未安装。
+1.5.20 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50458048539`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.20 / build 34），包含设置卡片真正惰性构建、导出/样式桥接卡帧修复、App 内小组件选日，并保留照片缩放修复、独立 LumiClock、首页新层级、热点修复、滚动记忆、时间轴日历与照片/视频。**2026-12-19 15:22 已通过 Sideloadly 100% 实际安装到 iPhone 天天开心（18.7.12，UDID 00008020-001C75A411A2002E @USB）**：Sideloadly 显示 MD5 `9d528f9bf69b5339a7efd94e7e648410` 与成品一致，installations.db id 15 / ipa_id 13 / version 1.5.20 / last_error 空 / failures 0；已保存 Sideloadly 100% 截图。1.5.11–1.5.19 只编译未安装；之前最后安装版本是 1.5.10（id 14）。
 
 ---
 
