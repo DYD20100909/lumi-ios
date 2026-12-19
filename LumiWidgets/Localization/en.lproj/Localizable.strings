@@ -42,3 +42,7 @@
 "第 4 个日子" = "Day 4";
 
 "第 5 个日子" = "Day 5";
+
+"第 1 个日子（必选 · 小号显示这个）" = "Day 1 (Required · Small shows this one)";
+
+"不显示" = "Don't show";

@@ -746,11 +746,35 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
     private func makeEntry(configuration: LumiDaysConfiguration) -> LumiDaysEntry {
         let now = Date()
         let snapshot = LumiWidgetStore.load()
-        let selectedIDs = configuration.pickedEvents.map(\.id)
-        let configured = selectedIDs.compactMap { identifier in
-            snapshot.allEvents.first(where: { $0.id == identifier })
+        let all = snapshot.allEvents
+        let preferred = snapshot.preferredEvents
+        func resolve(_ entity: LumiWidgetEntity?) -> LumiWidgetEvent? {
+            guard let entity, !entity.isBlank else { return nil }
+            return all.first(where: { $0.id == entity.id })
         }
-        let events = configured.isEmpty ? snapshot.preferredEvents : configured
+
+        // Day 1 is the required slot. If its saved id no longer exists, fall
+        // back to the app's primary/preferred day instead of rendering empty.
+        var events: [LumiWidgetEvent] = []
+        if let primary = resolve(configuration.day1) ?? preferred.first ?? all.first {
+            events.append(primary)
+        }
+        let primaryID = events.first?.id
+        let remainingPreferred = preferred.filter { $0.id != primaryID }
+        for (index, entity) in [configuration.day2, configuration.day3, configuration.day4, configuration.day5].enumerated() {
+            if let entity {
+                // The explicit "不显示" option hides this slot.
+                if entity.isBlank { continue }
+                guard let event = resolve(entity), !events.contains(where: { $0.id == event.id }) else { continue }
+                events.append(event)
+            } else if index < remainingPreferred.count {
+                // Not touched yet: keep the app-level default day for this
+                // position. Choosing "不显示" stores .blank, which skips it.
+                let fallback = remainingPreferred[index]
+                if !events.contains(where: { $0.id == fallback.id }) { events.append(fallback) }
+            }
+        }
+        if events.isEmpty { events = preferred }
         return LumiDaysEntry(
             date: now,
             snapshot: snapshot,

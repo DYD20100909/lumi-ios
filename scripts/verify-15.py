@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.33</string>" in plist and "<string>53</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.33"' in project and 'CURRENT_PROJECT_VERSION: "53"' in project, "project.yml version/build is final")
-check("<string>1.5.33</string>" in widget_plist and "<string>53</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.34</string>" in plist and "<string>54</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.34"' in project and 'CURRENT_PROJECT_VERSION: "54"' in project, "project.yml version/build is final")
+check("<string>1.5.34</string>" in widget_plist and "<string>54</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.33" in all_swift, "about page displays final version")
+check("v1.5.34" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -286,7 +286,7 @@ check("defaults.synchronize()" in widget_swift and "static var isSharedContainer
 check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
 check("import Security" in widget_swift and "sharedKeychainAccessGroup" in widget_swift and "saveToSharedKeychain" in widget_swift and "kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly" in widget_swift and "SecItemUpdate" in widget_swift, "free-signing widget bridge uses a shared keychain access group when App Groups are stripped")
 check("func suggestedEntities() async throws -> [LumiWidgetEntity] {\n        LumiWidgetStore.load().allEvents.map(LumiWidgetEntity.init(event:))" in widget_swift, "widget day picker suggests every saved day without requiring in-app selection")
-check("var day1: LumiWidgetEntity?" in widget_swift and "var day2: LumiWidgetEntity?" in widget_swift and "var day5: LumiWidgetEntity?" in widget_swift and "var pickedEvents: [LumiWidgetEntity]" in widget_swift and "configuration.pickedEvents.map(\\.id)" in widget_swift, "each days-list widget exposes five independent entity pickers instead of an empty optional array collection")
+check("static let blankID = \"__lumi_blank__\"" in widget_swift and "struct LumiDaysEmptyOptionQuery: EntityQuery" in widget_swift and "@Parameter(title: \"第 2 个日子\", query: LumiDaysEmptyOptionQuery())" in widget_swift and "var day5: LumiWidgetEntity?" in widget_swift and "if entity.isBlank { continue }" in widget_swift and "resolve(configuration.day1) ?? preferred.first ?? all.first" in widget_swift, "the first days-list slot is always shown; slots 2–5 expose an explicit non-showing option")
 check("忘记密码？" in all_swift and "func resetForForgottenPasscode()" in all_swift and "LumiPasscodeStore.clear()" in all_swift and "重置整个应用" in all_swift, "the lock screen offers a confirmed full-app reset for a forgotten passcode")
 check("func rebuild(from state: AppState) async" in all_swift and "LumiTimelineBuilder.make(assets: assets, state: state, language: language)" in all_swift and '"拍摄时间未知", language: language' in all_swift, "photo timeline snapshots are built off the main actor for large libraries")
 check("TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion || paused))" in all_swift and "1.0 / 24.0" not in all_swift, "the analog clock now sweeps at 60 fps and pauses behind the launch splash")
@@ -295,7 +295,7 @@ check("LumiBackupPackage" in all_swift and "formatName = \"lumi-ios-full-backup\
 check("LumiPhotoStore.allPhotos()" in all_swift and "LumiPhotoStore.writeImported(named: name, data: data)" in all_swift and "removeUnavailableSystemPhotos" in all_swift and "existingAssetIDs" in all_swift, "full backup exports local photo files and filters orphaned system-photo notes on import")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v1.5.33" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v1.5.34" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 

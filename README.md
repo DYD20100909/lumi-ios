@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：1.5.27（build 41）
+> 版本：1.5.33（build 53）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,25 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 1.5.33（build 53）· 完整数据包备份、60fps 时钟与语音输入修复
+
+- **完整数据包导出**：`exportFileURL()` 现在写 `LumiBackupPackage`（format `lumi-ios-full-backup`，version 1），含完整 AppState（日子、日记、待办、专注统计、设置、照片备注、小组件选择、联网状态）、`LumiPhotoStore` 内所有本机照片副本、AI 历史与 AI 分享开关。旧版 raw-AppState JSON 备份仍可导入。锁屏密码、Face ID、DeepSeek API Key 属于设备凭据，不写入备份；系统相册原图也不会被复制。
+- **导入时剔除找不到照片的备注**：`decodeBackup` 批量用 `PHAsset.fetchAssets(withLocalIdentifiers:)` 校验 `photoNotes` 的 key 和日记 `photoAssetID`；找不到对应系统照片的照片备注直接跳过并回报数量，带文字的日记保留正文、只移除失效照片引用。导入原始 20 MB 限制改为 `LumiBackupPackage.maximumFileBytes`（200 MB）；本地照片名逐个校验为安全 `.jpg` 文件名。
+- **聊天语音输入**：发送消息时立即停止录音（`stopDictationForSend`），清空 `speechBase`/`transcript`；识别回调只在仍录音时写入文本，并用 `speechDraftActive` 阻断发送后迟到的 transcript 把文字写回输入框；`startToken` 防止权限等待期间点发送后麦克风又自动启动。
+- **时钟与动效**：`AnalogClock` 从 1 fps 恢复到 60 fps 连续扫秒，并重画为带渐变表盘、细描边、秒进度弧、渐变刻度、双色指针与中心轴的更细腻表盘；启动 splash 期间通过 `lumiTabActive` 暂停环境动画，不占用启动时的帧预算。按 Apple Design 的响应、克制、可中断、Reduce Motion 与帧预算原则复核了 80 处 animation/TimelineView 调用，保留按压缩放即时反馈、不过度使用 bounce、持续动画均带 Reduce Motion 降级。
+
+**验证**：`verify-15.py` **380 checks / 0 errors**（en 1019 / zh-Hant 1019 keys）；GitHub Actions run `50502094149`（commit `7da8058` 对应远程 commit `6a1ea628`）**BUILD SUCCEEDED**；App 与 Widget 均 **1.5.33 / build 53**；IPA SHA-256 `83E00BC098FB20A650562149CABF4B1251C70B39E1F95D7E5BF6CE5965A11DF4`。已通过 Sideloadly 覆盖安装到真机（1.5.33 / build 53）。备份导出/导入与语音发送的交互仍需用户真机确认。
+
+### 1.5.32（build 52）· 小组件真实打通、外部独立选日、忘记密码重置与时间轴减负
+
+- **免费 Sideloadly 签名下的小组件数据通道真正打通**：App Group 被剥离后，旧的命名粘贴板在 iOS 18 也不可用；`LumiWidgetStore` 改为读写签名配置实际授予的共享 Keychain access group（Sideloadly 免费签名为 `TEAMID.*`），App Group 仍保留为付费签名优先通道。设备日志已不再出现 `-34018`，且用户实测「那一天」的「显示的日子」已列出 App 里全部纪念日 / 倒数日；`LumiWidgetEntityQuery` 仍直接提供全部日子，无需先在 App 里勾选。
+- **「日子清单」每一块组件各自选日**：`LumiDaysConfiguration` 从可选数组改为 5 个独立的单日选择参数（第 1～5 个日子），在系统「编辑小组件」里一定可见可点；每一个桌面实例单独保存，互不影响。小号显示第 1 个，中号前 3 个，大号前 5 个；不选才回落到 App 里设置的默认清单。可添加多个「日子清单」做多套清单。
+- **锁屏「忘记密码？」**：`PasscodeLockView` 增加入口与二次确认；`resetForForgottenPasscode()` 在保留「数据写入失败就中止」保护的前提下，清除锁屏密码、Face ID、全部日子 / 待办 / 专注 / 照片备注 / 聊天 / API Key / 本机照片副本并回到初始的拾光。
+- **iCloud Drive 备份路径说明**：按系统限制，第三方 App 不能也无需收集 Apple ID 密码；当前免费签名不带 CloudKit 自动同步 entitlement。设置 →「数据与 iCloud 备份」明确指引用系统分享面板「存储到文件 → iCloud Drive」保存 JSON 备份，换机后用「导入备份」从 iCloud Drive 取回。
+- **首页与时间轴减负**：模拟钟每秒 24 次整幅 Canvas 重绘降到与秒针文本一致的 1 次；时间轴的月份 / 日期 / 无障碍文案构建从主线程移到后台任务并加代次保护，避免大相册打开时间轴卡死或触发前台看门狗；PhotoKit 回调的续体闸门加锁，保证恰好恢复一次。
+
+**验证**：`verify-15.py` **374 checks / 0 errors**（en 1013 / zh-Hant 1013 keys）；GitHub Actions run `50501180594`（commit `2a73004` 对应远程 tree `3a380a5e`）**BUILD SUCCEEDED**；App 与 Widget 均 **1.5.32 / build 52**；IPA 3,722,303 bytes，SHA-256 `D4D9FB55B8E3268B7DDEC6E66364BA6ADD1AE6056A7544A64729D63BCC7325ED`。已通过 Sideloadly 覆盖安装到真机（`com.lumi.moments.A5XW97VAV9`，版本 1.5.32 / build 52）。
 
 ### 1.5.27（build 41）· 真机体验反馈：时钟秒数、小红书热点、照片备注保存、待办通知
 

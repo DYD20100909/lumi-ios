@@ -11,8 +11,15 @@ struct LumiWidgetEntity: AppEntity, Identifiable, Hashable {
     let title: String
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(title)")
+        if id == Self.blankID {
+            return DisplayRepresentation(title: "不显示")
+        }
+        return DisplayRepresentation(title: "\(title)")
     }
+
+    static let blankID = "__lumi_blank__"
+    static let blank = LumiWidgetEntity(id: blankID, title: "不显示")
+    var isBlank: Bool { id == Self.blankID }
 
     init(id: String, title: String) {
         self.id = id
@@ -39,6 +46,31 @@ struct LumiWidgetEntityQuery: EntityQuery {
 
     func defaultResult() async -> LumiWidgetEntity? {
         LumiWidgetStore.load().allEvents.first.map(LumiWidgetEntity.init(event:))
+    }
+}
+
+/// Picker for the optional 2nd–5th days. Returning the explicit "不显示"
+/// entity gives the system widget editor a real row the person can select to
+/// leave a slot empty. A missing value remains "use the app's default list",
+/// so existing widgets keep their previous default behavior.
+struct LumiDaysEmptyOptionQuery: EntityQuery {
+    private func options() -> [LumiWidgetEntity] {
+        [LumiWidgetEntity.blank] + LumiWidgetStore.load().allEvents.map(LumiWidgetEntity.init(event:))
+    }
+
+    func entities(for identifiers: [String]) async throws -> [LumiWidgetEntity] {
+        let all = options()
+        return identifiers.compactMap { identifier in
+            all.first(where: { $0.id == identifier })
+        }
+    }
+
+    func suggestedEntities() async throws -> [LumiWidgetEntity] {
+        options()
+    }
+
+    func defaultResult() async -> LumiWidgetEntity? {
+        nil
     }
 }
 
@@ -120,23 +152,23 @@ struct LumiDaysConfiguration: WidgetConfigurationIntent {
     // the system widget editor: an optional [AppEntity] can render as an empty
     // collection with no way to add items. Every widget instance stores its
     // own five choices, so several "日子清单" widgets are independent.
-    @Parameter(title: "第 1 个日子（小号显示这个）")
+    @Parameter(title: "第 1 个日子（必选 · 小号显示这个）")
     var day1: LumiWidgetEntity?
 
-    @Parameter(title: "第 2 个日子")
+    @Parameter(title: "第 2 个日子", query: LumiDaysEmptyOptionQuery())
     var day2: LumiWidgetEntity?
 
-    @Parameter(title: "第 3 个日子")
+    @Parameter(title: "第 3 个日子", query: LumiDaysEmptyOptionQuery())
     var day3: LumiWidgetEntity?
 
-    @Parameter(title: "第 4 个日子")
+    @Parameter(title: "第 4 个日子", query: LumiDaysEmptyOptionQuery())
     var day4: LumiWidgetEntity?
 
-    @Parameter(title: "第 5 个日子")
+    @Parameter(title: "第 5 个日子", query: LumiDaysEmptyOptionQuery())
     var day5: LumiWidgetEntity?
 
     var pickedEvents: [LumiWidgetEntity] {
-        [day1, day2, day3, day4, day5].compactMap { $0 }
+        [day1, day2, day3, day4, day5].compactMap { $0 }.filter { !$0.isBlank }
     }
 
     init() {}
