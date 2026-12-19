@@ -56,7 +56,12 @@ struct SettingsSheet: View {
         }
         .fileImporter(
             isPresented: $showBackupImporter,
-            allowedContentTypes: [.json],
+            // Accept every data file instead of only UTType.json. Files saved
+            // through third-party / iCloud providers can arrive with a
+            // provider-specific UTI; the strict .json filter made those rows
+            // impossible to tap even though the payload was a valid Lumi
+            // backup. The decoder below is the real validation.
+            allowedContentTypes: [.data],
             allowsMultipleSelection: false
         ) { result in
             handleBackupImport(result)
@@ -84,6 +89,7 @@ struct SettingsSheet: View {
     private func handleBackupImport(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
+            NSLog("LumiBackup: picker returned %ld URL(s)", urls.count)
             guard let url = urls.first else { return }
             if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
                size > LumiBackupPackage.maximumFileBytes {
@@ -118,7 +124,8 @@ struct SettingsSheet: View {
                 }
                 pendingImport = PendingStateImport(backup: imported)
             }
-        case .failure:
+        case .failure(let error):
+            NSLog("LumiBackup: picker failed: %@", error.localizedDescription)
             store.showToast("没能打开备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
         }
     }
@@ -658,7 +665,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v2.4 · 为 iOS 18 打造")
+            Text("v2.5 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

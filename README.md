@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.4（build 59）
+> 版本：2.5（build 60）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,15 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.5（build 60）· 备份选择器点不到文件修复
+
+- 用户反馈 00:17 左右在「导入备份」的文件选择器中**点不到备份文件 / 选中无反应**。2.4 的异步读取没有收到回调，说明卡在系统文档选择器放行文件这一步。
+- `fileImporter` 的 `allowedContentTypes` 从 `.json` 改为 `.data`。有些经 iCloud Drive / 第三方文件 Provider 保存的备份文件会带 provider-specific UTI，不是严格的 `public.json`，原过滤会让文件在系统选择器里不可选；现在任何 data 文件都能被点击，真正的校验交给 `LumiBackupPackage`/`AppState` 的 JSON 解码。
+- `handleBackupImport` 增加 `LumiBackup: picker returned N URL(s)` / `picker failed: …` 日志，下一次若仍点不到，可区分是选择器没有返回 URL（系统 picker 层面）还是选了文件后读取失败。
+- 2.4 的异步读取 / 解码、进度提示、200 MB 限制、NSFileCoordinator、失败阶段日志全部保留。
+
+**验证（2.5）**：`verify-15.py` 通过；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.5 / build 60**。
+
 ### 2.4（build 59）· 备份导入卡死 / 导不进去修复
 
 - 用户反馈「导入备份会很卡，导入不出去，导入不进去」。原 `handleBackupImport` 在文件选择回调的主线程上直接 `Data(contentsOf:)` 读文件、`JSONDecoder` 解析完整 AppState + Base64 照片 + AI 历史，并对照片备注做 PhotoKit 校验。照片多 / iCloud Drive 尚未下载时主线程长时间阻塞，轻则卡帧重则看门狗重启。
@@ -31,7 +40,7 @@
 - 重活期间禁用导入按钮，避免重复触发；读完 / 解码失败仍提示原错误，并新增 `NSLog`（仅计数 / 阶段，不含备份内容）如 `LumiBackup: read X bytes`、`decoded package=… photos=… skippedNotes=…`，下一次真机复现可直接抓设备日志确认卡在哪一步。
 - 文件读入 / 解码仍用 `mappedIfSafe`，备份上限 200 MB、照片名安全校验、找不到系统照片的照片备注跳过等规则不变。
 
-**验证（2.4）**：`verify-15.py` **391 checks / 0 errors**（en 1037 / zh-Hant 1037 keys）；GitHub Actions / IPA 回执待构建后回填；App 与 Widget 均 **2.4 / build 59**。
+**验证（2.4）**：`verify-15.py` **391 checks / 0 errors**（en 1037 / zh-Hant 1037 keys）；GitHub Actions run `50509585843`（commit `d826caa` → 远程 `cb3ff464`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.4 / build 59**；IPA 3,814,963 bytes，SHA-256 `67D0729D7DAD71C7BB7AAD9615C3010602143EEBD848ADCC816421DFF025B28D`。用户当前安装是全能签/企业签名（包名 `com.lumi.moments`），需用同一 全能签 覆盖安装本 IPA 才能保留该包名与数据；Sideloadly 会装成 `.A5XW97VAV9` 副本，因此本轮不自动覆盖。
 
 ### 2.3（build 58）· 点击延迟与帧预算第二轮复审
 
