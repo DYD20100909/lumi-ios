@@ -32,6 +32,7 @@ struct TodayView: View {
                 DaysCompactCard(events: Array(store.otherUpcoming.prefix(4))) { event in
                     editorRoute = .edit(event)
                 }
+                StickyNoteCard()
                 RomanceCard()
             }
             .padding(.horizontal, 20)
@@ -1005,5 +1006,61 @@ struct RomanceCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .lumiTintedCard([LumiTheme.accentViolet, LumiTheme.accentWarm], corner: 24, padding: 18)
         .animation(.smooth(duration: 0.32), value: store.localRomance)
+    }
+}
+
+struct StickyNoteCard: View {
+    @EnvironmentObject private var store: LumiStore
+    @State private var draft = ""
+    @State private var editing = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Label("今日纸条", systemImage: "note.text")
+                    .font(LumiTheme.font(size: 12, weight: .bold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer()
+                Button(editing ? "保存" : "写一张") {
+                    if editing {
+                        let cleaned = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        store.state.stickyNote = cleaned.isEmpty ? nil : String(cleaned.prefix(160))
+                        if store.state.settings.haptics { LumiFeedback.selection() }
+                        editing = false
+                        focused = false
+                    } else {
+                        draft = store.state.stickyNote ?? ""
+                        editing = true
+                        focused = true
+                    }
+                }
+                .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                .foregroundStyle(LumiTheme.accent)
+            }
+            if editing {
+                TextField("给今天留一句悄悄话…", text: $draft, axis: .vertical)
+                    .font(LumiTheme.font(size: 15))
+                    .lineLimit(2...6)
+                    .focused($focused)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.raised.opacity(0.7)))
+                    .onChange(of: draft) { _, value in
+                        if value.count > 160 { draft = String(value.prefix(160)) }
+                    }
+            } else if let note = store.state.stickyNote, !note.isEmpty {
+                Text(note)
+                    .font(LumiTheme.font(size: 15))
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("给今天留一句悄悄话，或者记下一件不想忘记的小事。")
+                    .font(LumiTheme.font(size: 12))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+        }
+        .lumiCard(corner: 24, padding: 18)
     }
 }

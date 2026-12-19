@@ -417,6 +417,7 @@ struct AppState: Codable, Equatable {
     var romanceShift: Int = 0
     var encourageShift: Int = 0
     var featuredEventID: UUID? = nil
+    var stickyNote: String? = nil
     var online = OnlineState()
 }
 

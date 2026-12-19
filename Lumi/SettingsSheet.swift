@@ -12,6 +12,7 @@ struct SettingsSheet: View {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     appearanceCard
                     feedbackCard
+                    toolsCard
                     dataCard
                     onlineCard
                     aboutCard
@@ -274,6 +275,46 @@ struct SettingsSheet: View {
         .lumiCard(corner: 24, padding: 18)
     }
 
+    private var toolsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionLabel("小工具", symbol: "wrench.and.screwdriver.fill")
+            NavigationLink {
+                DateCalculatorView()
+            } label: {
+                toolRow(title: "日期计算器", subtitle: "算一算两个日子相隔多少天", symbol: "calendar.badge.clock")
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+            NavigationLink {
+                MilestonesView().environmentObject(store)
+            } label: {
+                toolRow(title: "里程碑", subtitle: "看看纪念日的下一个整百天", symbol: "flag.checkered")
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+        }
+        .lumiCard(corner: 24, padding: 18)
+    }
+
+    private func toolRow(title: String, subtitle: String, symbol: String) -> some View {
+        HStack(spacing: 11) {
+            Image(systemName: symbol)
+                .font(LumiTheme.font(size: 14, weight: .semibold))
+                .foregroundStyle(LumiTheme.accent)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(LumiTheme.font(size: 14, weight: .semibold))
+                Text(subtitle).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(LumiTheme.font(size: 11, weight: .semibold))
+                .foregroundStyle(LumiTheme.tertiaryLabel)
+        }
+        .padding(.horizontal, 10)
+        .frame(minHeight: 50)
+        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.55)))
+    }
+
     private var onlineCard: some View {
         HStack(alignment: .top, spacing: 11) {
             Image(systemName: "globe")
@@ -339,5 +380,145 @@ struct SettingsSheet: View {
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
         }
+    }
+}
+
+struct DateCalculatorView: View {
+    @State private var firstDate = Date()
+    @State private var secondDate = Date()
+
+    private var dayDelta: Int {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: firstDate)
+        let end = calendar.startOfDay(for: secondDate)
+        return calendar.dateComponents([.day], from: start, to: end).day ?? 0
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("两个日子，隔着多少天")
+                    .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
+                VStack(spacing: 12) {
+                    dateRow(title: "开始的那天", date: $firstDate)
+                    dateRow(title: "后来的那天", date: $secondDate)
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(dayDelta == 0 ? "就是同一天" : (dayDelta > 0 ? "相隔 \(dayDelta) 天" : "早了 \(-dayDelta) 天"))
+                        .font(LumiTheme.font(size: 30, weight: .bold, design: .rounded))
+                        .foregroundStyle(LumiTheme.accent)
+                    if dayDelta != 0 {
+                        Text("也就是 \(abs(dayDelta) / 7) 周 \(abs(dayDelta) % 7) 天。")
+                            .font(LumiTheme.font(size: 13, weight: .medium))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lumiCard(corner: 22, padding: 0)
+                Button {
+                    let swap = firstDate
+                    firstDate = secondDate
+                    secondDate = swap
+                } label: {
+                    Label("交换两个日期", systemImage: "arrow.left.arrow.right")
+                }
+                .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
+                Text("只比较日历上的日期，不包含时区或时间差。")
+                    .font(LumiTheme.font(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            .padding(20)
+        }
+        .background(LumiTheme.background.ignoresSafeArea())
+        .navigationTitle("日期计算器")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func dateRow(title: String, date: Binding<Date>) -> some View {
+        HStack {
+            Text(title).font(LumiTheme.font(size: 13, weight: .medium))
+            Spacer()
+            DatePicker("", selection: date, displayedComponents: .date)
+                .labelsHidden()
+                .environment(\.locale, Locale(identifier: "zh-Hans"))
+        }
+        .padding(14)
+        .lumiCard(corner: 18, padding: 0)
+    }
+}
+
+struct MilestoneRow: Identifiable {
+    let id = UUID()
+    let title: String
+    let day: Int
+    let date: Date
+    let daysUntil: Int
+}
+
+struct MilestonesView: View {
+    @EnvironmentObject private var store: LumiStore
+
+    private let candidateDays = [30, 100, 200, 300, 365, 520, 1000, 1314, 2000, 3000, 5000, 10000, 13140, 20000]
+
+    private var rows: [MilestoneRow] {
+        var result: [MilestoneRow] = []
+        let calendar = Calendar.current
+        for event in store.state.events where event.kind == .anniversary {
+            let elapsed = LumiLogic.moment(for: event, at: store.now).elapsedDays
+            guard elapsed >= 0, let next = candidateDays.first(where: { $0 > elapsed }) else { continue }
+            if let date = calendar.date(byAdding: .day, value: next, to: calendar.startOfDay(for: event.date)) {
+                let daysUntil = calendar.dateComponents([.day], from: calendar.startOfDay(for: store.now), to: calendar.startOfDay(for: date)).day ?? 0
+                result.append(MilestoneRow(title: event.title, day: next, date: date, daysUntil: daysUntil))
+            }
+        }
+        return result.sorted { $0.date < $1.date }
+    }
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 12) {
+                Text("下一个值得庆祝的日子")
+                    .font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
+                if rows.isEmpty {
+                    Text("先记下一个纪念日，里程碑会从它的起点开始帮你数。")
+                        .font(LumiTheme.font(size: 14))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .padding(.top, 8)
+                } else {
+                    ForEach(rows) { row in
+                        HStack(spacing: 12) {
+                            VStack(spacing: 0) {
+                                Text("\(row.day)").font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
+                                    .foregroundStyle(LumiTheme.accent)
+                                Text("天").font(LumiTheme.font(size: 10)).foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                            .frame(width: 56)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("「\(row.title)」第 \(row.day) 天")
+                                    .font(LumiTheme.font(size: 14, weight: .semibold))
+                                Text(row.date.formatted(date: .long, time: .omitted))
+                                    .font(LumiTheme.font(size: 11))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                            }
+                            Spacer()
+                            Text(row.daysUntil <= 0 ? "就是今天" : "还有 \(row.daysUntil) 天")
+                                .font(LumiTheme.font(size: 11, weight: .semibold))
+                                .foregroundStyle(row.daysUntil <= 0 ? LumiTheme.accent : LumiTheme.secondaryLabel)
+                        }
+                        .padding(14)
+                        .lumiCard(corner: 20, padding: 0)
+                    }
+                }
+                Text("里程碑包含 30、100、365、520、1000、1314、2000、5000、10000 天等节点。")
+                    .font(LumiTheme.font(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .padding(.top, 4)
+            }
+            .padding(20)
+        }
+        .background(LumiTheme.background.ignoresSafeArea())
+        .navigationTitle("里程碑")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
