@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.32</string>" in plist and "<string>52</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.32"' in project and 'CURRENT_PROJECT_VERSION: "52"' in project, "project.yml version/build is final")
-check("<string>1.5.32</string>" in widget_plist and "<string>52</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.33</string>" in plist and "<string>53</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.33"' in project and 'CURRENT_PROJECT_VERSION: "53"' in project, "project.yml version/build is final")
+check("<string>1.5.33</string>" in widget_plist and "<string>53</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.32" in all_swift, "about page displays final version")
+check("v1.5.33" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -253,7 +253,7 @@ check("ForEach(Section.allCases" in settings_source and "sectionView(section)" i
 
 check("setCategory(.playback, mode: .moviePlayback" in all_swift and "nextPlayer.isMuted = false" in all_swift and "nextPlayer.volume = 1" in all_swift, "video playback explicitly uses the movie audio session with sound enabled")
 check("visitedTabs" in all_swift and "ForEach(LumiTab.allCases)" in all_swift and ".opacity(store.tab == tab ? 1 : 0)" in all_swift and "@StateObject private var inactiveClock = LumiClock()" in all_swift, "visited tabs stay alive behind an opacity switch")
-check(".environment(\.lumiTabActive, store.tab == tab)" in all_swift and ".environmentObject(store.tab == tab ? store.clock : inactiveClock)" in all_swift, "cached tabs receive activity and tick gating")
+check(".environment(\.lumiTabActive, store.tab == tab && !showSplash)" in all_swift and ".environmentObject(store.tab == tab ? store.clock : inactiveClock)" in all_swift, "cached tabs receive activity and splash-time animation gating")
 check("private func scheduleSave()" in all_swift and "pendingSaveTask" in all_swift and "Task.sleep(nanoseconds: 180_000_000)" in all_swift and "func flushPendingSave()" in all_swift, "state and widget writes are coalesced after a burst")
 check("store.flushPendingSave()" in all_swift and "store.refreshWidgets()" in all_swift, "pending saves and widget snapshots flush on foreground changes")
 check("@Published var isSettingsPresented" not in all_swift and "var isSettingsPresented: Bool { clock.isCovered }" in all_swift and "@Published var isCovered = false" in all_swift, "settings presentation no longer invalidates the whole store")
@@ -289,9 +289,13 @@ check("func suggestedEntities() async throws -> [LumiWidgetEntity] {\n        Lu
 check("var day1: LumiWidgetEntity?" in widget_swift and "var day2: LumiWidgetEntity?" in widget_swift and "var day5: LumiWidgetEntity?" in widget_swift and "var pickedEvents: [LumiWidgetEntity]" in widget_swift and "configuration.pickedEvents.map(\\.id)" in widget_swift, "each days-list widget exposes five independent entity pickers instead of an empty optional array collection")
 check("忘记密码？" in all_swift and "func resetForForgottenPasscode()" in all_swift and "LumiPasscodeStore.clear()" in all_swift and "重置整个应用" in all_swift, "the lock screen offers a confirmed full-app reset for a forgotten passcode")
 check("func rebuild(from state: AppState) async" in all_swift and "LumiTimelineBuilder.make(assets: assets, state: state, language: language)" in all_swift and '"拍摄时间未知", language: language' in all_swift, "photo timeline snapshots are built off the main actor for large libraries")
-check("TimelineView(.animation(minimumInterval: 1.0, paused: reduceMotion || paused))" in all_swift and "1.0 / 24.0" not in all_swift, "the analog clock no longer forces 24 full Canvas redraws per second on the home screen")
-check("数据与 iCloud 备份" in all_swift and "导出 / iCloud 备份" in all_swift and "系统分享面板" in all_swift, "backup UI explains the working iCloud Drive path through the system share sheet")
-check("Designed & developed by Daniel." in all_swift and "v1.5.32" in all_swift, "Daniel credit is prominent on the About card")
+check("TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion || paused))" in all_swift and "1.0 / 24.0" not in all_swift, "the analog clock now sweeps at 60 fps and pauses behind the launch splash")
+check("数据与 iCloud 备份" in all_swift and "导出完整数据包" in all_swift and "完整数据包包含" in all_swift and "系统分享面板" in all_swift, "full-backup UI explains the working iCloud Drive path and local-photo inclusion")
+check("LumiBackupPackage" in all_swift and "formatName = \"lumi-ios-full-backup\"" in all_swift and "var photos: [String: Data]" in all_swift and "var ai: LumiBackupAISidecar?" in all_swift, "full backup envelope carries AppState, local photos and AI chat sidecar")
+check("LumiPhotoStore.allPhotos()" in all_swift and "LumiPhotoStore.writeImported(named: name, data: data)" in all_swift and "removeUnavailableSystemPhotos" in all_swift and "existingAssetIDs" in all_swift, "full backup exports local photo files and filters orphaned system-photo notes on import")
+check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
+check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
+check("Designed & developed by Daniel." in all_swift and "v1.5.33" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -361,8 +365,8 @@ check("private func save(creatingBackup: Bool = true) -> Bool" in store and "if 
 check("guard save() else {" in store and "removedPhotoNames.forEach { LumiPhotoStore.remove(named: $0) }" in store and "guard store.saveEvent(event, isNew: isNew) else" in all_swift, "P0: event/diary deletions persist state before removing photo files")
 check("guard save() else {" in store and "let oldFile = original.photoFileName" in all_swift and "if let oldFile, oldFile != entry.photoFileName" in all_swift, "AI diary edits remove old local photos only after persistence")
 check("private static func safeURL(named name: String) -> URL?" in models and '!name.contains("..")' in models and "candidate.deletingLastPathComponent().standardizedFileURL == base" in models and "safeURL(named: name)" in models, "P1: imported photo filenames cannot escape the app Photos directory")
-check("guard data.count <= 20 * 1024 * 1024" in store and "private static func isValidImportedState(" in store and "Set(imported.events.map(\\.id)).count == imported.events.count" in store and "(1...12).contains(settings.cycles)" in store, "P1: backup import is size-limited and validates IDs, timer ranges and stats")
-check("data.count <= 20 * 1024 * 1024" in store and "备份文件超过 20 MB" in all_swift, "P1: oversized backup files are rejected before reading")
+check("guard data.count <= LumiBackupPackage.maximumFileBytes else { return nil }" in store and "private static func isValidImportedState(" in store and "Set(imported.events.map(\\.id)).count == imported.events.count" in store and "(1...12).contains(settings.cycles)" in store, "P1: backup import is size-limited and validates IDs, timer ranges and stats")
+check("data.count <= LumiBackupPackage.maximumFileBytes" in store and "备份文件超过 %lld MB" in all_swift and "package.photos.keys.allSatisfy({ LumiPhotoStore.isSafeFileName($0) })" in store, "P1: oversized backup files and unsafe photo paths are rejected before writing")
 
 check("let hasRecord = load() != nil" in passcode and "static var lockoutRemaining: TimeInterval" in passcode and "failures >= 5" in passcode and "min(300, 30 * (1 <<" in passcode, "P1: passcode enablement follows the Keychain record and failed attempts are throttled")
 check("hideForPrivacy" in root and "case .inactive:" in root and "store.lockIfNeeded()" in root and "zIndex(60)" in root, "P1: app switcher gets an opaque privacy cover before backgrounding")

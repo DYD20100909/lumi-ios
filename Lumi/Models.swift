@@ -69,6 +69,20 @@ enum LumiPhotoLibrary {
         return PHAsset.fetchAssets(withLocalIdentifiers: [cleaned], options: nil).count > 0
     }
 
+    /// One batched lookup for imported photo notes and diary photo links. A
+    /// local identifier is only meaningful if the system Photos library on
+    /// this phone still has that asset.
+    static func existingAssetIDs(_ identifiers: [String]) -> Set<String> {
+        let wanted = Array(Set(identifiers.filter { !$0.isEmpty }))
+        guard !wanted.isEmpty else { return [] }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: wanted, options: nil)
+        var existing = Set<String>()
+        assets.enumerateObjects { asset, _, _ in
+            existing.insert(asset.localIdentifier)
+        }
+        return existing
+    }
+
     /// Photos shown in the timeline are decoded at about 600 px.  A previous
     /// plain dictionary kept up to 180 images (plus full-resolution detail
     /// images) alive at once, which could quickly exhaust the phone's memory
@@ -253,6 +267,39 @@ enum LumiPhotoStore {
     static func image(named name: String) -> UIImage? {
         guard let url = safeURL(named: name) else { return nil }
         return UIImage(contentsOfFile: url.path)
+    }
+
+    /// Full backup: every local photo copy stored inside Lumi. System Photos
+    /// originals are not here and are deliberately never copied.
+    static func allPhotos() -> [String: Data] {
+        guard let urls = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else { return [:] }
+        var files: [String: Data] = [:]
+        for url in urls {
+            let name = url.lastPathComponent
+            guard isSafeFileName(name),
+                  let data = try? Data(contentsOf: url),
+                  !data.isEmpty else { continue }
+            files[name] = data
+        }
+        return files
+    }
+
+    /// Import writes into the existing photo directory and leaves unrelated
+    /// old files in place. The pre-import rollback state therefore still has
+    /// its photo files, and a failed import never deletes current pictures.
+    static func writeImported(named name: String, data: Data) -> Bool {
+        guard isSafeFileName(name), !data.isEmpty,
+              let url = safeURL(named: name) else { return false }
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            return true
+        } catch {
+            return false
+        }
     }
 
     static func remove(named name: String) {

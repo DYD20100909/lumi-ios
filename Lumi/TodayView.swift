@@ -297,20 +297,43 @@ struct AnalogClock: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        // A small decorative clock does not need 24 full Canvas redraws per
-        // second. Matching the once-per-second text clock keeps the opening
-        // Home screen quiet and leaves the frame budget to scrolling.
-        TimelineView(.animation(minimumInterval: 1.0, paused: reduceMotion || paused)) { timeline in
+        // Frame-synchronised sweep. This is a tiny Canvas, so 60 fps is cheap
+        // once the expensive app work is off the main actor. A 1 fps redraw
+        // made the second hand visibly jump; 24 fps was still not fluid.
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion || paused)) { timeline in
             let shown = (reduceMotion || paused) ? date : timeline.date
             Canvas { context, size in
                 let center = CGPoint(x: size.width / 2, y: size.height / 2)
                 let radius = min(size.width, size.height) / 2
                 let bounds = CGRect(x: 0, y: 0, width: size.width, height: size.height)
-                context.fill(Path(ellipseIn: bounds), with: .color(LumiTheme.raised.opacity(0.78)))
+                let face = Path(ellipseIn: bounds.insetBy(dx: 0.6, dy: 0.6))
+                context.fill(
+                    face,
+                    with: .linearGradient(
+                        Gradient(colors: [LumiTheme.card, LumiTheme.raised.opacity(0.92)]),
+                        startPoint: CGPoint(x: size.width * 0.16, y: 0),
+                        endPoint: CGPoint(x: size.width * 0.9, y: size.height)
+                    )
+                )
+                // A quiet top-left glint gives the face the depth of a small
+                // glass dial without adding another moving layer.
+                context.fill(
+                    face,
+                    with: .linearGradient(
+                        Gradient(colors: [Color.white.opacity(0.24), Color.clear]),
+                        startPoint: CGPoint(x: size.width * 0.2, y: 0),
+                        endPoint: CGPoint(x: size.width * 0.7, y: size.height * 0.72)
+                    )
+                )
                 context.stroke(
                     Path(ellipseIn: bounds.insetBy(dx: 0.5, dy: 0.5)),
                     with: .color(LumiTheme.strokeStrong),
-                    lineWidth: 1
+                    lineWidth: 1.05
+                )
+                context.stroke(
+                    Path(ellipseIn: bounds.insetBy(dx: 3.4, dy: 3.4)),
+                    with: .color(LumiTheme.stroke.opacity(0.55)),
+                    lineWidth: 0.65
                 )
                 for index in 0..<12 {
                     let angle = Double(index) * 30.0 * .pi / 180
@@ -322,14 +345,31 @@ struct AnalogClock: View {
                     context.stroke(
                         tick,
                         with: .color(LumiTheme.secondaryLabel.opacity(index % 3 == 0 ? 0.58 : 0.24)),
-                        style: StrokeStyle(lineWidth: index % 3 == 0 ? 1.6 : 1.1, lineCap: .round)
+                        style: StrokeStyle(lineWidth: index % 3 == 0 ? 1.65 : 1.05, lineCap: .round)
                     )
                 }
                 let calendar = LumiLogic.calendar
-                let secondValue = Double(calendar.component(.second, from: shown))
-                    + Double(calendar.component(.nanosecond, from: shown)) / 1_000_000_000
-                let minuteValue = Double(calendar.component(.minute, from: shown)) + secondValue / 60
-                let hourValue = Double(calendar.component(.hour, from: shown) % 12) + minuteValue / 60
+                let parts = calendar.dateComponents([.hour, .minute, .second, .nanosecond], from: shown)
+                let secondValue = Double(parts.second ?? 0) + Double(parts.nanosecond ?? 0) / 1_000_000_000
+                let minuteValue = Double(parts.minute ?? 0) + secondValue / 60
+                let hourValue = Double((parts.hour ?? 0) % 12) + minuteValue / 60
+                if !reduceMotion, secondValue > 0.05 {
+                    // A fine progress arc turns the tiny dial into a live
+                    // seconds indicator; it is one stroked path, not a blur.
+                    var progress = Path()
+                    progress.addArc(
+                        center: center,
+                        radius: radius - 2.7,
+                        startAngle: .degrees(-90),
+                        endAngle: .degrees(-90 + secondValue * 6),
+                        clockwise: false
+                    )
+                    context.stroke(
+                        progress,
+                        with: .color(LumiTheme.accent.opacity(0.3)),
+                        style: StrokeStyle(lineWidth: 1.3, lineCap: .round)
+                    )
+                }
                 strokeHand(
                     in: &context,
                     center: center,
@@ -355,12 +395,21 @@ struct AnalogClock: View {
                         angle: secondValue * 6,
                         length: radius * 0.74,
                         tail: radius * 0.18,
-                        width: 1.1,
+                        width: 1.25,
                         color: LumiTheme.accent
                     )
+                    let radians = secondValue * 6 * .pi / 180
+                    let counter = CGPoint(
+                        x: center.x - CGFloat(sin(radians)) * radius * 0.2,
+                        y: center.y + CGFloat(cos(radians)) * radius * 0.2
+                    )
+                    let counterRect = CGRect(x: counter.x - 1.6, y: counter.y - 1.6, width: 3.2, height: 3.2)
+                    context.fill(Path(ellipseIn: counterRect), with: .color(LumiTheme.accent))
                 }
-                let dot = CGRect(x: center.x - 2.3, y: center.y - 2.3, width: 4.6, height: 4.6)
+                let dot = CGRect(x: center.x - 3.2, y: center.y - 3.2, width: 6.4, height: 6.4)
                 context.fill(Path(ellipseIn: dot), with: .color(LumiTheme.accent))
+                let pin = CGRect(x: center.x - 1.25, y: center.y - 1.25, width: 2.5, height: 2.5)
+                context.fill(Path(ellipseIn: pin), with: .color(LumiTheme.card.opacity(0.96)))
             }
             .drawingGroup()
         }

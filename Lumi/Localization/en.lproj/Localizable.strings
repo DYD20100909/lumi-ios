@@ -1056,7 +1056,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v1.5.32 · 为 iOS 18 打造" = "v1.5.32 · Made for iOS 18";
+"v1.5.33 · 为 iOS 18 打造" = "v1.5.33 · Made for iOS 18";
 
 "忘记密码？" = "Forgot passcode?";
 
@@ -1075,3 +1075,15 @@
 "默认只保存在本机。点「导出 / iCloud 备份」，在系统分享面板选「存储到文件」→「iCloud Drive」，就能把备份存进你的 Apple ID 云端；换机后用「导入备份」从 iCloud Drive 取回。拾光不会索要你的 Apple ID 密码。" = "Saved on this iPhone by default. Tap “Export / iCloud Backup”, choose “Save to Files” → “iCloud Drive” in the iOS share sheet, and your backup goes to your Apple ID cloud. On a new phone, use “Import Backup” to pick it from iCloud Drive. Lumi never asks for your Apple ID password.";
 
 "导出 / iCloud 备份" = "Export / iCloud Backup";
+
+"备份文件超过 %lld MB，无法作为拾光备份读取。" = "The backup file is larger than %lld MB and can't be read as a Lumi backup.";
+
+"已从备份恢复，并跳过了 %lld 条找不到对应照片的照片备注。" = "Backup restored. Skipped %lld photo note(s) whose photos could not be found.";
+
+"会替换当前所有日子、待办、专注统计、设置、AI 对话与照片备注，且无法撤销。当前状态会在本机保留一份回滚副本。备份中的本机照片副本会恢复；找不到对应系统照片的照片备注会自动跳过。锁屏密码、面容 ID、API Key 与系统相册原图不受影响。" = "This replaces all current days, to-dos, focus stats, settings, AI chats and photo notes, and can't be undone. A rollback copy of the current state stays on this iPhone. Local photo copies in the backup are restored; photo notes whose system photo can't be found are skipped automatically. Passcode, Face ID, API key and system Photos originals are unaffected.";
+
+"完整数据包包含：全部日子与日记、待办、专注记录、照片备注、设置、AI 对话，以及拾光保存在本机的照片副本。系统相册的原图不会打包；导入时如果找不到某条照片备注对应的系统照片，会自动跳过那条备注。锁屏密码、面容 ID 和 DeepSeek API Key 不包含在备份里。" = "A full package includes all days and diary entries, to-dos, focus history, photo notes, settings, AI chats and Lumi's local photo copies. System Photos originals are not included; on import, a photo note is skipped automatically if its system photo can't be found. Passcode, Face ID and the DeepSeek API key are not included.";
+
+"导出完整数据包" = "Export full package";
+
+"默认只保存在本机。点「导出完整数据包」，在系统分享面板选「存储到文件」→「iCloud Drive」，就能把完整备份存进你的 Apple ID 云端；换机后用「导入备份」从 iCloud Drive 取回。拾光不会索要你的 Apple ID 密码。" = "Saved on this iPhone by default. Tap “Export Full Package”, then choose “Save to Files” → “iCloud Drive” in the iOS share sheet to store the complete backup in your Apple ID cloud; on a new phone, pick it from iCloud Drive using “Import Backup”. Lumi never asks for your Apple ID password.";

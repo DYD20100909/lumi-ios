@@ -19,6 +19,10 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var hasTap = false
+    /// Cancels a start that is still waiting for permission / recognizer
+    /// setup. Without this token, tapping Send while the mic is preparing
+    /// could let audio begin after the message was already sent.
+    private var startToken: UUID?
 
     func toggle(locale: LumiLanguage) {
         if isRecording {
@@ -30,15 +34,24 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
 
     func start(locale: LumiLanguage) async {
         guard !isRecording, !isStarting else { return }
+        let token = UUID()
+        startToken = token
         isStarting = true
-        defer { isStarting = false }
+        defer {
+            if startToken == token {
+                startToken = nil
+                isStarting = false
+            }
+        }
         errorMessage = nil
         let speechAllowed = await requestSpeechPermission()
+        guard startToken == token else { return }
         guard speechAllowed else {
             errorMessage = "需要允许语音识别，才能把说的话写进输入框。"
             return
         }
         let microphoneAllowed = await requestMicrophonePermission()
+        guard startToken == token else { return }
         guard microphoneAllowed else {
             errorMessage = "需要允许使用麦克风，才能听你说话。"
             return
@@ -83,6 +96,7 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
             hasTap = true
             audioEngine.prepare()
             try audioEngine.start()
+            guard startToken == token else { return }
             isRecording = true
             transcript = ""
             task = speechRecognizer.recognitionTask(with: request) { [weak self] result, error in
@@ -91,7 +105,10 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
                 let finished = result?.isFinal ?? false
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    if let recognized { self.transcript = recognized }
+                    // A result may arrive after Send already stopped the
+                    // intake. Never let that late transcript refill the
+                    // composer or restart its text.
+                    if let recognized, self.isRecording { self.transcript = recognized }
                     if failed && self.isRecording {
                         self.errorMessage = "没有听清，再点一下麦克风试试。"
                         self.stop()
@@ -107,6 +124,8 @@ final class LumiSpeechRecognizer: NSObject, ObservableObject {
     }
 
     func stop() {
+        startToken = nil
+        isStarting = false
         if hasTap, let engine = audioEngine {
             engine.inputNode.removeTap(onBus: 0)
             hasTap = false

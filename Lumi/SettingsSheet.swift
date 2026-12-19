@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 private struct PendingStateImport: Identifiable {
     let id = UUID()
-    let state: AppState
+    let backup: LumiBackupImport
 }
 
 struct SettingsSheet: View {
@@ -70,13 +70,13 @@ struct SettingsSheet: View {
         ) {
             Button("导入并替换", role: .destructive) {
                 if let pendingImport {
-                    store.applyImportedState(pendingImport.state)
+                    store.applyImportedState(pendingImport.backup)
                 }
                 pendingImport = nil
             }
             Button("取消", role: .cancel) { pendingImport = nil }
         } message: {
-            Text("会替换当前所有日子、待办、专注统计与设置，且无法撤销。当前状态会在本机保留一份回滚副本。锁屏密码、面容 ID、聊天记录与 API Key 不受影响。JSON 备份不包含本地照片文件，系统相册原图不会被删除。")
+            Text("会替换当前所有日子、待办、专注统计、设置、AI 对话与照片备注，且无法撤销。当前状态会在本机保留一份回滚副本。备份中的本机照片副本会恢复；找不到对应系统照片的照片备注会自动跳过。锁屏密码、面容 ID、API Key 与系统相册原图不受影响。")
         }
     }
 
@@ -87,8 +87,9 @@ struct SettingsSheet: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-               size > 20 * 1024 * 1024 {
-                store.showToast("备份文件超过 20 MB，无法作为拾光备份读取。", symbol: "exclamationmark.triangle.fill", error: true)
+               size > LumiBackupPackage.maximumFileBytes {
+                let megabytes = LumiBackupPackage.maximumFileBytes / (1024 * 1024)
+                store.showToast(L10nFormat("备份文件超过 %lld MB，无法作为拾光备份读取。", megabytes), symbol: "exclamationmark.triangle.fill", error: true)
                 return
             }
             guard let data = try? Data(contentsOf: url) else {
@@ -99,7 +100,7 @@ struct SettingsSheet: View {
                 store.showToast("这个文件不是拾光导出的有效备份。", symbol: "exclamationmark.triangle.fill", error: true)
                 return
             }
-            pendingImport = PendingStateImport(state: imported)
+            pendingImport = PendingStateImport(backup: imported)
         case .failure:
             store.showToast("没能打开备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
         }
@@ -395,7 +396,7 @@ struct SettingsSheet: View {
     private var dataCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionLabel("数据与 iCloud 备份", symbol: "externaldrive.fill")
-            Text("默认只保存在本机。点「导出 / iCloud 备份」，在系统分享面板选「存储到文件」→「iCloud Drive」，就能把备份存进你的 Apple ID 云端；换机后用「导入备份」从 iCloud Drive 取回。拾光不会索要你的 Apple ID 密码。")
+            Text("默认只保存在本机。点「导出完整数据包」，在系统分享面板选「存储到文件」→「iCloud Drive」，就能把完整备份存进你的 Apple ID 云端；换机后用「导入备份」从 iCloud Drive 取回。拾光不会索要你的 Apple ID 密码。")
                 .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
@@ -408,7 +409,7 @@ struct SettingsSheet: View {
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "square.and.arrow.up")
-                    Text("导出 / iCloud 备份")
+                    Text("导出完整数据包")
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(LumiTheme.font(size: 11, weight: .semibold))
@@ -439,7 +440,7 @@ struct SettingsSheet: View {
                 .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.72)))
             }
             .buttonStyle(LumiPressStyle(scale: 0.985))
-            Text("JSON 备份包含日子、日记文字、待办、照片备注、专注统计与设置；不会打包本地照片文件，照片日记中的系统相册引用也需要在目标设备上重新关联。")
+            Text("完整数据包包含：全部日子与日记、待办、专注记录、照片备注、设置、AI 对话，以及拾光保存在本机的照片副本。系统相册的原图不会打包；导入时如果找不到某条照片备注对应的系统照片，会自动跳过那条备注。锁屏密码、面容 ID 和 DeepSeek API Key 不包含在备份里。")
                 .font(LumiTheme.font(size: 10.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
@@ -555,7 +556,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v1.5.32 · 为 iOS 18 打造")
+            Text("v1.5.33 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

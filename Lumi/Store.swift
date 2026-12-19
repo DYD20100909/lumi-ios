@@ -206,13 +206,77 @@ final class LumiStore: ObservableObject {
         rescheduleEventNotifications()
     }
 
-    /// Decodes a JSON export made by Settings → Export backup. The actual
-    /// replacement happens only after the view's explicit confirmation.
-    func decodeBackup(_ data: Data) -> AppState? {
-        guard data.count <= 20 * 1024 * 1024,
-              let imported = try? JSONDecoder().decode(AppState.self, from: data),
-              Self.isValidImportedState(imported) else { return nil }
-        return imported
+    /// Decodes either the 1.5.33 full package (state + local photos + AI chat)
+    /// or a legacy raw-AppState JSON. The actual replacement happens only
+    /// after the view's explicit confirmation.
+    func decodeBackup(_ data: Data) -> LumiBackupImport? {
+        guard data.count <= LumiBackupPackage.maximumFileBytes else { return nil }
+        var importedState: AppState
+        var photos: [String: Data] = [:]
+        var ai: LumiBackupAISidecar?
+        if let package = try? JSONDecoder().decode(LumiBackupPackage.self, from: data) {
+            guard package.format == LumiBackupPackage.formatName,
+                  package.version == LumiBackupPackage.currentVersion,
+                  package.photos.count <= 2_000,
+                  package.photos.values.allSatisfy({ !$0.isEmpty && $0.count <= LumiBackupPackage.maximumPhotoBytes }) else { return nil }
+            let totalPhotoBytes = package.photos.values.reduce(0) { $0 + $1.count }
+            guard totalPhotoBytes <= LumiBackupPackage.maximumFileBytes,
+                  package.photos.keys.allSatisfy({ LumiPhotoStore.isSafeFileName($0) }) else { return nil }
+            importedState = package.state
+            photos = package.photos
+            ai = package.ai
+        } else if let legacy = try? JSONDecoder().decode(AppState.self, from: data) {
+            importedState = legacy
+        } else {
+            return nil
+        }
+        guard Self.isValidImportedState(importedState) else { return nil }
+        if let messages = ai?.messages, messages.count > 500 { return nil }
+        var skippedPhotoNotes = 0
+        Self.removeUnavailableSystemPhotos(from: &importedState, skippedPhotoNotes: &skippedPhotoNotes)
+        return LumiBackupImport(
+            state: importedState,
+            photos: photos,
+            ai: ai,
+            skippedPhotoNotes: skippedPhotoNotes
+        )
+    }
+
+    /// A system Photos asset identifier is only meaningful on a library that
+    /// still contains that asset. On a new phone (or after a photo was
+    /// deleted) silently drop those orphaned notes instead of restoring
+    /// invisible entries. A diary entry with prose keeps its text: only its
+    /// dangling photo attachment is detached.
+    private static func removeUnavailableSystemPhotos(from state: inout AppState, skippedPhotoNotes: inout Int) {
+        var identifiers = Set((state.photoNotes ?? [:]).keys)
+        for event in state.events {
+            for entry in event.entries ?? [] {
+                if let assetID = entry.photoAssetID { identifiers.insert(assetID) }
+            }
+        }
+        guard !identifiers.isEmpty else { return }
+        let existing = LumiPhotoLibrary.existingAssetIDs(Array(identifiers))
+        if let notes = state.photoNotes {
+            let kept = notes.filter { existing.contains($0.key) }
+            skippedPhotoNotes += notes.count - kept.count
+            state.photoNotes = kept.isEmpty ? nil : kept
+        }
+        for index in state.events.indices {
+            guard var entries = state.events[index].entries, !entries.isEmpty else { continue }
+            var changed = false
+            for entryIndex in entries.indices {
+                if let assetID = entries[entryIndex].photoAssetID, !existing.contains(assetID) {
+                    entries[entryIndex].photoAssetID = nil
+                    changed = true
+                }
+            }
+            guard changed else { continue }
+            entries.removeAll { entry in
+                entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    && entry.photoAssetID == nil && entry.photoFileName == nil
+            }
+            state.events[index].entries = entries.isEmpty ? nil : entries
+        }
     }
 
     /// Reject a syntactically valid but nonsensical backup before it can reach
@@ -277,16 +341,53 @@ final class LumiStore: ObservableObject {
     }
 
     /// Replace the current data with a confirmed backup. A rollback copy of
-    /// the state before import is kept beside state.json. Passcode, Face ID,
-    /// API key and chat history live outside AppState and are not affected.
-    func applyImportedState(_ imported: AppState) {
+    /// the state before import is kept beside state.json. Passcode, Face ID
+    /// and the DeepSeek API key stay on this device and are never imported.
+    func applyImportedState(_ imported: LumiBackupImport) {
         if let current = try? JSONEncoder().encode(state) {
             try? current.write(to: preImportURL, options: [.atomic, .completeFileProtection])
         }
-        state = Self.preparedState(imported, forceRebase: true)
+        for (name, data) in imported.photos {
+            guard LumiPhotoStore.writeImported(named: name, data: data) else {
+                showToast("导入备份时照片没有写入成功，当前数据没有改变。", symbol: "exclamationmark.triangle.fill", error: true)
+                return
+            }
+        }
+        state = Self.preparedState(imported.state, forceRebase: true)
         tab = .today
+        if let ai = imported.ai {
+            if let messages = ai.messages {
+                aiMessages = Array(messages.suffix(60))
+                persistAIHistory()
+            }
+            if let raw = ai.mode, let mode = LumiAIEngine(rawValue: raw) {
+                let allowed: LumiAIEngine = (mode == .deepSeek && !aiKeyConfigured) ? .local : mode
+                aiMode = allowed
+                UserDefaults.standard.set(allowed.rawValue, forKey: "LumiAIModeV1")
+            }
+            if let enabled = ai.shareEvents {
+                aiShareEvents = enabled
+                UserDefaults.standard.set(enabled, forKey: "LumiAIShareEventsV1")
+            }
+            if let enabled = ai.shareTodos {
+                aiShareTodos = enabled
+                UserDefaults.standard.set(enabled, forKey: "LumiAIShareTodosV1")
+            }
+            if let enabled = ai.sharePhotoNotes {
+                aiSharePhotoNotes = enabled
+                UserDefaults.standard.set(enabled, forKey: "LumiAISharePhotoNotesV1")
+            }
+            if let enabled = ai.shareSettings {
+                aiShareSettings = enabled
+                UserDefaults.standard.set(enabled, forKey: "LumiAIShareSettingsV1")
+            }
+        }
         rescheduleEventNotifications()
-        showToast("已从备份恢复。导入前的状态已留在本机作为回滚副本。", symbol: "arrow.down.doc.fill")
+        if imported.skippedPhotoNotes > 0 {
+            showToast(L10nFormat("已从备份恢复，并跳过了 %lld 条找不到对应照片的照片备注。", imported.skippedPhotoNotes), symbol: "arrow.down.doc.fill")
+        } else {
+            showToast("已从备份恢复。导入前的状态已留在本机作为回滚副本。", symbol: "arrow.down.doc.fill")
+        }
     }
 
     /// Writing the complete AppState, widget snapshot and widget timeline is
@@ -1851,12 +1952,30 @@ final class LumiStore: ObservableObject {
         let formatter = DateFormatter()
         formatter.calendar = LumiLogic.calendar
         formatter.dateFormat = "yyyy-MM-dd"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lumi-backup-\(formatter.string(from: Date())).json")
-        // Compact encoding: the previous pretty-printed + sorted output was
-        // needlessly expensive for a temporary file that is only read by the
-        // importer (and it used to run on every Settings body evaluation).
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lumi-full-backup-\(formatter.string(from: Date())).json")
+        // One self-contained JSON package: full AppState (days, diary, to-dos,
+        // focus stats, settings, photo notes, widget choices…), every local
+        // photo copy, AI chat history and AI sharing preferences. Credentials
+        // (passcode, Face ID, DeepSeek API key) deliberately stay on-device.
+        let sidecar = LumiBackupAISidecar(
+            messages: aiMessages,
+            mode: aiMode.rawValue,
+            shareEvents: aiShareEvents,
+            shareTodos: aiShareTodos,
+            sharePhotoNotes: aiSharePhotoNotes,
+            shareSettings: aiShareSettings
+        )
+        let package = LumiBackupPackage(
+            format: LumiBackupPackage.formatName,
+            version: LumiBackupPackage.currentVersion,
+            exportedAt: Date(),
+            appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+            state: state,
+            photos: LumiPhotoStore.allPhotos(),
+            ai: sidecar
+        )
         let encoder = JSONEncoder()
-        guard let data = try? encoder.encode(state) else { return nil }
+        guard let data = try? encoder.encode(package) else { return nil }
         do {
             try data.write(to: url, options: .atomic)
             return url

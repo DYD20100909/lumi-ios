@@ -37,7 +37,11 @@ struct RootView: View {
                                 .opacity(store.tab == tab ? 1 : 0)
                                 .allowsHitTesting(store.tab == tab)
                                 .accessibilityHidden(store.tab != tab)
-                                .environment(\.lumiTabActive, store.tab == tab)
+                                // Keep ambient loops (the analog clock, live dot)
+                                // paused behind the launch splash. They start on
+                                // the same frame the splash cross-fades away, so
+                                // launch does not compete with a 60 fps Canvas.
+                                .environment(\.lumiTabActive, store.tab == tab && !showSplash)
                                 .environmentObject(store.tab == tab ? store.clock : inactiveClock)
                                 .zIndex(store.tab == tab ? 1 : 0)
                         }
@@ -395,6 +399,7 @@ struct AIChatSheet: View {
     @State private var pendingSendImage: UIImage?
     @State private var pendingSendClearComposer = false
     @State private var draftNotice: String?
+    @State private var speechDraftActive = false
 
     private var suggestions: [String] {
         if store.aiMode == .local {
@@ -930,9 +935,10 @@ struct AIChatSheet: View {
                 Task { await preparePhoto() }
             }
             .onChange(of: speech.transcript) { _, value in
-                if speech.isRecording || !value.isEmpty {
-                    draft = speechBase.isEmpty ? value : speechBase + value
-                }
+                // Only an active dictation session may write to the composer.
+                // Late recognition callbacks after Send must not refill it.
+                guard speechDraftActive else { return }
+                draft = speechBase.isEmpty ? value : speechBase + value
             }
             .onChange(of: draft) { _, value in
                 if value.count > 4000 {
@@ -958,6 +964,7 @@ struct AIChatSheet: View {
             draftNotice = "消息最多 4000 字，请缩短后再发送。"
             return
         }
+        stopDictationForSend()
         if store.aiMode == .deepSeek, !aiDataConsent {
             // The first network request must not happen until the person has
             // seen the category switches and the context preview.
@@ -971,6 +978,7 @@ struct AIChatSheet: View {
     }
 
     private func beginSend(text: String, image: UIImage?, clearComposer: Bool) {
+        stopDictationForSend()
         if clearComposer {
             draft = ""
             attachedImage = nil
@@ -982,6 +990,18 @@ struct AIChatSheet: View {
         inputFocused = false
         sendTask?.cancel()
         sendTask = Task { await store.sendAIMessage(text, attachmentImage: image) }
+    }
+
+    /// Sending a message ends dictation immediately. Otherwise the recorder
+    /// keeps listening, and a late partial/final transcript arrives after the
+    /// composer was cleared and writes the just-sent text back into it.
+    private func stopDictationForSend() {
+        if speech.isRecording || speech.isStarting {
+            speech.stop()
+        }
+        speechBase = ""
+        speechDraftActive = false
+        speech.transcript = ""
     }
 
     private func cancelSending() {
@@ -996,6 +1016,7 @@ struct AIChatSheet: View {
             speechBase = draft
             speech.transcript = ""
             inputFocused = false
+            speechDraftActive = true
             speech.toggle(locale: store.language)
         }
     }
