@@ -40,7 +40,7 @@ struct SettingsSheet: View {
             Button("取消", role: .cancel) {}
             Button("重置", role: .destructive) { store.resetAll() }
         } message: {
-            Text("所有日子、专注记录与设置都会回到初始状态，且无法撤销。")
+            Text("所有日子、待办、专注记录与设置都会回到初始状态，且无法撤销。")
         }
         .sheet(item: $exportShare) { item in
             LumiExportActivityView(url: item.url)
@@ -337,7 +337,7 @@ struct SettingsSheet: View {
     private var dataCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             sectionLabel("数据与备份", symbol: "externaldrive.fill")
-            Text("你的日子、专注记录和设置只保存在这台 iPhone 上。导出一份备份，可以把这段拾光好好留住。")
+            Text("你的日子、待办、专注记录和设置只保存在这台 iPhone 上。导出一份备份，可以把这段拾光好好留住。")
                 .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)

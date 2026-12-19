@@ -835,7 +835,7 @@ struct PhotoNoteDetailView: View {
         .frame(maxWidth: .infinity)
         .frame(minHeight: 210, maxHeight: 460)
         .overlay(alignment: .topTrailing) {
-            if let image {
+            if image != nil {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.white)

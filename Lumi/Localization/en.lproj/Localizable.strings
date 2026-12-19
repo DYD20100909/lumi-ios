@@ -372,7 +372,7 @@
 "没能读取这张照片，请换一张再试。" = "Couldn't read this photo. Try another one.";
 "重置所有数据？" = "Reset All Data?";
 "重置" = "Reset";
-"所有日子、专注记录与设置都会回到初始状态，且无法撤销。" = "All days, focus history, and settings will return to their original state. This can't be undone.";
+"所有日子、待办、专注记录与设置都会回到初始状态，且无法撤销。" = "All days, to-dos, focus history, and settings will return to their original state. This can't be undone.";
 "跟随系统会在浅色与深色之间自动切换；也可以随时固定一种喜欢的模样。" = "Follow System switches between light and dark automatically. You can also pick and keep your favorite look anytime.";
 "强调色" = "Accent Color";
 "调色盘 · 自定义颜色" = "Color Palette · Custom Color";
@@ -401,7 +401,7 @@
 "专注结束提醒；倒数日和纪念日在 7 / 3 / 1 天前及当天早上 9 点提醒。" = "Focus completion alerts, plus reminders for countdowns and anniversaries at 7 / 3 / 1 days before and at 9 AM on the day.";
 "通知的铃声使用系统提醒声音；上面的铃声用于应用内完成提示。首次开启时系统会询问是否允许通知。" = "Notifications use the system alert sound; the sound above plays in-app when a session ends. The first time you turn this on, the system will ask for notification permission.";
 "数据与备份" = "Data & Backup";
-"你的日子、专注记录和设置只保存在这台 iPhone 上。导出一份备份，可以把这段拾光好好留住。" = "Your days, focus history, and settings are kept only on this iPhone. Export a backup to keep your time with Lumi safe.";
+"你的日子、待办、专注记录和设置只保存在这台 iPhone 上。导出一份备份，可以把这段拾光好好留住。" = "Your days, to-dos, focus history, and settings are kept only on this iPhone. Export a backup to keep your time with Lumi safe.";
 "导出备份" = "Export Backup";
 "重置所有数据" = "Reset All Data";
 "翻翻日子里留下的照片" = "Browse the photos saved with your days";

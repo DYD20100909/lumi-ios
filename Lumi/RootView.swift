@@ -28,7 +28,7 @@ struct RootView: View {
                 TopBar(showSettings: $showSettings)
                 ZStack(alignment: .top) {
                     ForEach(LumiTab.allCases) { tab in
-                        if visitedTabs.contains(tab) {
+                        if tab == store.tab || visitedTabs.contains(tab) {
                             tabContent(tab)
                                 .opacity(store.tab == tab ? 1 : 0)
                                 .allowsHitTesting(store.tab == tab)
@@ -430,6 +430,9 @@ struct AIChatSheet: View {
             }
         }
         .onDisappear {
+            if store.aiMode == .deepSeek, !store.aiKeyConfigured {
+                store.setAIMode(.local)
+            }
             store.cancelAIPendingApproval()
         }
     }
@@ -688,7 +691,7 @@ struct AIChatSheet: View {
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 16)
-                } else if let attachedImage, let attachedSummary {
+                } else if let attachedImage {
                     HStack(spacing: 10) {
                         Image(uiImage: attachedImage)
                             .resizable()

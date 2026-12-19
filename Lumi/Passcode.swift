@@ -89,7 +89,7 @@ enum LumiPasscodeStore {
         let digest = digest(raw, salt: salt)
         let record = Record(salt: salt, hash: digest, kind: kind.rawValue)
         guard let data = try? JSONEncoder().encode(record) else { return false }
-        deleteItem()
+        _ = deleteItem()
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword as String,
             kSecAttrService as String: service,
