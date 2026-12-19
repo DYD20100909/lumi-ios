@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>1.5.22</string>" in plist and "<string>36</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "1.5.22"' in project and 'CURRENT_PROJECT_VERSION: "36"' in project, "project.yml version/build is final")
-check("<string>1.5.22</string>" in widget_plist and "<string>36</string>" in widget_plist, "widget version/build matches app")
+check("<string>1.5.23</string>" in plist and "<string>37</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "1.5.23"' in project and 'CURRENT_PROJECT_VERSION: "37"' in project, "project.yml version/build is final")
+check("<string>1.5.23</string>" in widget_plist and "<string>37</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v1.5.22" in all_swift, "about page displays final version")
+check("v1.5.23" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -279,10 +279,12 @@ check("private var lockEmblem" in all_swift and "private var errorSlot" in all_s
 check("static let editorials: [String]" in all_swift and "static func editorial(at date: Date" in all_swift and "struct LumiEditorialBanner" in all_swift and "LumiEditorialBanner(shift:" in all_swift, "the Xiaohongshu feed has a curated editorial encouragement card")
 check("func setDuration(_ kind: DurationAdjustment, to value: Int)" in all_swift and "durationPresets(for:" in all_swift and "return [15, 25, 45, 60, 90, 120]" in all_swift and "store.setDuration(kind, to: choice)" in all_swift, "Focus durations have one-tap long presets")
 check("var startDate: Date? = nil" in widget_swift and "func elapsedDays(at date: Date) -> Int?" in widget_swift and "anniversaryDays" in widget_swift and "startDate: event.date" in all_swift, "widget anniversary days use the saved start date instead of next-anniversary countdown")
+check("private var isElapsedAnniversary: Bool" in all_swift and "case .anniversary: return L10n(\"已经\")" in all_swift and "isElapsedAnniversary ? moment.elapsedDays : moment.days" in all_swift and "return L10n(\"一起走过的日子\")" in all_swift, "the Today hero and list show elapsed days for anniversaries while keeping the next anniversary as secondary copy")
+check("return elapsed >= 0 ? elapsed : nil" in widget_swift and "daysToNextAnniversary(at date: Date)" in widget_swift and "已经走过 \\(elapsed) 天" in widget_swift, "widget anniversary numbers use elapsed calendar days and a real next-anniversary count")
 check("if event.kind == .countdown && moment.state == .passed { return nil }" not in (APP / "Store.swift").read_text(encoding="utf-8"), "widget snapshot keeps passed countdowns so a pinned widget never loses its event")
 check("defaults.synchronize()" in widget_swift and "static var isSharedContainerAvailable: Bool" in widget_swift and "func refreshWidgets()" in all_swift and "widgetSyncStatus" in all_swift, "widget writes are flushed and the app reports the real shared-container status")
 check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
-check("Designed & developed by Daniel." in all_swift and "v1.5.22" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v1.5.23" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 

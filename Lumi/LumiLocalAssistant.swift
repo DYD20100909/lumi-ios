@@ -220,7 +220,7 @@ enum LumiLocalAssistant {
         case .anniversaryToday:
             return L10n("今天就是纪念日")
         case .anniversary:
-            return L10nFormat("已经相伴 %lld 天 · 距离下一次纪念日 %lld 天", moment.elapsedDays + 1, moment.days)
+            return L10nFormat("已经相伴 %lld 天 · 距离下一次纪念日 %lld 天", moment.elapsedDays, moment.days)
         case .anniversaryNotStarted:
             return L10nFormat("还有 %lld 天开始", moment.days)
         }

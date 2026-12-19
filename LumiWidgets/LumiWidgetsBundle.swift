@@ -29,7 +29,6 @@ struct LumiWidgetStrings {
     var dayUnit: String { pick("天", "天", "days") }
     var remainingLead: String { pick("还有", "還有", "to go") }
     var passedLead: String { pick("已过", "已過", "ago") }
-    var togetherLead: String { pick("相伴", "相伴", "together") }
     var noEvents: String { pick("先拾光里记下一个日子", "先拾光裡記下一個日子", "Add a day in Lumi first") }
     var focus: String { pick("专注", "專注", "Focus") }
     var rest: String { pick("休息", "休息", "Break") }
@@ -78,14 +77,35 @@ extension LumiWidgetEvent {
         return calendar.dateComponents([.day], from: from, to: to).day ?? 0
     }
 
-    /// Completed calendar days since the original saved date. For a
-    /// first-day anniversary this is 0; the widget uses +1 for "第 N 天".
+    /// Completed calendar days since the original saved date. A first-day
+    /// anniversary is 0, matching the elapsed-day count shown in the app.
     func elapsedDays(at date: Date) -> Int? {
         guard isAnniversary, let startDate else { return nil }
         let calendar = Calendar.current
         let from = calendar.startOfDay(for: startDate)
         let to = calendar.startOfDay(for: date)
         return calendar.dateComponents([.day], from: from, to: to).day
+    }
+
+    /// Calendar days until the next yearly anniversary, with today as 0.
+    func daysToNextAnniversary(at date: Date) -> Int? {
+        guard isAnniversary, let startDate else { return nil }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: date)
+        let month = calendar.component(.month, from: startDate)
+        let day = calendar.component(.day, from: startDate)
+        let startYear = calendar.component(.year, from: today)
+        for year in startYear...(startYear + 2) {
+            let first = calendar.date(from: DateComponents(year: year, month: month, day: 1)) ?? startDate
+            let range = calendar.range(of: .day, in: .month, for: first)?.count ?? day
+            if let candidate = calendar.date(from: DateComponents(year: year, month: month, day: min(day, range))) {
+                let target = calendar.startOfDay(for: candidate)
+                if target >= today {
+                    return calendar.dateComponents([.day], from: today, to: target).day
+                }
+            }
+        }
+        return nil
     }
 
     var tint: Color {
@@ -110,9 +130,8 @@ extension LumiWidgetEvent {
             if elapsed < 0 {
                 return strings.pick("还有 \(abs(value)) 天开始", "還有 \(abs(value)) 天開始", "starts in \(abs(value)) days")
             }
-            let dayNumber = elapsed + 1
             if elapsed == 0 { return strings.pick("从今天开始记录", "從今天開始記錄", "day 1") }
-            return strings.pick("相伴第 \(dayNumber) 天", "相伴第 \(dayNumber) 天", "day \(dayNumber) together")
+            return strings.pick("已经走过 \(elapsed) 天", "已經走過 \(elapsed) 天", "\(elapsed) days together")
         }
         if value == 0 { return strings.today }
         if isAnniversary {
@@ -349,13 +368,13 @@ struct LumiCountdownWidgetView: View {
     private var days: Int { entry.event.days(from: entry.date) }
     private var anniversaryDays: Int? {
         guard let elapsed = entry.event.elapsedDays(at: entry.date) else { return nil }
-        return elapsed >= 0 ? elapsed + 1 : nil
+        return elapsed >= 0 ? elapsed : nil
     }
     private var countdownToday: Bool { !entry.event.isAnniversary && days == 0 }
     private var mainNumber: Int { anniversaryDays ?? abs(days) }
     private var leadText: String {
         if entry.event.isAnniversary {
-            return entry.strings.pick("相伴第", "相伴第", "day")
+            return entry.strings.pick("已经", "已經", "already")
         }
         if days > 0 { return entry.strings.pick("距离", "距離", "in") }
         if days < 0 { return entry.strings.pick("已过", "已過", "since") }
@@ -386,7 +405,7 @@ struct LumiCountdownWidgetView: View {
                             .font(.system(size: 25, weight: .bold, design: .rounded))
                             .minimumScaleFactor(0.65)
                             .lineLimit(1)
-                        Text(entry.event.isAnniversary ? entry.strings.togetherLead : (days > 0 ? entry.strings.remainingLead : entry.strings.passedLead))
+                        Text(entry.event.isAnniversary ? entry.strings.dayUnit : (days > 0 ? entry.strings.remainingLead : entry.strings.passedLead))
                             .font(.system(size: 8, weight: .semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
@@ -543,8 +562,10 @@ struct LumiCountdownWidgetView: View {
     private var statusDetail: String {
         if countdownToday { return entry.event.dateLine(entry.strings, at: entry.date) }
         if let anniversaryDays {
-            if days == 0 { return entry.strings.pick("今天就是周年纪念日", "今天就是週年紀念日", "anniversary today") }
-            return entry.strings.pick("相伴第 \(anniversaryDays) 天 · 距下次 \(max(0, days)) 天", "相伴第 \(anniversaryDays) 天 · 距下次 \(max(0, days)) 天", "day \(anniversaryDays) · \(max(0, days)) to next")
+            if days == 0 { return entry.strings.pick("从今天开始记录", "從今天開始記錄", "day 1") }
+            let next = max(0, entry.event.daysToNextAnniversary(at: entry.date) ?? 0)
+            if next == 0 { return entry.strings.pick("已经走过 \(anniversaryDays) 天 · 今天就是周年纪念日", "已經走過 \(anniversaryDays) 天 · 今天就是週年紀念日", "\(anniversaryDays) days together · anniversary today") }
+            return entry.strings.pick("已经走过 \(anniversaryDays) 天 · 距下次 \(next) 天", "已經走過 \(anniversaryDays) 天 · 距下次 \(next) 天", "\(anniversaryDays) days together · \(next) to next")
         }
         if days > 0 { return entry.strings.pick("距离那一天还有 \(days) 天", "距離那一天還有 \(days) 天", "\(days) days to go") }
         return entry.strings.pick("已经好好走过 \(abs(days)) 天", "已經好好走過 \(abs(days)) 天", "\(abs(days)) days since")

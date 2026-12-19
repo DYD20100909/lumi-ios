@@ -502,17 +502,26 @@ struct HeroCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(prefix)
                         .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
-                    Text("\(moment.days)")
+                    Text("\(displayDays)")
                         .font(LumiTheme.font(size: 88, weight: .bold, design: .rounded))
                         .tracking(-2)
                         .monospacedDigit()
-                        .contentTransition(.numericText(countsDown: true))
-                        .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: moment.days)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                        .contentTransition(.numericText(countsDown: !isElapsedAnniversary))
+                        .animation(reduceMotion ? nil : .smooth(duration: 0.36), value: displayDays)
                     Text("天")
                         .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
-                preciseRow
-                    .padding(.top, 7)
+                if isElapsedAnniversary {
+                    Text(nextAnniversaryLine)
+                        .font(LumiTheme.font(size: 12, weight: .medium))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .padding(.top, 5)
+                } else {
+                    preciseRow
+                        .padding(.top, 7)
+                }
             } else {
                 Text(prefix)
                     .font(LumiTheme.font(size: 52, weight: .bold, design: .rounded))
@@ -583,7 +592,7 @@ struct HeroCard: View {
             switch moment.state {
             case .anniversaryToday: return L10n("今天，值得好好纪念")
             case .anniversaryNotStarted: return L10n("一个尚未开始的故事")
-            default: return moment.years > 0 ? L10nFormat("下一场纪念 · %lld 周年", moment.years) : L10n("下一场纪念")
+            default: return L10n("一起走过的日子")
             }
         }
         return L10n(moment.state == .passed ? "已经抵达的日子" : "下一件值得期待的事")
@@ -593,17 +602,36 @@ struct HeroCard: View {
         switch moment.state {
         case .passed: return L10n(moment.days > 0 ? "已过" : "已抵达")
         case .anniversaryToday: return L10n("今天")
+        case .anniversary: return L10n("已经")
         default: return L10n(moment.days > 0 ? "还有" : "就在眼前")
         }
     }
 
+    private var isElapsedAnniversary: Bool {
+        event.kind == .anniversary && moment.state == .anniversary
+    }
+
+    private var displayDays: Int {
+        isElapsedAnniversary ? moment.elapsedDays : moment.days
+    }
+
+    private var nextAnniversaryLine: String {
+        if moment.years > 0 {
+            return L10nFormat("距离 %lld 周年，还有 %lld 天", moment.years, moment.days)
+        }
+        return L10nFormat("距离第一个纪念日，还有 %lld 天", moment.days)
+    }
+
     private var showsNumber: Bool {
-        moment.state != .anniversaryToday && (moment.days > 0 || moment.state == .passed)
+        if isElapsedAnniversary { return true }
+        return moment.state != .anniversaryToday && (moment.days > 0 || moment.state == .passed)
     }
 
     private var dateText: String {
-        if moment.state == .anniversaryToday {
-            return L10nFormat("始于 %@", LumiLogic.cnDate(event.date, includeYear: true))
+        if event.kind == .anniversary {
+            let start = LumiLogic.cnDate(event.date, includeYear: true, includeWeekday: true)
+            if moment.state == .anniversaryNotStarted { return start }
+            return L10nFormat("始于 %@", start)
         }
         return LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: true)
     }
@@ -1165,6 +1193,9 @@ struct DaysCompactCard: View {
         let right: String = {
             if moment.state == .anniversaryToday { return L10n("今天") }
             if moment.state == .passed { return moment.days > 0 ? L10nFormat("已过 %lld 天", moment.days) : L10n("已抵达") }
+            if event.kind == .anniversary && moment.state == .anniversary {
+                return L10nFormat("已经走过 %lld 天", max(0, moment.elapsedDays))
+            }
             if moment.days > 0 { return L10nFormat("还有 %lld 天", moment.days) }
             return L10n("就在今天")
         }()
@@ -1179,7 +1210,7 @@ struct DaysCompactCard: View {
                     .font(LumiTheme.font(size: 14, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(event.kind == .countdown ? LumiLogic.cnDate(event.date) : L10nFormat("已经走过 %lld 天", max(0, moment.elapsedDays)))
+                Text(rowSubtitle(event, moment))
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
@@ -1194,6 +1225,12 @@ struct DaysCompactCard: View {
         }
         .padding(.vertical, 6)
         .contentShape(Rectangle())
+    }
+
+    private func rowSubtitle(_ event: DayEvent, _ moment: Moment) -> String {
+        if event.kind == .countdown { return LumiLogic.cnDate(event.date) }
+        let start = LumiLogic.cnDate(event.date, includeYear: true, includeWeekday: true)
+        return moment.state == .anniversaryNotStarted ? start : L10nFormat("始于 %@", start)
     }
 }
 
