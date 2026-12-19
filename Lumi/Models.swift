@@ -174,6 +174,7 @@ struct LumiSettings: Codable, Equatable {
     var haptics: Bool = true
     var appearance: LumiAppearance = .system
     var hotEnabled: Bool = false
+    var accentHex: String? = nil
 }
 
 struct OnlineQuote: Codable, Equatable {

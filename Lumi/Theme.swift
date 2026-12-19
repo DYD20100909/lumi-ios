@@ -5,9 +5,46 @@ import AudioToolbox
 // MARK: - Palette
 
 enum LumiTheme {
-    static let accent = Color(red: 0.86, green: 0.39, blue: 0.51)
-    static let accentWarm = Color(red: 0.94, green: 0.62, blue: 0.45)
-    static let accentViolet = Color(red: 0.63, green: 0.53, blue: 0.86)
+    static let accentDefaultsKey = "LumiAccentHex"
+    static let defaultAccentHex = "#DB6382"
+
+    static func parseHex(_ hex: String) -> (r: Double, g: Double, b: Double)? {
+        let cleaned = hex.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard cleaned.count == 6, let number = Int(cleaned, radix: 16) else { return nil }
+        return (
+            Double((number >> 16) & 0xFF) / 255.0,
+            Double((number >> 8) & 0xFF) / 255.0,
+            Double(number & 0xFF) / 255.0
+        )
+    }
+
+    static func setAccentHex(_ hex: String) {
+        let value = hex.isEmpty ? defaultAccentHex : hex
+        UserDefaults.standard.set(value, forKey: accentDefaultsKey)
+    }
+
+    static var accentHex: String {
+        UserDefaults.standard.string(forKey: accentDefaultsKey) ?? defaultAccentHex
+    }
+
+    private static var accentRGB: (r: Double, g: Double, b: Double) {
+        parseHex(accentHex) ?? (0.86, 0.39, 0.51)
+    }
+
+    static var accent: Color {
+        let value = accentRGB
+        return Color(red: value.r, green: value.g, blue: value.b)
+    }
+
+    static var accentWarm: Color {
+        let value = accentRGB
+        return Color(red: min(1, value.r * 0.58 + 0.39), green: min(1, value.g * 0.58 + 0.36), blue: min(1, value.b * 0.58 + 0.36))
+    }
+
+    static var accentViolet: Color {
+        let value = accentRGB
+        return Color(red: min(1, value.r * 0.67 + 0.19), green: min(1, value.g * 0.70 + 0.16), blue: min(1, value.b * 0.67 + 0.25))
+    }
 
     static let background = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
@@ -127,6 +164,23 @@ extension View {
     }
 }
 
+extension Color {
+    init?(hex: String) {
+        guard let value = LumiTheme.parseHex(hex) else { return nil }
+        self.init(red: value.r, green: value.g, blue: value.b)
+    }
+
+    func hexString() -> String {
+        let uiColor = UIColor(self)
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard uiColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else { return LumiTheme.defaultAccentHex }
+        return String(format: "#%02X%02X%02X", Int(round(red * 255)), Int(round(green * 255)), Int(round(blue * 255)))
+    }
+}
+
 // MARK: - Button styles
 
 struct LumiPressStyle: ButtonStyle {
@@ -154,7 +208,7 @@ struct LumiPrimaryButtonStyle: ButtonStyle {
                 Capsule(style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [LumiTheme.accent, Color(red: 0.92, green: 0.52, blue: 0.45)],
+                            colors: [LumiTheme.accent, LumiTheme.accentWarm],
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     )

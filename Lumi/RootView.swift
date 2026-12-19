@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var tabNamespace
     @State private var showSettings = false
+    @State private var showSplash = true
 
     var body: some View {
         ZStack {
@@ -47,6 +48,24 @@ struct RootView: View {
                     .zIndex(20)
                     .allowsHitTesting(false)
             }
+
+            if showSplash {
+                ZStack {
+                    LumiTheme.background.ignoresSafeArea()
+                    VStack(spacing: 14) {
+                        BrandTile(size: 78)
+                        Text("拾光 Lumi")
+                            .font(.system(size: 25, weight: .bold, design: .rounded))
+                            .foregroundStyle(.primary)
+                        Text("把日子，过成闪闪发光的纪念。")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                }
+                .transition(.opacity)
+                .zIndex(40)
+                .accessibilityHidden(true)
+            }
         }
         .preferredColorScheme(store.state.settings.appearance.colorScheme)
         .tint(LumiTheme.accent)
@@ -58,6 +77,12 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             store.tick()
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 280_000_000)
+            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.28)) {
+                showSplash = false
+            }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.18) : .snappy(duration: 0.32, extraBounce: 0.02), value: store.toast)
     }

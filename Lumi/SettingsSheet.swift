@@ -59,8 +59,61 @@ struct SettingsSheet: View {
                 .font(.system(size: 11.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
+            Divider().overlay(LumiTheme.stroke)
+            Text("强调色")
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .tracking(0.6)
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            HStack(spacing: 6) {
+                ForEach(Array(accentPresets.enumerated()), id: \.offset) { _, preset in
+                    let selected = (store.state.settings.accentHex ?? LumiTheme.defaultAccentHex).uppercased() == preset.hex
+                    Button {
+                        store.setAccentColor(preset.hex)
+                    } label: {
+                        ZStack {
+                            Circle()
+                                .fill(Color(hex: preset.hex) ?? LumiTheme.accent)
+                                .frame(width: 30, height: 30)
+                            if selected {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .shadow(color: .black.opacity(0.25), radius: 2)
+                            }
+                        }
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(LumiTheme.raised.opacity(0.7)))
+                        .overlay(Circle().strokeBorder(selected ? presetColor(preset.hex) : Color.clear, lineWidth: 2))
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.88))
+                    .accessibilityLabel("强调色：\(preset.name)\(selected ? "，已选中" : "")")
+                }
+            }
+            ColorPicker(
+                "调色盘 · 自定义颜色",
+                selection: Binding(
+                    get: { Color(hex: store.state.settings.accentHex ?? LumiTheme.defaultAccentHex) ?? LumiTheme.accent },
+                    set: { store.setAccentColor($0.hexString()) }
+                ),
+                supportsOpacity: false
+            )
+            .font(.system(size: 13, weight: .medium))
+            .tint(LumiTheme.accent)
+            Text("底色会跟随浅色 / 深色自动适配；你选的颜色会用在按钮、进度环、专注光和今日热点上。")
+                .font(.system(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .lumiCard(corner: 24, padding: 18)
+    }
+
+    private let accentPresets: [(name: String, hex: String)] = [
+        ("蔷薇", "#DB6382"), ("薄荷", "#3DA88A"), ("海盐", "#4D86D9"),
+        ("紫藤", "#8B6FD6"), ("琥珀", "#D58A2E"), ("石墨", "#6E7A89"),
+    ]
+
+    private func presetColor(_ hex: String) -> Color {
+        Color(hex: hex) ?? LumiTheme.accent
     }
 
     private var feedbackCard: some View {
@@ -168,7 +221,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.2.0 · 为 iOS 18 打造")
+                    Text("v1.3.0 · 为 iOS 18 打造")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

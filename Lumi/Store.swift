@@ -14,6 +14,7 @@ enum LumiToggle {
 final class LumiStore: ObservableObject {
     @Published var state: AppState {
         didSet {
+            LumiTheme.setAccentHex(state.settings.accentHex ?? "")
             if !isLoading { save() }
         }
     }
@@ -49,6 +50,7 @@ final class LumiStore: ObservableObject {
             state = LumiLogic.sampleState()
             save()
         }
+        LumiTheme.setAccentHex(state.settings.accentHex ?? "")
         startClock()
     }
 
@@ -106,6 +108,13 @@ final class LumiStore: ObservableObject {
 
     func setAppearance(_ appearance: LumiAppearance) {
         state.settings.appearance = appearance
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func setAccentColor(_ hex: String?) {
+        let normalized = hex.flatMap { LumiTheme.parseHex($0) == nil ? nil : $0.uppercased() }
+        LumiTheme.setAccentHex(normalized ?? "")
+        state.settings.accentHex = normalized
         if state.settings.haptics { LumiFeedback.selection() }
     }
 
