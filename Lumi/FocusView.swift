@@ -19,6 +19,7 @@ struct FocusView: View {
             .padding(.top, 4)
             .padding(.bottom, 118)
         }
+        .lumiScrollMemory("focus")
         .scrollDismissesKeyboard(.interactively)
         .lumiScrollClock()
     }

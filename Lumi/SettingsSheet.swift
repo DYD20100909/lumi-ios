@@ -444,7 +444,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.11 · 为 iOS 18 打造")
+                    Text("v1.5.12 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -783,6 +783,7 @@ struct EventLibraryView: View {
 struct ToolsListView: View {
     @EnvironmentObject private var store: LumiStore
     var showsHeading = true
+    var scrollKey: String? = nil
 
     var body: some View {
         ScrollView {
@@ -813,6 +814,7 @@ struct ToolsListView: View {
             .padding(20)
             .padding(.bottom, 96)
         }
+        .lumiScrollMemory(scrollKey)
         .background(LumiTheme.background.ignoresSafeArea())
     }
 
@@ -843,7 +845,7 @@ struct ToolsListView: View {
 struct ToolsTabView: View {
     var body: some View {
         NavigationStack {
-            ToolsListView(showsHeading: false)
+            ToolsListView(showsHeading: false, scrollKey: "tools")
                 .navigationTitle("小工具")
                 .navigationBarTitleDisplayMode(.inline)
         }

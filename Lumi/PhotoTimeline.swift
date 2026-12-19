@@ -313,6 +313,7 @@ struct PhotoTimelineView: View {
     @State private var selectedCalendarDay: TimelineCalendarDaySelection?
     @State private var filter: TimelineFilter = .all
     @State private var viewMode: TimelineViewMode = .timeline
+    @State private var didLoadTimeline = false
     var isSheetRoot = false
     var asTab = false
 
@@ -362,6 +363,7 @@ struct PhotoTimelineView: View {
             .padding(.top, 12)
             .padding(.bottom, asTab ? 118 : 34)
         }
+        .lumiScrollMemory(asTab ? "timeline" : nil, ready: didLoadTimeline)
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle(asTab ? L10n("时间轴") : L10n("照片时间轴"))
         .navigationBarTitleDisplayMode(.inline)
@@ -375,10 +377,12 @@ struct PhotoTimelineView: View {
         .task {
             await model.refresh()
             model.rebuild(from: store.state)
+            didLoadTimeline = true
         }
         .refreshable {
             await model.refresh()
             model.rebuild(from: store.state)
+            didLoadTimeline = true
         }
         .onChange(of: store.state) { _, newState in
             model.rebuild(from: newState)
@@ -594,6 +598,7 @@ struct PhotoTimelineView: View {
                 Task {
                     await model.refresh()
                     model.rebuild(from: store.state)
+                    didLoadTimeline = true
                 }
             }
             .font(LumiTheme.font(size: 12, weight: .semibold))

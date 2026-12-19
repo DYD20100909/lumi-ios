@@ -4,6 +4,7 @@ import UIKit
 
 struct RootView: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var scrollMemory: LumiScrollMemory
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var hostColorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -78,7 +79,10 @@ struct RootView: View {
             store.setSettingsPresented(presented)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { store.lockIfNeeded() }
+            if phase == .background {
+                scrollMemory.persistNow()
+                store.lockIfNeeded()
+            }
         }
         .fullScreenCover(isPresented: $store.isLocked) {
             PasscodeLockView()

@@ -103,6 +103,7 @@ struct TodayView: View {
             .padding(.top, 4)
             .padding(.bottom, 118)
         }
+        .lumiScrollMemory("today")
         .scrollDismissesKeyboard(.interactively)
         .lumiScrollClock()
         .task { store.startHotLoadIfNeeded() }
