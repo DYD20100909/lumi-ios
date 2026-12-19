@@ -444,7 +444,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.5.9 · 为 iOS 18 打造")
+                    Text("v1.5.10 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -882,21 +882,122 @@ struct FullScreenPhotoViewer: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZoomablePhotoScrollView(image: image)
                 .ignoresSafeArea()
+            Text("双指捏合放大 · 双击也可放大")
+                .font(LumiTheme.font(size: 11, weight: .medium, design: .rounded))
+                .foregroundStyle(Color.white.opacity(0.78))
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(Capsule().fill(Color.black.opacity(0.38)))
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.leading, 18)
+                .padding(.top, 20)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             Button { dismiss() } label: {
                 Image(systemName: "xmark")
                     .font(LumiTheme.font(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 42, height: 42)
-                    .background(Circle().fill(Color.black.opacity(0.55)))
+                    .background(Circle().fill(Color.black.opacity(0.5)))
+                    .overlay(Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.8))
             }
             .padding(18)
             .accessibilityLabel("关闭照片")
         }
         .statusBarHidden(true)
+    }
+}
+
+/// Native photo-viewer zooming: UIScrollView supplies anchored pinch zoom,
+/// inertial panning, rubber-banding and a zoom bounce. Double-tap zooms toward
+/// the tapped point, matching the system Photos viewer; tap again to fit.
+struct ZoomablePhotoScrollView: UIViewRepresentable {
+    let image: UIImage
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let scrollView = UIScrollView()
+        scrollView.delegate = context.coordinator
+        scrollView.minimumZoomScale = 1
+        scrollView.maximumZoomScale = 6
+        scrollView.bouncesZoom = true
+        scrollView.bounces = true
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.contentInsetAdjustmentBehavior = .never
+        scrollView.decelerationRate = .fast
+        scrollView.backgroundColor = .clear
+
+        let imageView = UIImageView(image: image)
+        imageView.contentMode = .scaleAspectFit
+        imageView.clipsToBounds = true
+        imageView.isUserInteractionEnabled = true
+        imageView.backgroundColor = .clear
+        scrollView.addSubview(imageView)
+
+        let doubleTap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        scrollView.addGestureRecognizer(doubleTap)
+
+        context.coordinator.imageView = imageView
+        return scrollView
+    }
+
+    func updateUIView(_ scrollView: UIScrollView, context: Context) {
+        context.coordinator.imageView?.image = image
+        context.coordinator.layoutIfNeeded(scrollView)
+    }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        weak var imageView: UIImageView?
+        private var lastSize: CGSize = .zero
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        func scrollViewDidZoom(_ scrollView: UIScrollView) {
+            center(scrollView)
+        }
+
+        func layoutIfNeeded(_ scrollView: UIScrollView) {
+            let size = scrollView.bounds.size
+            guard size.width > 1, size.height > 1, let imageView else { return }
+            if size != lastSize {
+                lastSize = size
+                scrollView.setZoomScale(1, animated: false)
+                imageView.frame = CGRect(origin: .zero, size: size)
+                scrollView.contentSize = size
+                center(scrollView)
+            } else if imageView.frame.size == .zero {
+                imageView.frame = CGRect(origin: .zero, size: size)
+                scrollView.contentSize = size
+                center(scrollView)
+            }
+        }
+
+        private func center(_ scrollView: UIScrollView) {
+            let bounds = scrollView.bounds.size
+            let content = scrollView.contentSize
+            let horizontal = max((bounds.width - content.width) / 2, 0)
+            let vertical = max((bounds.height - content.height) / 2, 0)
+            scrollView.contentInset = UIEdgeInsets(top: vertical, left: horizontal, bottom: vertical, right: horizontal)
+        }
+
+        @objc func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
+            guard let scrollView = recognizer.view as? UIScrollView else { return }
+            if scrollView.zoomScale > 1.01 {
+                scrollView.setZoomScale(1, animated: true)
+                return
+            }
+            let point = recognizer.location(in: scrollView)
+            let zoom: CGFloat = 2.6
+            let width = scrollView.bounds.width / zoom
+            let height = scrollView.bounds.height / zoom
+            let x = min(max(point.x - width / 2, 0), max(scrollView.bounds.width - width, 0))
+            let y = min(max(point.y - height / 2, 0), max(scrollView.bounds.height - height, 0))
+            scrollView.zoom(to: CGRect(x: x, y: y, width: width, height: height), animated: true)
+        }
     }
 }

@@ -318,8 +318,13 @@ struct LumiPressStyle: ButtonStyle {
 
 struct LumiPrimaryButtonStyle: ButtonStyle {
     var fullWidth: Bool = false
+    var destructive: Bool = false
 
     func makeBody(configuration: Configuration) -> some View {
+        let colors: [Color] = destructive
+            ? [Color(red: 0.82, green: 0.29, blue: 0.34), Color(red: 0.72, green: 0.21, blue: 0.27)]
+            : [LumiTheme.accentSolid, LumiTheme.accentWarmSolid]
+        let shadowColor: Color = destructive ? Color(red: 0.72, green: 0.21, blue: 0.27) : LumiTheme.accentSolid
         configuration.label
             .font(LumiTheme.font(size: 15, weight: .semibold, design: .rounded))
             .foregroundStyle(.white)
@@ -330,13 +335,13 @@ struct LumiPrimaryButtonStyle: ButtonStyle {
                 Capsule(style: .continuous)
                     .fill(
                         LinearGradient(
-                            colors: [LumiTheme.accentSolid, LumiTheme.accentWarmSolid],
+                            colors: colors,
                             startPoint: .topLeading, endPoint: .bottomTrailing
                         )
                     )
             )
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
-            .shadow(color: LumiTheme.accentSolid.opacity(configuration.isPressed ? 0.12 : 0.25), radius: configuration.isPressed ? 5 : 13, y: configuration.isPressed ? 2 : 6)
+            .shadow(color: shadowColor.opacity(configuration.isPressed ? 0.12 : 0.25), radius: configuration.isPressed ? 5 : 13, y: configuration.isPressed ? 2 : 6)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(configuration.isPressed ? 0.88 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.72), value: configuration.isPressed)

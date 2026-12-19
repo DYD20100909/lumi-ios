@@ -21,8 +21,18 @@ struct LumiPhotoNote: Codable, Equatable {
 }
 
 enum LumiPhotoLibrary {
-    private static var cache: [String: UIImage] = [:]
+    /// Photos shown in the timeline are decoded at about 600 px.  A previous
+    /// plain dictionary kept up to 180 images (plus full-resolution detail
+    /// images) alive at once, which could quickly exhaust the phone's memory
+    /// while scrolling.  A bounded NSCache evicts old thumbnails under pressure.
+    private static let thumbnailCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 140
+        cache.totalCostLimit = 56 * 1024 * 1024
+        return cache
+    }()
     private static let manager = PHCachingImageManager()
+    static let timelineThumbnailSize = CGSize(width: 620, height: 620)
 
     static func requestAccessIfNeeded() async -> PHAuthorizationStatus {
         let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
@@ -35,8 +45,8 @@ enum LumiPhotoLibrary {
     /// Reads the user's existing asset by local identifier. The photo stays in
     /// the system Photos library; Lumi keeps only this small identifier.
     static func image(for identifier: String, targetSize: CGSize) -> UIImage? {
-        let key = identifier + "|" + String(Int(targetSize.width))
-        if let cached = cache[key] { return cached }
+        let key = cacheKey(identifier, targetSize)
+        if let cached = thumbnailCache.object(forKey: key as NSString) { return cached }
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
         guard let asset = assets.firstObject else { return nil }
         let options = PHImageRequestOptions()
@@ -48,7 +58,7 @@ enum LumiPhotoLibrary {
         PHImageManager.default().requestImage(for: asset, targetSize: targetSize, contentMode: .aspectFill, options: options) { image, _ in
             result = image
         }
-        if let result { cache[key] = result }
+        if let result { cacheThumbnail(result, key: key) }
         return result
     }
 
@@ -57,18 +67,15 @@ enum LumiPhotoLibrary {
     static func requestImage(
         for identifier: String,
         targetSize: CGSize,
-        allowNetwork: Bool = true
+        allowNetwork: Bool = true,
+        contentMode: PHImageContentMode = .aspectFill
     ) async -> UIImage? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject else {
             return nil
         }
-        let key = identifier + "|async|" + String(Int(targetSize.width)) + "x" + String(Int(targetSize.height))
-        if let cached = cache[key] { return cached }
-        let options = PHImageRequestOptions()
-        options.isSynchronous = false
-        options.deliveryMode = .highQualityFormat
-        options.resizeMode = .fast
-        options.isNetworkAccessAllowed = allowNetwork
+        let key = cacheKey(identifier, targetSize)
+        if let cached = thumbnailCache.object(forKey: key as NSString) { return cached }
+        let options = requestOptions(allowNetwork: allowNetwork)
         final class Gate {
             var resumed = false
         }
@@ -77,7 +84,7 @@ enum LumiPhotoLibrary {
             manager.requestImage(
                 for: asset,
                 targetSize: targetSize,
-                contentMode: .aspectFill,
+                contentMode: contentMode,
                 options: options
             ) { result, info in
                 let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
@@ -88,17 +95,19 @@ enum LumiPhotoLibrary {
             }
         }
         if let image {
-            cache[key] = image
-            if cache.count > 180 { cache.removeAll(keepingCapacity: true) }
+            cacheThumbnail(image, key: key)
         }
         return image
     }
 
     static func requestFullImage(for identifier: String) async -> UIImage? {
+        // A bounded decode keeps 48 MP originals from pushing the app over the
+        // phone's memory limit.  3000 px is still sharp for the 6x viewer.
         await requestImage(
             for: identifier,
-            targetSize: PHImageManagerMaximumSize,
-            allowNetwork: true
+            targetSize: CGSize(width: 3000, height: 3000),
+            allowNetwork: true,
+            contentMode: .aspectFit
         )
     }
 
@@ -110,6 +119,50 @@ enum LumiPhotoLibrary {
         let result = PHAsset.fetchAssets(with: options)
         result.enumerateObjects { asset, _, _ in assets.append(asset) }
         return assets
+    }
+
+    private static func requestOptions(allowNetwork: Bool) -> PHImageRequestOptions {
+        let options = PHImageRequestOptions()
+        options.isSynchronous = false
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = allowNetwork
+        return options
+    }
+
+    private static func cacheKey(_ identifier: String, _ targetSize: CGSize) -> String {
+        "\(identifier)|\(Int(targetSize.width))x\(Int(targetSize.height))"
+    }
+
+    private static func cacheThumbnail(_ image: UIImage, key: String) {
+        guard image.size.width > 0, image.size.height > 0,
+              image.size.width <= 1_000, image.size.height <= 1_000 else { return }
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height }
+            ?? Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+        thumbnailCache.setObject(image, forKey: key as NSString, cost: max(cost, 1))
+    }
+
+    /// Tell PhotoKit which timeline thumbnails will be needed next.  The cache
+    /// window is small (see `LumiPhotoTimelineModel.noteVisible`) and is moved
+    /// as the user scrolls, so smooth scrolling doesn't mean "load everything".
+    static func startCachingTimelineThumbnails(for assets: [PHAsset]) {
+        guard !assets.isEmpty else { return }
+        manager.startCachingImages(
+            for: assets,
+            targetSize: timelineThumbnailSize,
+            contentMode: .aspectFill,
+            options: requestOptions(allowNetwork: true)
+        )
+    }
+
+    static func stopCachingTimelineThumbnails(for assets: [PHAsset]) {
+        guard !assets.isEmpty else { return }
+        manager.stopCachingImages(
+            for: assets,
+            targetSize: timelineThumbnailSize,
+            contentMode: .aspectFill,
+            options: requestOptions(allowNetwork: true)
+        )
     }
 }
 
@@ -148,6 +201,17 @@ struct AIMessage: Identifiable, Codable, Equatable {
     var createdAt: Date = Date()
     var attachmentLabel: String? = nil
     var attachmentSummary: String? = nil
+}
+
+/// A human-readable description of one data-changing tool call. 小光 never
+/// writes through a mutating tool directly: the chat shows this card first
+/// and the tool only runs after the user explicitly approves it.
+struct AIApprovalRequest: Identifiable, Equatable {
+    let id = UUID()
+    let title: String
+    let detail: String
+    let icon: String
+    let destructive: Bool
 }
 
 enum LumiKeychain {

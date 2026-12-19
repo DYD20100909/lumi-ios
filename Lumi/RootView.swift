@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import UIKit
 
 struct RootView: View {
     @EnvironmentObject private var store: LumiStore
@@ -307,12 +308,13 @@ struct AIChatSheet: View {
     @State private var photoError: String?
     @State private var speechBase = ""
     @FocusState private var inputFocused: Bool
+    @State private var showClearConfirm = false
 
     private let suggestions = [
         "帮我创建 12 月 31 日的跨年倒数日",
         "把「新年」的备注改得温柔一点",
-        "今天适合记下一个什么样的纪念日？",
-        "给我一个 5 分钟就能开始的小专注建议",
+        "把专注时长改成 30 分钟，并开启自动开始下一段",
+        "把首页今日纸条换成：慢慢来，一切都在变好",
     ]
 
     var body: some View {
@@ -345,6 +347,47 @@ struct AIChatSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
+        .overlay {
+            if let request = store.aiPendingApproval {
+                ZStack(alignment: .bottom) {
+                    Color.black.opacity(0.34)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture { }
+                    AIApprovalCard(
+                        request: request,
+                        onConfirm: { store.resolveAIPendingApproval(true) },
+                        onCancel: { store.resolveAIPendingApproval(false) }
+                    )
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.spring(response: 0.34, dampingFraction: 0.86), value: store.aiPendingApproval?.id)
+        .confirmationDialog(
+            "清空全部聊天记录？",
+            isPresented: $showClearConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("清空全部对话", role: .destructive) {
+                store.clearAIHistory()
+            }
+            Button("取消", role: .cancel) { }
+        } message: {
+            Text("这会删除所有聊天消息，无法恢复。你的日子、日记与照片备注不会受影响。")
+        }
+        .onChange(of: store.aiPendingApproval?.id) { _, newValue in
+            if newValue != nil {
+                inputFocused = false
+                if speech.isRecording { speech.stop() }
+            }
+        }
+        .onDisappear {
+            store.cancelAIPendingApproval()
+        }
     }
 
     private var keySetup: some View {
@@ -359,11 +402,26 @@ struct AIChatSheet: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("小光 · 拾光智能助手")
                             .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
-                        Text("用 deepseek-chat 模型，能读你的拾光数据，也能直接帮你记下和修改日子。")
+                        Text("用 deepseek-chat 模型，能读你的全部拾光数据，并在你确认后帮你添加、修改或删除。")
                             .font(LumiTheme.font(size: 12))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                 }
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(LumiTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accent)
+                        Text("小光已获得的权限")
+                            .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                    }
+                    aiPermissionRow(symbol: "eye.fill", text: "读取：日子、日记、照片备注、专注统计、计时器、外观与偏好设置")
+                    aiPermissionRow(symbol: "pencil.and.outline", text: "修改：新增、修改、删除，每次都需要你在确认卡片上点确认")
+                    aiPermissionRow(symbol: "lock.fill", text: "不开放：锁屏密码、面容 ID、DeepSeek API Key")
+                }
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LumiTheme.card))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
                 Text("聊天需要你自己的 DeepSeek API Key。它只保存在这台 iPhone 的钥匙串里，不会写入日子数据，也不会显示在聊天记录中。没配 Key 时不会发出任何 AI 请求。")
                     .font(LumiTheme.font(size: 12.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
@@ -409,7 +467,7 @@ struct AIChatSheet: View {
                         .font(LumiTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(LumiTheme.accent)
                 }
-                Text("只有你主动发送消息或照片时，小光才会读取当前日子、专注记录、设置和照片备注的摘要来回答并执行操作。照片先在 iPhone 本地用 Vision 提取场景与文字，再把这段描述交给 DeepSeek；照片原图不会上传给 DeepSeek。AI 仍可能出错，重要内容请在 App 里确认。")
+                Text("只有你主动发送消息或照片时，小光才会读取你的日子、日记、照片备注、专注统计、计时器与设置来回答并执行操作。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会真正执行。照片先在 iPhone 本地用 Vision 提取场景与文字，再把描述交给 DeepSeek；照片原图不会上传。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
@@ -419,8 +477,52 @@ struct AIChatSheet: View {
         .scrollDismissesKeyboard(.interactively)
     }
 
+    private func aiPermissionRow(symbol: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: symbol)
+                .font(LumiTheme.font(size: 10.5, weight: .semibold))
+                .foregroundStyle(LumiTheme.accent)
+                .frame(width: 16, height: 17)
+            Text(L10n(text))
+                .font(LumiTheme.font(size: 11.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var aiPermissionHeader: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.shield.fill")
+                .font(LumiTheme.font(size: 15, weight: .semibold))
+                .foregroundStyle(LumiTheme.accent)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("已授权读取全部数据")
+                    .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
+                Text("任何修改都会先请你确认")
+                    .font(LumiTheme.font(size: 10.5, weight: .medium))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            Spacer(minLength: 4)
+            LumiToolbarAction(title: "清空", symbol: "trash", kind: .neutral) {
+                showClearConfirm = true
+            }
+            .disabled(store.isAISending || store.aiMessages.isEmpty)
+            .opacity(store.isAISending || store.aiMessages.isEmpty ? 0.45 : 1)
+            .accessibilityLabel("清空全部聊天记录")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(LumiTheme.stroke).frame(height: 0.5)
+        }
+    }
+
     private var chatArea: some View {
         VStack(spacing: 0) {
+            aiPermissionHeader
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
@@ -428,7 +530,7 @@ struct AIChatSheet: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("今天想让小光帮你做什么？")
                                     .font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
-                                Text("我能看到你授权的拾光数据，也能直接帮你创建和修改日子。下面这些可以先试试：")
+                                Text("我能读取你的全部拾光数据，也能在得到你确认后帮你新增、修改或删除内容。下面这些可以先试试：")
                                     .font(LumiTheme.font(size: 12))
                                     .foregroundStyle(LumiTheme.secondaryLabel)
                                 ForEach(suggestions, id: \.self) { suggestion in
@@ -664,36 +766,167 @@ struct AIChatSheet: View {
 }
 
 struct AIBubble: View {
+    @EnvironmentObject private var store: LumiStore
     let message: AIMessage
 
     var body: some View {
         let isUser = message.role == "user"
-        HStack {
-            if isUser { Spacer(minLength: 42) }
-            VStack(alignment: isUser ? .trailing : .leading, spacing: 5) {
-                if let label = message.attachmentLabel {
-                    Label(L10n(label), systemImage: "photo.fill")
-                        .font(LumiTheme.font(size: 10.5, weight: .semibold))
-                        .foregroundStyle(isUser ? Color.white.opacity(0.82) : LumiTheme.secondaryLabel)
-                        .padding(.horizontal, 4)
-                }
-                Text(message.text)
-                    .font(LumiTheme.font(size: 14))
-                    .foregroundStyle(isUser ? Color.white : Color.primary)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .fill(isUser ? LumiTheme.accent : LumiTheme.card)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(isUser ? Color.clear : LumiTheme.stroke, lineWidth: 0.8)
-                    )
-            }
-            if !isUser { Spacer(minLength: 42) }
+        HStack(alignment: .bottom, spacing: 6) {
+            if isUser { Spacer(minLength: 22) }
+            if isUser { actionMenu }
+            bubbleContent(isUser: isUser)
+            if !isUser { actionMenu }
+            if !isUser { Spacer(minLength: 22) }
         }
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
+    }
+
+    private func bubbleContent(isUser: Bool) -> some View {
+        VStack(alignment: isUser ? .trailing : .leading, spacing: 5) {
+            if let label = message.attachmentLabel {
+                Label(L10n(label), systemImage: "photo.fill")
+                    .font(LumiTheme.font(size: 10.5, weight: .semibold))
+                    .foregroundStyle(isUser ? Color.white.opacity(0.82) : LumiTheme.secondaryLabel)
+                    .padding(.horizontal, 4)
+            }
+            Text(message.text)
+                .font(LumiTheme.font(size: 14))
+                .foregroundStyle(isUser ? Color.white : Color.primary)
+                .textSelection(.enabled)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .fill(isUser ? LumiTheme.accent : LumiTheme.card)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(isUser ? Color.clear : LumiTheme.stroke, lineWidth: 0.8)
+                )
+        }
+        .contextMenu {
+            Button {
+                copyMessage()
+            } label: {
+                Label("复制", systemImage: "doc.on.doc")
+            }
+            Button(role: .destructive) {
+                deleteMessage()
+            } label: {
+                Label("删除", systemImage: "trash")
+            }
+            .disabled(store.isAISending)
+        }
+    }
+
+    private var actionMenu: some View {
+        Menu {
+            Button {
+                copyMessage()
+            } label: {
+                Label("复制", systemImage: "doc.on.doc")
+            }
+            Button(role: .destructive) {
+                deleteMessage()
+            } label: {
+                Label("删除", systemImage: "trash")
+            }
+            .disabled(store.isAISending)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(LumiTheme.font(size: 12, weight: .bold))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(LumiTheme.card))
+                .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                .shadow(color: .black.opacity(0.06), radius: 4, x: 0, y: 2)
+        }
+        .accessibilityLabel("消息操作")
+    }
+
+    private func copyMessage() {
+        UIPasteboard.general.string = message.text
+        store.showToast("已复制这条消息。", symbol: "doc.on.doc.fill")
+    }
+
+    private func deleteMessage() {
+        withAnimation(.snappy(duration: 0.25, extraBounce: 0)) {
+            store.deleteAIMessage(message.id)
+        }
+    }
+}
+
+struct AIApprovalCard: View {
+    let request: AIApprovalRequest
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var accent: Color {
+        request.destructive ? Color(red: 0.78, green: 0.25, blue: 0.29) : LumiTheme.accentSolid
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .top, spacing: 11) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(accent.opacity(0.14))
+                    Image(systemName: request.icon)
+                        .font(LumiTheme.font(size: 17, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+                .frame(width: 42, height: 42)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("请确认小光的操作")
+                        .font(LumiTheme.font(size: 10.5, weight: .bold, design: .rounded))
+                        .tracking(0.7)
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    Text(request.title)
+                        .font(LumiTheme.font(size: 16.5, weight: .bold, design: .rounded))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+
+            Text(request.detail)
+                .font(LumiTheme.font(size: 12.5))
+                .foregroundStyle(.primary.opacity(0.88))
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.raised.opacity(0.68)))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+
+            Text("只有点了确认，小光才会真正修改你的数据。")
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+
+            HStack(spacing: 9) {
+                Button(action: onCancel) {
+                    Label("取消", systemImage: "xmark")
+                }
+                .buttonStyle(LumiSecondaryButtonStyle(fullWidth: true))
+                Button(action: onConfirm) {
+                    Label(
+                        L10n(request.destructive ? "确认删除" : "确认执行"),
+                        systemImage: request.destructive ? "trash.fill" : "checkmark"
+                    )
+                }
+                .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true, destructive: request.destructive))
+            }
+        }
+        .padding(17)
+        .background(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(LumiTheme.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(LumiTheme.strokeStrong, lineWidth: 0.8)
+        )
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.38 : 0.20), radius: 28, x: 0, y: 12)
+        .accessibilityElement(children: .contain)
     }
 }

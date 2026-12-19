@@ -7,10 +7,29 @@ struct TimelinePhotoSelection: Identifiable {
     var id: String { asset.localIdentifier }
 }
 
+struct TimelinePhotoItem: Identifiable {
+    let asset: PHAsset
+    let dateText: String
+    let noteText: String?
+    let noteSource: String?
+    let accessibilityText: String
+    var id: String { asset.localIdentifier }
+}
+
 struct TimelinePhotoMonth: Identifiable {
     let id: String
     let title: String
-    let assets: [PHAsset]
+    let items: [TimelinePhotoItem]
+}
+
+struct LumiTimelineSnapshot {
+    var allMonths: [TimelinePhotoMonth] = []
+    var annotatedMonths: [TimelinePhotoMonth] = []
+    var allAssets: [PHAsset] = []
+    var annotatedAssets: [PHAsset] = []
+    var allIndex: [String: Int] = [:]
+    var annotatedIndex: [String: Int] = [:]
+    var annotatedCount = 0
 }
 
 struct TimelineDiaryNote: Identifiable {
@@ -47,6 +66,11 @@ final class LumiPhotoTimelineModel: ObservableObject {
     @Published var assets: [PHAsset] = []
     @Published var status: PHAuthorizationStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @Published var isLoading = false
+    @Published private(set) var snapshot = LumiTimelineSnapshot()
+
+    private var cachedAssets: [PHAsset] = []
+    private var cachedRange: Range<Int>?
+    private var cachedAnnotatedOnly = false
 
     func refresh() async {
         isLoading = true
@@ -54,10 +78,174 @@ final class LumiPhotoTimelineModel: ObservableObject {
         let state = await LumiPhotoLibrary.requestAccessIfNeeded()
         status = state
         guard state == .authorized || state == .limited else {
+            resetPrefetch()
             assets = []
+            snapshot = LumiTimelineSnapshot()
             return
         }
-        assets = LumiPhotoLibrary.fetchImageAssets()
+        let fetched = await Task.detached(priority: .userInitiated) {
+            LumiPhotoLibrary.fetchImageAssets()
+        }.value
+        resetPrefetch()
+        assets = fetched
+    }
+
+    /// Rebuilds the precomputed timeline once per actual data change instead
+    /// of recomputing notes for every photo on every SwiftUI body evaluation.
+    func rebuild(from state: AppState) {
+        snapshot = LumiTimelineBuilder.make(assets: assets, state: state)
+    }
+
+    /// Prefetch only a small window around the cells that are actually on
+    /// screen.  The window moves as the person scrolls; old thumbnails are
+    /// released through PhotoKit so they don't pile up in memory.
+    func noteVisible(_ assetID: String, annotatedOnly: Bool) {
+        let ordered = annotatedOnly ? snapshot.annotatedAssets : snapshot.allAssets
+        let lookup = annotatedOnly ? snapshot.annotatedIndex : snapshot.allIndex
+        guard let index = lookup[assetID], ordered.indices.contains(index) else { return }
+        if cachedAnnotatedOnly != annotatedOnly { resetPrefetch() }
+        if let range = cachedRange, range.contains(index), range.upperBound - index > 10 {
+            return
+        }
+        let start = max(0, index - 6)
+        let end = min(ordered.count, index + 24)
+        guard start < end else { return }
+        let window = start..<end
+        if window == cachedRange, cachedAnnotatedOnly == annotatedOnly { return }
+        let nextAssets = Array(ordered[window])
+        if !cachedAssets.isEmpty {
+            LumiPhotoLibrary.stopCachingTimelineThumbnails(for: cachedAssets)
+        }
+        LumiPhotoLibrary.startCachingTimelineThumbnails(for: nextAssets)
+        cachedAssets = nextAssets
+        cachedRange = window
+        cachedAnnotatedOnly = annotatedOnly
+    }
+
+    func resetPrefetch() {
+        if !cachedAssets.isEmpty {
+            LumiPhotoLibrary.stopCachingTimelineThumbnails(for: cachedAssets)
+        }
+        cachedAssets = []
+        cachedRange = nil
+        cachedAnnotatedOnly = false
+    }
+}
+
+private enum LumiTimelineBuilder {
+    static func make(assets: [PHAsset], state: AppState) -> LumiTimelineSnapshot {
+        var diaryByAsset: [String: [TimelineDiaryNote]] = [:]
+        for event in state.events {
+            for entry in event.entries ?? [] {
+                guard let assetID = entry.photoAssetID else { continue }
+                let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !text.isEmpty else { continue }
+                diaryByAsset[assetID, default: []].append(
+                    TimelineDiaryNote(id: entry.id, eventID: event.id, eventTitle: event.title, text: text, date: entry.date)
+                )
+            }
+        }
+        for key in diaryByAsset.keys {
+            diaryByAsset[key]?.sort { $0.date > $1.date }
+        }
+        let ownNotes = state.photoNotes ?? [:]
+        let calendar = Calendar.current
+        let dateFormatter = DateFormatter()
+        dateFormatter.locale = Locale(identifier: LumiLocalization.current.localeIdentifier)
+        dateFormatter.dateStyle = .medium
+        dateFormatter.timeStyle = .short
+        let monthFormatter: DateFormatter?
+        if LumiLocalization.current == .en {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US")
+            formatter.dateFormat = "MMMM yyyy"
+            monthFormatter = formatter
+        } else {
+            monthFormatter = nil
+        }
+
+        func monthKey(for date: Date) -> String {
+            String(
+                format: "%04d-%02d",
+                calendar.component(.year, from: date),
+                calendar.component(.month, from: date)
+            )
+        }
+        func monthTitle(for key: String) -> String {
+            let parts = key.split(separator: "-")
+            guard parts.count == 2, let year = Int(parts[0]), let month = Int(parts[1]) else { return key }
+            if let formatter = monthFormatter {
+                let date = calendar.date(from: DateComponents(year: year, month: month, day: 1)) ?? Date()
+                return formatter.string(from: date)
+            }
+            return "\(year)年\(month)月"
+        }
+
+        var allBuckets: [String: [TimelinePhotoItem]] = [:]
+        var annotatedBuckets: [String: [TimelinePhotoItem]] = [:]
+        var allIndex: [String: Int] = [:]
+        var annotatedIndex: [String: Int] = [:]
+        var annotatedAssets: [PHAsset] = []
+
+        for (index, asset) in assets.enumerated() {
+            let id = asset.localIdentifier
+            allIndex[id] = index
+            let date = asset.creationDate ?? Date()
+            let dateText = asset.creationDate.map { dateFormatter.string(from: $0) } ?? L10n("拍摄时间未知")
+            let own = ownNotes[id]?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let diary = diaryByAsset[id] ?? []
+            var summary: TimelineNoteSummary?
+            if !own.isEmpty || !diary.isEmpty {
+                let text: String
+                let source: String
+                if !own.isEmpty {
+                    text = own
+                    source = diary.isEmpty
+                        ? L10n("照片备注")
+                        : L10nFormat("照片备注 · 另有 %lld 条来自日子的日记", diary.count)
+                } else {
+                    text = diary.first?.text ?? ""
+                    source = L10nFormat("日子日记 · %@", diary.first?.eventTitle ?? "")
+                }
+                summary = TimelineNoteSummary(text: text, source: source, diaryCount: diary.count)
+            }
+            var accessible = asset.creationDate.map { ", " + dateFormatter.string(from: $0) } ?? ""
+            if let summary {
+                accessible += L10nFormat("，备注：%@", summary.text)
+            } else {
+                accessible += L10n("，还没有备注")
+            }
+            let item = TimelinePhotoItem(
+                asset: asset,
+                dateText: dateText,
+                noteText: summary?.text,
+                noteSource: summary?.source,
+                accessibilityText: accessible
+            )
+            let key = monthKey(for: date)
+            allBuckets[key, default: []].append(item)
+            if summary != nil {
+                annotatedBuckets[key, default: []].append(item)
+                annotatedAssets.append(asset)
+                annotatedIndex[id] = annotatedAssets.count - 1
+            }
+        }
+
+        let allMonths = allBuckets.keys.sorted(by: >).map { key in
+            TimelinePhotoMonth(id: key, title: monthTitle(for: key), items: allBuckets[key] ?? [])
+        }
+        let annotatedMonths = annotatedBuckets.keys.sorted(by: >).map { key in
+            TimelinePhotoMonth(id: key, title: monthTitle(for: key), items: annotatedBuckets[key] ?? [])
+        }
+        return LumiTimelineSnapshot(
+            allMonths: allMonths,
+            annotatedMonths: annotatedMonths,
+            allAssets: assets,
+            annotatedAssets: annotatedAssets,
+            allIndex: allIndex,
+            annotatedIndex: annotatedIndex,
+            annotatedCount: annotatedAssets.count
+        )
     }
 }
 
@@ -75,77 +263,12 @@ struct PhotoTimelineView: View {
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
 
-    private var diaryNotesByAsset: [String: [TimelineDiaryNote]] {
-        var result: [String: [TimelineDiaryNote]] = [:]
-        for event in store.state.events {
-            for entry in event.entries ?? [] {
-                guard let assetID = entry.photoAssetID else { continue }
-                let text = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { continue }
-                result[assetID, default: []].append(
-                    TimelineDiaryNote(id: entry.id, eventID: event.id, eventTitle: event.title, text: text, date: entry.date)
-                )
-            }
-        }
-        return result
-    }
-
-    private func noteSummary(for assetID: String) -> TimelineNoteSummary? {
-        let own = store.photoNote(for: assetID)?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let diary = diaryNotesByAsset[assetID] ?? []
-        guard !own.isEmpty || !diary.isEmpty else { return nil }
-        let text: String
-        let source: String
-        if !own.isEmpty {
-            text = own
-            source = diary.isEmpty
-                ? L10n("照片备注")
-                : L10nFormat("照片备注 · 另有 %lld 条来自日子的日记", diary.count)
-        } else {
-            text = diary.first?.text ?? ""
-            source = L10nFormat("日子日记 · %@", diary.first?.eventTitle ?? "")
-        }
-        return TimelineNoteSummary(text: text, source: source, diaryCount: diary.count)
+    private var displayedMonths: [TimelinePhotoMonth] {
+        showsOnlyAnnotated ? model.snapshot.annotatedMonths : model.snapshot.allMonths
     }
 
     private var annotatedCount: Int {
-        model.assets.filter { noteSummary(for: $0.localIdentifier) != nil }.count
-    }
-
-    private var displayedAssets: [PHAsset] {
-        showsOnlyAnnotated
-            ? model.assets.filter { noteSummary(for: $0.localIdentifier) != nil }
-            : model.assets
-    }
-
-    private var months: [TimelinePhotoMonth] {
-        let calendar = Calendar.current
-        var buckets: [String: [PHAsset]] = [:]
-        for asset in displayedAssets {
-            let date = asset.creationDate ?? Date()
-            let year = calendar.component(.year, from: date)
-            let month = calendar.component(.month, from: date)
-            let key = String(format: "%04d-%02d", year, month)
-            buckets[key, default: []].append(asset)
-        }
-        return buckets.keys.sorted(by: >).map { key in
-            let parts = key.split(separator: "-")
-            let title: String
-            if parts.count == 2 {
-                if LumiLocalization.current == .en {
-                    let formatter = DateFormatter()
-                    formatter.locale = Locale(identifier: "en_US")
-                    formatter.dateFormat = "MMMM yyyy"
-                    let date = calendar.date(from: DateComponents(year: Int(parts[0]), month: Int(parts[1]), day: 1)) ?? Date()
-                    title = formatter.string(from: date)
-                } else {
-                    title = "\(parts[0])年\(Int(parts[1]) ?? 0)月"
-                }
-            } else {
-                title = key
-            }
-            return TimelinePhotoMonth(id: key, title: title, assets: buckets[key] ?? [])
-        }
+        model.snapshot.annotatedCount
     }
 
     var body: some View {
@@ -182,8 +305,23 @@ struct PhotoTimelineView: View {
                 }
             }
         }
-        .task { await model.refresh() }
-        .refreshable { await model.refresh() }
+        .task {
+            await model.refresh()
+            model.rebuild(from: store.state)
+        }
+        .refreshable {
+            await model.refresh()
+            model.rebuild(from: store.state)
+        }
+        .onChange(of: store.state) { _, newState in
+            model.rebuild(from: newState)
+        }
+        .onChange(of: showsOnlyAnnotated) { _, _ in
+            model.resetPrefetch()
+        }
+        .onDisappear {
+            model.resetPrefetch()
+        }
         .sheet(item: $selection) { item in
             PhotoNoteDetailView(asset: item.asset)
                 .environmentObject(store)
@@ -264,7 +402,7 @@ struct PhotoTimelineView: View {
             .lumiCard(corner: 22, padding: 14)
         } else {
             filterBar
-            if months.isEmpty {
+            if displayedMonths.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "note.text")
                         .font(LumiTheme.font(size: 30, weight: .medium))
@@ -285,30 +423,32 @@ struct PhotoTimelineView: View {
                 .frame(maxWidth: .infinity)
                 .lumiCard(corner: 22, padding: 0)
             } else {
-                ForEach(months) { month in
+                ForEach(displayedMonths) { month in
                     VStack(alignment: .leading, spacing: 9) {
                         HStack(spacing: 6) {
                             Text(month.title)
                                 .font(LumiTheme.font(size: 17, weight: .bold, design: .rounded))
-                            Text("· \(month.assets.count)")
+                            Text("· \(month.items.count)")
                                 .font(LumiTheme.font(size: 12, weight: .medium, design: .rounded))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                         }
                         LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(month.assets, id: \.localIdentifier) { asset in
-                                let summary = noteSummary(for: asset.localIdentifier)
+                            ForEach(month.items) { item in
                                 Button {
-                                    selection = TimelinePhotoSelection(asset: asset)
+                                    selection = TimelinePhotoSelection(asset: item.asset)
                                 } label: {
                                     TimelinePhotoCard(
-                                        asset: asset,
-                                        dateText: captureText(for: asset),
-                                        noteText: summary?.text,
-                                        noteSource: summary?.source
+                                        asset: item.asset,
+                                        dateText: item.dateText,
+                                        noteText: item.noteText,
+                                        noteSource: item.noteSource
                                     )
                                 }
                                 .buttonStyle(.plain)
-                                .accessibilityLabel(L10nFormat("查看照片%@", noteAccessibility(asset)))
+                                .accessibilityLabel(L10nFormat("查看照片%@", item.accessibilityText))
+                                .onAppear {
+                                    model.noteVisible(item.id, annotatedOnly: showsOnlyAnnotated)
+                                }
                             }
                         }
                     }
@@ -327,7 +467,7 @@ struct PhotoTimelineView: View {
                     .foregroundStyle(showsOnlyAnnotated ? LumiTheme.secondaryLabel : Color.white)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.raised.opacity(0.72) : LumiTheme.accent))
+                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.raised.opacity(0.72) : LumiTheme.accentSolid))
             }
             .buttonStyle(LumiPressStyle(scale: 0.96))
             Button {
@@ -338,28 +478,13 @@ struct PhotoTimelineView: View {
                     .foregroundStyle(showsOnlyAnnotated ? Color.white : LumiTheme.secondaryLabel)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
+                    .background(Capsule().fill(showsOnlyAnnotated ? LumiTheme.accentSolid : LumiTheme.raised.opacity(0.72)))
             }
             .buttonStyle(LumiPressStyle(scale: 0.96))
             .disabled(annotatedCount == 0)
             .opacity(annotatedCount == 0 ? 0.55 : 1)
             Spacer(minLength: 0)
         }
-    }
-
-    private func captureText(for asset: PHAsset) -> String {
-        guard let date = asset.creationDate else { return L10n("拍摄时间未知") }
-        return LumiLogic.localizedDateTime(date, dateStyle: .medium, timeStyle: .short)
-    }
-
-    private func noteAccessibility(_ asset: PHAsset) -> String {
-        var value = asset.creationDate.map { ", " + LumiLogic.localizedDateTime($0) } ?? ""
-        if let summary = noteSummary(for: asset.localIdentifier) {
-            value += L10nFormat("，备注：%@", summary.text)
-        } else {
-            value += L10n("，还没有备注")
-        }
-        return value
     }
 
     private var permissionDenied: some View {
@@ -381,7 +506,10 @@ struct PhotoTimelineView: View {
             }
             .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
             Button("已经允许了，重新检查") {
-                Task { await model.refresh() }
+                Task {
+                    await model.refresh()
+                    model.rebuild(from: store.state)
+                }
             }
             .font(LumiTheme.font(size: 12, weight: .semibold))
             .foregroundStyle(LumiTheme.accent)
@@ -479,10 +607,13 @@ struct TimelinePhotoCard: View {
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .task(id: asset.localIdentifier) {
-            image = await LumiPhotoLibrary.requestImage(
+            image = nil
+            let loaded = await LumiPhotoLibrary.requestImage(
                 for: asset.localIdentifier,
-                targetSize: CGSize(width: 620, height: 620)
+                targetSize: LumiPhotoLibrary.timelineThumbnailSize
             )
+            guard !Task.isCancelled else { return }
+            image = loaded
         }
     }
 }
@@ -494,6 +625,7 @@ struct PhotoNoteDetailView: View {
     @State private var image: UIImage?
     @State private var draft = ""
     @State private var didLoad = false
+    @State private var viewerItem: PhotoViewerItem?
     @FocusState private var editorFocused: Bool
 
     private var assetID: String { asset.localIdentifier }
@@ -534,21 +666,30 @@ struct PhotoNoteDetailView: View {
             draft = existingNote?.text ?? ""
             image = await LumiPhotoLibrary.requestFullImage(for: assetID)
         }
+        .fullScreenCover(item: $viewerItem) { item in
+            FullScreenPhotoViewer(image: item.image)
+        }
     }
 
     private var photo: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(LumiTheme.raised)
-            if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            } else {
-                ProgressView().tint(LumiTheme.accent)
+        Button {
+            if let image { viewerItem = PhotoViewerItem(image: image) }
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(LumiTheme.raised)
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                } else {
+                    ProgressView().tint(LumiTheme.accent)
+                }
             }
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
+        .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .frame(minHeight: 210, maxHeight: 460)
         .overlay(alignment: .topTrailing) {
@@ -563,6 +704,8 @@ struct PhotoNoteDetailView: View {
                     .accessibilityHidden(true)
             }
         }
+        .accessibilityLabel("放大照片")
+        .accessibilityHint(L10n("打开全屏照片，可双指捏合放大"))
     }
 
     private var metadata: some View {

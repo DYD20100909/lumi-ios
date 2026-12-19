@@ -684,3 +684,38 @@
 "直接使用手机系统时间 · 点联网核对" = "Using phone system time · tap to verify online";
 "直接使用手机系统时间" = "Using phone system time";
 "v1.5.9 · 为 iOS 18 打造" = "v1.5.9 · Built for iOS 18";
+/* Zoomable full-screen photo viewer */
+"双指捏合放大 · 双击也可放大" = "Pinch to zoom · double-tap to zoom too";
+"打开全屏照片，可双指捏合放大" = "Open the full-screen photo and pinch to zoom.";
+"放大照片" = "Enlarge photo";
+"v1.5.10 · 为 iOS 18 打造" = "v1.5.10 · Built for iOS 18";
+
+/* 1.5.10 AI permissions and chat actions */
+"不开放：锁屏密码、面容 ID、DeepSeek API Key" = "Not shared: passcode, Face ID, or DeepSeek API Key";
+"任何修改都会先请你确认" = "Every change needs your approval first";
+"修改：新增、修改、删除，每次都需要你在确认卡片上点确认" = "Change: add, edit, or delete — you confirm every action on the approval card";
+"只有你主动发送消息或照片时，小光才会读取你的日子、日记、照片备注、专注统计、计时器与设置来回答并执行操作。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会真正执行。照片先在 iPhone 本地用 Vision 提取场景与文字，再把描述交给 DeepSeek；照片原图不会上传。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。" = "Xiaoguang reads your days, diary entries, photo notes, focus history, timer, and settings only when you send a message or photo. Every add, edit, or delete first shows a locally built approval card; nothing happens until you tap Confirm. Photos are first analysed on iPhone with Vision, and only that description is sent to DeepSeek — the original photo is never uploaded. Passcode, Face ID, and API Key are not available to Xiaoguang. AI can still make mistakes, so read the approval card carefully.";
+"只有点了确认，小光才会真正修改你的数据。" = "Nothing changes until you tap Confirm.";
+"复制" = "Copy";
+"小光已获得的权限" = "What Xiaoguang can access";
+"已复制这条消息。" = "Message copied.";
+"已授权读取全部数据" = "Full data access granted";
+"我能读取你的全部拾光数据，也能在得到你确认后帮你新增、修改或删除内容。下面这些可以先试试：" = "I can read all your Lumi data and, with your approval, add, edit, or delete things. Try one of these:";
+"把专注时长改成 30 分钟，并开启自动开始下一段" = "Set focus to 30 minutes and turn on auto-start for the next session";
+"把首页今日纸条换成：慢慢来，一切都在变好" = "Change today's note to: Take your time, everything is getting better";
+"消息操作" = "Message actions";
+"清空" = "Clear";
+"清空全部对话" = "Clear all messages";
+"清空全部聊天记录" = "Clear all chat history";
+"清空全部聊天记录？" = "Clear all chat history?";
+"用 deepseek-chat 模型，能读你的全部拾光数据，并在你确认后帮你添加、修改或删除。" = "Powered by deepseek-chat. Xiaoguang can read all your Lumi data and, after you approve, add, edit, or delete it.";
+"确认删除" = "Confirm Delete";
+"确认执行" = "Confirm";
+"请确认小光的操作" = "Review Xiaoguang's request";
+"读取：日子、日记、照片备注、专注统计、计时器、外观与偏好设置" = "Read: days, diary entries, photo notes, focus stats, timer, appearance, and preferences";
+"这会删除所有聊天消息，无法恢复。你的日子、日记与照片备注不会受影响。" = "This removes all chat messages and cannot be undone. Your days, diary entries, and photo notes stay untouched.";
+"聊天记录已清空。" = "Chat history cleared.";
+"已删除这条消息。" = "Message deleted.";
+"拾光设置已按你的确认更新。" = "Lumi settings updated with your approval.";
+"已更新这一天的专注记录。" = "Focus record for this day updated.";
+"已删除这一天的专注记录。" = "Focus record for this day deleted.";
