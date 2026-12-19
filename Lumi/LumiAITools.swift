@@ -522,6 +522,7 @@ extension LumiStore {
             "single_default_event_id": state.widgetFeaturedEventID?.uuidString ?? "",
             "list_event_ids": (state.widgetEventIDs ?? []).map(\.uuidString),
             "shared_container_available": LumiWidgetStore.isSharedContainerAvailable,
+            "widget_transport_ready": LumiWidgetStore.transportReady,
         ]
         let shifts: [String: Int] = [
             "quote": state.quoteShift,
@@ -592,6 +593,7 @@ extension LumiStore {
             "widget_single_default_event_id": state.widgetFeaturedEventID?.uuidString ?? "",
             "widget_list_event_ids": (state.widgetEventIDs ?? []).map(\.uuidString),
             "widget_shared_container_available": LumiWidgetStore.isSharedContainerAvailable,
+            "widget_transport_ready": LumiWidgetStore.transportReady,
             "passcode_enabled": passcodeEnabled,
             "face_id_enabled": faceIDEnabled,
             "security_note": "锁屏密码、面容 ID 和 DeepSeek API Key 不对小光开放，也不能通过小光修改；它们只能在设置里手动调整。",

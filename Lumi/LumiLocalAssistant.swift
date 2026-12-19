@@ -153,7 +153,7 @@ enum LumiLocalAssistant {
             L10n("· 日子清单：中号显示 3 个，大号显示 5 个；在 App「设置 → 选择小组件显示的日子」里先选好。"),
             L10n("· 专注：专注计时、今日次数与分钟数；也可以在专注页开启实况框和灵动岛。"),
         ]
-        if LumiWidgetStore.isSharedContainerAvailable {
+        if LumiWidgetStore.transportReady {
             lines.append(L10n("这台手机的小组件数据通道已连通。"))
         } else {
             lines.append(L10n("当前安装没有可用的 App Group 数据通道，小组件只能显示默认占位。用免费 Apple ID 侧载时，请确认签名工具没有移除 App Group 能力。"))

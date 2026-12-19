@@ -281,6 +281,7 @@ check("func setDuration(_ kind: DurationAdjustment, to value: Int)" in all_swift
 check("var startDate: Date? = nil" in widget_swift and "func elapsedDays(at date: Date) -> Int?" in widget_swift and "anniversaryDays" in widget_swift and "startDate: event.date" in all_swift, "widget anniversary days use the saved start date instead of next-anniversary countdown")
 check("if event.kind == .countdown && moment.state == .passed { return nil }" not in (APP / "Store.swift").read_text(encoding="utf-8"), "widget snapshot keeps passed countdowns so a pinned widget never loses its event")
 check("defaults.synchronize()" in widget_swift and "static var isSharedContainerAvailable: Bool" in widget_swift and "func refreshWidgets()" in all_swift and "widgetSyncStatus" in all_swift, "widget writes are flushed and the app reports the real shared-container status")
+check("private static func bridgePasteboard" in widget_swift and "board.setPersistent(true)" in widget_swift and "static var transportReady: Bool" in widget_swift and "UIPasteboard.general.string" not in widget_swift[widget_swift.find("enum LumiWidgetStore"):], "free-signing widget fallback uses a persistent team-scoped named pasteboard, never the user's clipboard")
 check("Designed & developed by Daniel." in all_swift and "v1.5.21" in all_swift, "Daniel credit is prominent on the About card")
 
 print()

@@ -49,7 +49,7 @@ struct WidgetGuideView: View {
                     .padding(14)
                     .lumiCard(corner: 21, padding: 0)
                 }
-                Text("小组件由 Daniel 设计开发。免费 Apple ID 重新签名时，部分侧载工具会移除 App Group，桌面组件就只能显示默认占位；上面的状态会如实告诉你。App 内倒数、提醒与实况框不受影响。")
+                Text("小组件由 Daniel 设计开发。免费 Apple ID 重新签名时，部分侧载工具会移除 App Group；拾光会自动改用同团队的兼容共享通道，无需付费开发者账号。上面的状态会如实显示是否就绪；若暂不可用，先打开一次拾光再看。")
                     .font(LumiTheme.font(size: 11))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(2)
@@ -63,7 +63,7 @@ struct WidgetGuideView: View {
     }
 
     private var widgetSyncStatus: some View {
-        let available = LumiWidgetStore.isSharedContainerAvailable
+        let available = LumiWidgetStore.transportReady
         return HStack(spacing: 11) {
             Image(systemName: available ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                 .font(LumiTheme.font(size: 18, weight: .semibold))
@@ -71,7 +71,7 @@ struct WidgetGuideView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n(available ? "小组件数据通道已连通" : "小组件数据通道不可用"))
                     .font(LumiTheme.font(size: 13, weight: .semibold))
-                Text(L10n(available ? "桌面组件会读取这里的日子与选日设置，并在回到 App 时刷新。" : "当前签名没有保留 App Group，桌面组件只能显示默认占位。请换用支持 App Group 的签名方式后重装。"))
+                Text(L10n(available ? "桌面组件会读取这里的日子与选日设置，并在回到 App 时刷新。" : "当前签名还没有可用的共享通道，桌面组件只能显示默认占位。请先打开一次拾光；如果仍不可用，重新安装并保持 App 与小组件在同一签名下。"))
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)

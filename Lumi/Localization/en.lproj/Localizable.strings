@@ -954,3 +954,7 @@
 "不上传 · 只读本机数据问答" = "No upload · read-only answers from this iPhone";
 "本地模式会读取此刻的拾光数据，直接回答日子、待办、专注、照片备注和 App 用法。不上传，也不会修改数据。" = "Local mode reads your Lumi data right now and answers questions about days, to-dos, focus, photo notes and app help. It never uploads or changes data.";
 "联网发送文字 · 修改前由你确认" = "Text sent online · you confirm before any change";
+
+/* Lumi 1.5.21 widget compatibility channel */
+"小组件由 Daniel 设计开发。免费 Apple ID 重新签名时，部分侧载工具会移除 App Group；拾光会自动改用同团队的兼容共享通道，无需付费开发者账号。上面的状态会如实显示是否就绪；若暂不可用，先打开一次拾光再看。" = "Widgets designed and developed by Daniel. Some sideloading tools strip the App Group when re-signing with a free Apple ID; Lumi automatically switches to a team-scoped compatibility channel, with no paid developer account required. The status above tells you whether it is ready; if not, open Lumi once and check again.";
+"当前签名还没有可用的共享通道，桌面组件只能显示默认占位。请先打开一次拾光；如果仍不可用，重新安装并保持 App 与小组件在同一签名下。" = "This signature has no usable sharing channel yet, so widgets can only show the default placeholder. Open Lumi once first; if it still isn't available, reinstall with the app and widget signed by the same identity.";

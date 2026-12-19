@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// A compact, read-only copy of one user day that the widget extension can
 /// render without opening (or needing access to) the app's private database.
@@ -123,6 +124,12 @@ struct LumiWidgetSnapshot: Codable, Equatable {
 enum LumiWidgetStore {
     static let suiteName = "group.com.lumi.moments"
     static let snapshotKey = "lumi.widget.snapshot"
+    /// A named pasteboard is team-scoped (not the user's general clipboard)
+    /// and needs no paid App Group. It is the fallback transport for personal-
+    /// team re-signs: the app and its widget extension share the same Team ID,
+    /// so both can read this small encoded snapshot while they cannot share a
+    /// UserDefaults suite.
+    private static let bridgeName = UIPasteboard.Name(rawValue: "com.lumi.moments.widget.bridge.v1")
 
     /// True when the signed app actually has the App Group container. The
     /// Settings guide uses this for an honest one-line sync status instead of
@@ -131,24 +138,57 @@ enum LumiWidgetStore {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suiteName) != nil
     }
 
+    private static func bridgePasteboard(create: Bool) -> UIPasteboard? {
+        UIPasteboard(name: bridgeName, create: create)
+    }
+
+    /// True when either the proper App Group or the personal-team bridge has
+    /// a readable snapshot. The Settings guide uses this instead of promising
+    /// a channel that the signer stripped.
+    static var transportReady: Bool {
+        if isSharedContainerAvailable { return true }
+        guard let board = bridgePasteboard(create: false), let raw = board.string else { return false }
+        return !raw.isEmpty
+    }
+
     @discardableResult
     static func save(_ snapshot: LumiWidgetSnapshot) -> Bool {
-        guard let defaults = UserDefaults(suiteName: suiteName),
-              let data = try? JSONEncoder().encode(snapshot) else { return false }
-        defaults.set(data, forKey: snapshotKey)
-        // UserDefaults normally flushes on its own schedule. WidgetKit can ask
-        // for a timeline immediately after reloadAllTimelines, so force the
-        // shared suite out before returning.
-        defaults.synchronize()
-        return true
+        guard let data = try? JSONEncoder().encode(snapshot) else { return false }
+        var saved = false
+        if isSharedContainerAvailable, let defaults = UserDefaults(suiteName: suiteName) {
+            defaults.set(data, forKey: snapshotKey)
+            // UserDefaults normally flushes on its own schedule. WidgetKit can
+            // ask for a timeline immediately after reloadAllTimelines, so
+            // force the shared suite out before returning.
+            defaults.synchronize()
+            saved = true
+        }
+        // Mirror into the team-scoped named pasteboard. This is intentionally
+        // a different pasteboard from UIPasteboard.general: it never touches
+        // the user's clipboard or shows a paste prompt. Persistent named
+        // pasteboards are deprecated but remain the only working transport
+        // for a free personal-team signature that strips App Groups.
+        if let board = bridgePasteboard(create: true) {
+            board.setPersistent(true)
+            board.string = data.base64EncodedString()
+            saved = true
+        }
+        return saved
     }
 
     static func load() -> LumiWidgetSnapshot {
-        guard let defaults = UserDefaults(suiteName: suiteName),
-              let data = defaults.data(forKey: snapshotKey),
-              let snapshot = try? JSONDecoder().decode(LumiWidgetSnapshot.self, from: data) else {
-            return .fallback
+        if isSharedContainerAvailable,
+           let defaults = UserDefaults(suiteName: suiteName),
+           let data = defaults.data(forKey: snapshotKey),
+           let snapshot = try? JSONDecoder().decode(LumiWidgetSnapshot.self, from: data) {
+            return snapshot
         }
-        return snapshot
+        if let board = bridgePasteboard(create: false),
+           let raw = board.string,
+           let data = Data(base64Encoded: raw),
+           let snapshot = try? JSONDecoder().decode(LumiWidgetSnapshot.self, from: data) {
+            return snapshot
+        }
+        return .fallback
     }
 }
