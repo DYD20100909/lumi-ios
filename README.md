@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：1.5.20（设置页卡片真正惰性构建，build 34）
+> 版本：1.5.22（build 36）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,19 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 1.5.22（build 36）· 三审 P1 与体验整改
+
+- **失败可恢复**：`state.json` 先保留上一份成功状态；损坏/解码失败不再用示例数据静默覆盖，会保留 `state.corrupt-<时间>.json`、尝试恢复 `state.backup.json` 并弹窗说明。设置 → 数据与备份新增 **导入备份**（JSON，替换前二次确认；导入前状态另存 `state.before-import.json` 作回滚副本；尚不打包本地照片文件，界面已明确说明）。
+- **日期不再漂移**：每个日子新增可选 `LumiDateStamp`（年月日时分）。切换时区后按壁钟字段重建 `date`，旧数据自动补 stamp；App 回前台也检查时区变化。
+- **AI 写工具幂等**：每个成功的写入工具立即以“已执行：…”写入聊天历史，再继续下一轮模型对话；后续网络失败或关闭面板，重试者能看到已执行结果。关闭/停止聊天会取消在途 Task、解除等待中的确认并重置发送状态；审批浮层改为可聚焦模态，详情区可滚动，确认/取消按钮固定可见。
+- **数据与安全**：Keychain 改密/改 API Key 先 `SecItemUpdate`、未找到才安全 Add；锁屏是否启用多存一个本地标记，读取失败按锁定处理；自定义密码先 trim 再哈希，验证兼容旧的未 trim 记录；删除日子同时清掉它的小组件选中；AI 删除日子、改专注统计统一走规范 ID/日期键。
+- **三审 iOS P1 其他**：Dynamic Type 通过 `UIFontMetrics` 接入且限定 160% 布局上限；新增自适应 `accentForeground` 供小字/选中标记使用（75+ 处）；固定浅粉底的小组件在深色模式下强制浅色表面；编辑日子取消不再提前删旧照片文件；EventCard 不再整卡 tapGesture，详情改为独立 44pt 语义按钮。
+- **交互、无障碍与动效**：按钮回弹、Focus 数字/进度、Today 卡片过渡、日历切月都尊重 Reduce Motion；照片网格/日历媒体卡加按压反馈；Toast 用 VoiceOver announcement；照片备注清除前确认；照片查看器加 VoiceOver 放大/缩小/还原自定义动作，关闭 44pt；DatePicker 有可读的用途标签；VoiceOver 下小字对比度、里程碑当天候选、日历视频圆点颜色等问题按审计修正。
+- **小组件/专注/通知**：专注时长 15/25/45/60/90/120 等快捷chip；年度倒数日在小组件自己滚到下一次；纪念日相伴天数与倒数分开；小号组件支持经典/便笺/极简三样式；轻改专注组件/通知时状态立即纠正。App 回前台重建小组件快照；免费 personal-team 签名若被剥离 App Group，改用**同团队命名粘贴板**（不是系统剪贴板、不弹粘贴提示）兼容共享，设置中的小组件指南显示真实通道状态。
+- **1.5.21 主功能**：视频强制 `.playback`/`.moviePlayback` 会话并开启音量；Tab 懒创建后常驻缓存（切回不再从顶部跳）、隐藏 tab 使用冻结时钟与活动标记、状态写入 180ms 合并；照片日记/相册缩略图全面异步；设置页移除全局 `@Published isSettingsPresented` 的失效；锁屏密码页重做（Apple 风圆形键盘/圆点/错误槽）；事件库 22 个主题、分类筛选、稳定 template ID、已加入按钮打开编辑而不是重复加入；首页新增待办摘要、完整待办页（增删改、截止日、重要、完成/恢复）；“本地小光”无 Key 可用且只读、不联网；DeepSeek 提示词加入拾光使用手册并接入待办读写工具；小红书热点顶部新增 LUMI EDIT 高级鼓励文案；关于页继续署名 Daniel 并加 Designed & developed by Daniel。
+
+**验证**：`verify-15.py` 296 checks / 0 errors（en 959 keys / zh-Hant 959 keys），云端 Xcode 构建 run `50464773538` BUILD SUCCEEDED；最终 IPA App/Widget 都 1.5.22 build 36。当前机已安装的是 **1.5.21（build 35 中间候选；Sideloadly installations.db id 16，16:02:55，hash MD5 4ef10f6c…）**；**1.5.22 最终包尚未再安装到真机**（用户已拔线，待手机重新连接后覆盖安装；免费签名 7 天有效期）。
 
 - **1.5.20 设置页懒加载再进一步**：Settings 的八张卡以前直接列在 `LazyVStack` 里（`appearanceCard; languageCard; ...`），这些 computed property 在父 body 构造时就会全部求值，`LazyVStack` 的懒加载帮不上。现在改成 `ForEach(Section.allCases) { sectionView($0) }` + `@ViewBuilder` switch，卡片只在真正进入屏幕时才求值，减少打开与滚动时的主线程开销。静态回归加入 Section/ForEach 契约检查。
 - **1.5.19 设置页滚动卡帧修复**：`dataCard` 以前在 body 里 `if let url = store.exportFileURL()`，每次设置页 body 求值都会同步 JSON pretty-print + sorted keys 整份状态并写临时文件（LazyVStack 未滚到也会构造卡片闭包），状态大时卡主线程。现在导出改为点击「导出备份」时才生成，生成后弹系统 `UIActivityViewController` 分享；临时文件 JSON 用紧凑编码。另一个卡帧源是 `LumiInterfaceStyleBridge.updateUIViewController` 每次 SwiftUI 更新都强制 `top.view.layoutIfNeeded()`：现在 `setStyle` 只在 style 真变化时设置 override，并去掉同步强布局。
@@ -140,7 +153,7 @@ lumi-ios/
 │   ├── RootView.swift         # 顶部品牌栏、浮动标签栏、Toast、页面切换
 │   ├── TodayView.swift        # 今日页全部卡片
 │   ├── PlanViews.swift        # 倒数日 / 纪念日列表、事件卡、编辑 Sheet、主卡选择
-│   ├── LumiAITools.swift      # 小光 23 个读写工具（写入走确认门）
+│   ├── LumiAITools.swift      # 小光 28 个读写工具（写入走确认门）
 │   ├── LumiAIApproval.swift   # 写入前的本机确认卡片内容
 │   ├── FocusView.swift        # 专注计时、统计、专注设置
 │   ├── SettingsSheet.swift    # 设置页
@@ -150,7 +163,7 @@ lumi-ios/
 
 ## 构建状态
 
-1.5.20 源码已在 GitHub Actions 的 macOS 15 / Xcode 16 云端编译通过（run `50458048539`，BUILD SUCCEEDED；App 与 Widget 均为 1.5.20 / build 34），包含设置卡片真正惰性构建、导出/样式桥接卡帧修复、App 内小组件选日，并保留照片缩放修复、独立 LumiClock、首页新层级、热点修复、滚动记忆、时间轴日历与照片/视频。**2026-12-19 15:22 已通过 Sideloadly 100% 实际安装到 iPhone 天天开心（18.7.12，UDID 00008020-001C75A411A2002E @USB）**：Sideloadly 显示 MD5 `9d528f9bf69b5339a7efd94e7e648410` 与成品一致，installations.db id 15 / ipa_id 13 / version 1.5.20 / last_error 空 / failures 0；已保存 Sideloadly 100% 截图。1.5.11–1.5.19 只编译未安装；之前最后安装版本是 1.5.10（id 14）。
+1.5.22 最终源码已在 GitHub Actions macOS 15 / Xcode 16 编译通过（run `50464773538`，BUILD SUCCEEDED；App 与 Widget 均 1.5.22 / build 36；`verify-15.py` 296 checks）。**当前手机已安装的是 1.5.21 中间构建**：2026-12-19 16:02:55 通过 Sideloadly 完成（installations.db id 16 / ipa_id 14 / version 1.5.21 / failures 0 / MD5 4ef10f6c…）；1.5.22 的最终包尚未安装（手机已拔线）。此前 1.5.20 在 15:22 安装（id 15），1.5.11–1.5.19 只编译未安装。
 
 ---
 
