@@ -27,9 +27,9 @@ struct WidgetGuideView: View {
                             .frame(width: 40, height: 40)
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title)
+                            Text(L10n(item.title))
                                 .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
-                            Text(item.detail)
+                            Text(L10n(item.detail))
                                 .font(LumiTheme.font(size: 12))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                                 .lineSpacing(2)

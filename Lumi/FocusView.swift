@@ -49,7 +49,7 @@ struct FocusTimerCard: View {
                     .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer()
-                Text("\(timer.cycleDone) / \(store.state.settings.cycles) 轮")
+                Text(L10nFormat("%lld / %lld 轮", timer.cycleDone, store.state.settings.cycles))
                     .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .monospacedDigit()
@@ -66,13 +66,13 @@ struct FocusTimerCard: View {
             HStack(spacing: 10) {
                 HStack(spacing: 4) {
                     Image(systemName: "clock")
-                    Text("现在 \(LumiLogic.hmsString(now))")
+                    Text(L10nFormat("现在 %@", LumiLogic.hmsString(now)))
                         .monospacedDigit()
                 }
                 Spacer(minLength: 4)
                 HStack(spacing: 4) {
                     Image(systemName: "flag.checkered")
-                    Text("预计结束 \(LumiLogic.hmString(finish))")
+                    Text(L10nFormat("预计结束 %@", LumiLogic.hmString(finish)))
                         .monospacedDigit()
                 }
             }
@@ -98,7 +98,7 @@ struct FocusTimerCard: View {
                     .frame(width: 250, height: 250)
 
                 VStack(spacing: 5) {
-                    Text(mode == .focus ? "专 注" : mode.title)
+                    Text(mode == .focus ? L10n("专 注") : mode.title)
                         .font(LumiTheme.font(size: 10, weight: .bold, design: .rounded))
                         .tracking(1.5)
                         .foregroundStyle(LumiTheme.secondaryLabel)
@@ -114,9 +114,9 @@ struct FocusTimerCard: View {
                             Text(mode.runningTitle)
                         } else if paused {
                             Image(systemName: "pause.fill").font(LumiTheme.font(size: 8, weight: .bold))
-                            Text("已暂停 · 轻轻继续")
+                            Text(L10n("已暂停 · 轻轻继续"))
                         } else {
-                            Text("准备好了吗")
+                            Text(L10n("准备好了吗"))
                         }
                     }
                     .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
@@ -145,7 +145,7 @@ struct FocusTimerCard: View {
                 Button {
                     store.toggleTimer()
                 } label: {
-                    Label(running ? "暂停" : (paused ? mode.resumeTitle : mode.startTitle), systemImage: running ? "pause.fill" : "play.fill")
+                    Label(running ? L10n("暂停") : (paused ? mode.resumeTitle : mode.startTitle), systemImage: running ? "pause.fill" : "play.fill")
                 }
                 .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
 
@@ -219,7 +219,7 @@ struct FocusTimerCard: View {
                     .frame(width: index < timer.cycleDone ? 14 : 6, height: 6)
                     .animation(.snappy(duration: 0.28, extraBounce: 0.02), value: timer.cycleDone)
             }
-            Text("已完成 \(timer.cycleDone) 个专注")
+            Text(L10nFormat("已完成 %lld 个专注", timer.cycleDone))
                 .font(LumiTheme.font(size: 10, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .padding(.leading, 3)
@@ -271,7 +271,7 @@ struct FocusStatsCard: View {
                     .font(LumiTheme.font(size: 11))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer(minLength: 4)
-                Text("本周 \(weekMinutes) 分钟")
+                Text(L10nFormat("本周 %lld 分钟", weekMinutes))
                     .font(LumiTheme.font(size: 11, weight: .semibold))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .monospacedDigit()
@@ -314,7 +314,7 @@ struct FocusStatsCard: View {
             let date = cal.date(byAdding: .day, value: -offset, to: store.now) ?? store.now
             let key = LumiLogic.dateKey(date)
             let minutes = Int((store.state.stats[key]?.focusSeconds ?? 0) / 60)
-            result.append(DayBar(id: offset, label: offset == 0 ? "今天" : LumiLogic.weekday(date).replacingOccurrences(of: "星期", with: ""), minutes: minutes, isToday: offset == 0))
+            result.append(DayBar(id: offset, label: offset == 0 ? L10n("今天") : LumiLogic.shortWeekday(date), minutes: minutes, isToday: offset == 0))
         }
         return result
     }
@@ -361,7 +361,7 @@ struct FocusSettingsCard: View {
 
     private func durationRow(_ title: String, value: Int, unit: String, kind: DurationAdjustment, minimum: Int, maximum: Int) -> some View {
         HStack(spacing: 8) {
-            Text(title)
+            Text(L10n(title))
                 .font(LumiTheme.font(size: 14, weight: .medium))
             Spacer(minLength: 6)
             Button {
@@ -375,7 +375,7 @@ struct FocusSettingsCard: View {
             .buttonStyle(LumiPressStyle(scale: 0.9))
             .disabled(value <= minimum)
             .opacity(value <= minimum ? 0.35 : 1)
-            .accessibilityLabel("减少\(title)")
+            .accessibilityLabel(L10nFormat("减少%@", L10n(title)))
 
             Text("\(value)")
                 .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
@@ -383,7 +383,7 @@ struct FocusSettingsCard: View {
                 .frame(minWidth: 30)
                 .contentTransition(.numericText(countsDown: false))
 
-            Text(unit)
+            Text(L10n(unit))
                 .font(LumiTheme.font(size: 11))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .frame(width: 28, alignment: .leading)
@@ -399,7 +399,7 @@ struct FocusSettingsCard: View {
             .buttonStyle(LumiPressStyle(scale: 0.9))
             .disabled(value >= maximum)
             .opacity(value >= maximum ? 0.35 : 1)
-            .accessibilityLabel("增加\(title)")
+            .accessibilityLabel(L10nFormat("增加%@", L10n(title)))
         }
     }
 
@@ -409,9 +409,9 @@ struct FocusSettingsCard: View {
             set: { _ in store.toggle(key) }
         )) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
+                Text(L10n(title))
                     .font(LumiTheme.font(size: 14, weight: .medium))
-                Text(subtitle)
+                Text(L10n(subtitle))
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)

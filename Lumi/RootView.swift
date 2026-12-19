@@ -330,7 +330,7 @@ struct AIChatSheet: View {
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(showKeyEditor ? "返回" : "Key") {
+                    Button(L10n(showKeyEditor ? "返回" : "Key")) {
                         withAnimation(.easeOut(duration: 0.18)) { showKeyEditor.toggle() }
                     }
                     .fontWeight(.semibold)
@@ -373,7 +373,7 @@ struct AIChatSheet: View {
                     .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.card))
                     .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
                 if let error = store.aiError {
-                    Label(error, systemImage: "exclamationmark.circle.fill")
+                    Label(L10n(error), systemImage: "exclamationmark.circle.fill")
                         .font(LumiTheme.font(size: 12, weight: .medium))
                         .foregroundStyle(Color.red)
                 }
@@ -434,7 +434,7 @@ struct AIChatSheet: View {
                                         HStack(spacing: 8) {
                                             Image(systemName: "sparkles")
                                                 .foregroundStyle(LumiTheme.accent)
-                                            Text(suggestion)
+                                            Text(L10n(suggestion))
                                                 .font(LumiTheme.font(size: 13, weight: .medium))
                                                 .multilineTextAlignment(.leading)
                                             Spacer(minLength: 0)
@@ -465,7 +465,7 @@ struct AIChatSheet: View {
                             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LumiTheme.card))
                         }
                         if let error = store.aiError {
-                            Label(error, systemImage: "exclamationmark.circle.fill")
+                            Label(L10n(error), systemImage: "exclamationmark.circle.fill")
                                 .font(LumiTheme.font(size: 12, weight: .medium))
                                 .foregroundStyle(Color.red)
                                 .padding(.vertical, 4)
@@ -506,7 +506,7 @@ struct AIChatSheet: View {
                             Label("照片已附上", systemImage: "photo.fill")
                                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
                                 .foregroundStyle(LumiTheme.accent)
-                            Text(attachedSummary)
+                            Text(L10n("已在本机提取照片的场景与文字，发送后小光会结合理解。"))
                                 .font(LumiTheme.font(size: 10))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                                 .lineLimit(2)
@@ -531,14 +531,14 @@ struct AIChatSheet: View {
                     .padding(.horizontal, 14)
                 }
                 if let photoError {
-                    Text(photoError)
+                    Text(L10n(photoError))
                         .font(LumiTheme.font(size: 11, weight: .medium))
                         .foregroundStyle(Color.red)
                         .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let speechError = speech.errorMessage {
-                    Text(speechError)
+                    Text(L10n(speechError))
                         .font(LumiTheme.font(size: 11, weight: .medium))
                         .foregroundStyle(Color.red)
                         .padding(.horizontal, 16)
@@ -668,7 +668,7 @@ struct AIBubble: View {
             if isUser { Spacer(minLength: 42) }
             VStack(alignment: isUser ? .trailing : .leading, spacing: 5) {
                 if let label = message.attachmentLabel {
-                    Label(label, systemImage: "photo.fill")
+                    Label(L10n(label), systemImage: "photo.fill")
                         .font(LumiTheme.font(size: 10.5, weight: .semibold))
                         .foregroundStyle(isUser ? Color.white.opacity(0.82) : LumiTheme.secondaryLabel)
                         .padding(.horizontal, 4)

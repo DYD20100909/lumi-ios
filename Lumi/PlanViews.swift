@@ -278,7 +278,7 @@ struct EventCardView: View {
                 HStack(spacing: 5) {
                     Image(systemName: event.kind.symbol)
                         .font(LumiTheme.font(size: 11, weight: .semibold))
-                    Text(event.kind.title + (event.isSample ? " · 示例" : ""))
+                    Text(event.kind.title + (event.isSample ? L10n(" · 示例") : ""))
                         .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                 }
                 .foregroundStyle(event.color.primary)
@@ -332,7 +332,7 @@ struct EventCardView: View {
                 Button {
                     detailOpen = true
                 } label: {
-                    Label("查看照片与日记 · \(entries.count)", systemImage: "photo.on.rectangle")
+                    Label(L10nFormat("查看照片与日记 · %lld", entries.count), systemImage: "photo.on.rectangle")
                         .font(LumiTheme.font(size: 11.5, weight: .semibold))
                         .foregroundStyle(event.color.primary)
                 }
@@ -355,7 +355,7 @@ struct EventCardView: View {
         if event.kind == .countdown {
             if moment.state == .passed {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(moment.days > 0 ? "已过" : "已抵达")
+                        Text(L10n(moment.days > 0 ? "已过" : "已抵达"))
                         .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     if moment.days > 0 {
                         Text("\(moment.days)")
@@ -369,7 +369,7 @@ struct EventCardView: View {
                 .foregroundStyle(LumiTheme.secondaryLabel)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(moment.days > 0 ? "还有" : "就在今天")
+                    Text(L10n(moment.days > 0 ? "还有" : "就在今天"))
                         .font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                     if moment.days > 0 {
                         Text("\(moment.days)")
@@ -391,7 +391,7 @@ struct EventCardView: View {
             }
         } else {
             if moment.state == .anniversaryToday {
-                Text(moment.years > 0 ? "今天 · 第 \(moment.years) 周年" : "今天，故事开始的第一天")
+                Text(moment.years > 0 ? L10nFormat("今天 · 第 %lld 周年", moment.years) : L10n("今天，故事开始的第一天"))
                     .font(LumiTheme.font(size: 30, weight: .bold, design: .rounded))
                     .foregroundStyle(event.color.primary)
             } else if moment.state == .anniversaryNotStarted {
@@ -412,7 +412,7 @@ struct EventCardView: View {
                     Text("天").font(LumiTheme.font(size: 17, weight: .semibold, design: .rounded))
                 }
                 .foregroundStyle(event.color.primary)
-                Text(moment.years > 0 ? "距离 \(moment.years) 周年，还有 \(moment.days) 天" : "距离第一个纪念日，还有 \(moment.days) 天")
+                Text(moment.years > 0 ? L10nFormat("距离 %lld 周年，还有 %lld 天", moment.years, moment.days) : L10nFormat("距离第一个纪念日，还有 %lld 天", moment.days))
                     .font(LumiTheme.font(size: 12.5, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
@@ -468,21 +468,21 @@ struct EventCardView: View {
             return LumiLogic.cnDate(event.date, includeYear: true, includeWeekday: true)
         }
         if moment.state == .anniversaryToday {
-            return "始于 " + LumiLogic.cnDate(event.date, includeYear: true)
+            return L10nFormat("始于 %@", LumiLogic.cnDate(event.date, includeYear: true))
         }
         return LumiLogic.cnDate(moment.targetDate, includeYear: true, includeWeekday: true)
     }
 
     private var footerLabel: String {
         if event.kind == .anniversary {
-            if moment.state == .anniversaryToday { return "今天就是纪念日" }
-            if moment.state == .anniversaryNotStarted { return "即将开始" }
-            return moment.days > 0 ? "下一个纪念日还有 \(moment.days) 天" : "下一个纪念日就是今天"
+            if moment.state == .anniversaryToday { return L10n("今天就是纪念日") }
+            if moment.state == .anniversaryNotStarted { return L10n("即将开始") }
+            return moment.days > 0 ? L10nFormat("下一个纪念日还有 %lld 天", moment.days) : L10n("下一个纪念日就是今天")
         }
         if moment.state == .passed {
-            return moment.days > 0 ? "已过去 \(moment.days) 天" : "已抵达"
+            return moment.days > 0 ? L10nFormat("已过去 %lld 天", moment.days) : L10n("已抵达")
         }
-        return "已期待 \(Int(countdownFraction * 100))%"
+        return L10nFormat("已期待 %lld%%", Int(countdownFraction * 100))
     }
 }
 
@@ -555,7 +555,7 @@ struct EventEditorSheet: View {
                     .pickerStyle(.segmented)
                     .tint(LumiTheme.accent)
 
-                    Text(kind == .countdown ? "给未来的某个日子，留一份期待。" : "记住一个起点，拾光帮你数着第几天。")
+                    Text(L10n(kind == .countdown ? "给未来的某个日子，留一份期待。" : "记住一个起点，拾光帮你数着第几天。"))
                         .font(LumiTheme.font(size: 12))
                         .foregroundStyle(LumiTheme.secondaryLabel)
 
@@ -593,7 +593,7 @@ struct EventEditorSheet: View {
                                         .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.72)))
                                     }
                                     .buttonStyle(LumiPressStyle(scale: 0.94))
-                                    .accessibilityLabel("分类：\(item.title)\(selected ? "，已选中" : "")")
+                                    .accessibilityLabel(L10nFormat("分类：%@%@", item.title, selected ? L10n("，已选中") : ""))
                                 }
                             }
                         }
@@ -616,7 +616,7 @@ struct EventEditorSheet: View {
 
                     VStack(alignment: .leading, spacing: 8) {
                         fieldLabel("名字")
-                        TextField(kind == .countdown ? "比如：2027 · 新年" : "比如：与美好相遇", text: $title)
+                        TextField(L10n(kind == .countdown ? "比如：2027 · 新年" : "比如：与美好相遇"), text: $title)
                             .font(LumiTheme.font(size: 18, weight: .semibold, design: .rounded))
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
@@ -668,7 +668,7 @@ struct EventEditorSheet: View {
                                 .accessibilityLabel("颜色：\(swatch.name)\(color == swatch ? "，已选中" : "")")
                             }
                         }
-                        Text("已选：\(color.name)")
+                        Text(L10nFormat("已选：%@", color.name))
                             .font(LumiTheme.font(size: 11, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -754,7 +754,7 @@ struct EventEditorSheet: View {
                         }
                         HStack(spacing: 8) {
                             PhotosPicker(selection: $selectedPhoto, matching: .images) {
-                                Label(isPhotoLoading ? "读取中…" : "选择照片", systemImage: "photo.on.rectangle.angled")
+                                Label(L10n(isPhotoLoading ? "读取中…" : "选择照片"), systemImage: "photo.on.rectangle.angled")
                                     .font(LumiTheme.font(size: 12, weight: .semibold))
                                     .foregroundStyle(LumiTheme.accent)
                                     .padding(.horizontal, 12)
@@ -774,11 +774,11 @@ struct EventEditorSheet: View {
                             .opacity(diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pendingPhotoData == nil ? 0.45 : 1)
                         }
                         if let diaryError {
-                            Label(diaryError, systemImage: "exclamationmark.circle.fill")
+                            Label(L10n(diaryError), systemImage: "exclamationmark.circle.fill")
                                 .font(LumiTheme.font(size: 11, weight: .medium))
                                 .foregroundStyle(Color.red)
                         }
-                        Text("照片保存在这台 iPhone 的应用目录里，不会上传；目前导出的 JSON 备份只含文字记录。")
+                        Text("照片直接引用系统相册，不会在应用内重复保存；App 内备注只存在这台设备，不会写回照片。")
                             .font(LumiTheme.font(size: 10))
                             .foregroundStyle(LumiTheme.tertiaryLabel)
                             .fixedSize(horizontal: false, vertical: true)
@@ -787,14 +787,14 @@ struct EventEditorSheet: View {
                     .background(formCard)
 
                     if let errorText {
-                        Label(errorText, systemImage: "exclamationmark.circle.fill")
+                        Label(L10n(errorText), systemImage: "exclamationmark.circle.fill")
                             .font(LumiTheme.font(size: 12, weight: .medium))
                             .foregroundStyle(Color.red)
                             .transition(.opacity.combined(with: .offset(y: -3)))
                     }
 
                     Button(action: save) {
-                        Label(isNew ? (kind == .countdown ? "记下这个倒数日" : "记下这个纪念日") : "保存修改", systemImage: "checkmark")
+                        Label(L10n(isNew ? (kind == .countdown ? "记下这个倒数日" : "记下这个纪念日") : "保存修改"), systemImage: "checkmark")
                     }
                     .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
                     .padding(.top, 2)
@@ -809,7 +809,7 @@ struct EventEditorSheet: View {
             .background(LumiTheme.background.ignoresSafeArea())
             .scrollDismissesKeyboard(.interactively)
             .task(id: selectedPhoto) { await loadSelectedPhoto() }
-            .navigationTitle(isNew ? "新建日子" : "编辑日子")
+            .navigationTitle(L10n(isNew ? "新建日子" : "编辑日子"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -845,7 +845,7 @@ struct EventEditorSheet: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                Text(LumiLogic.localizedDateTime(entry.date))
                     .font(LumiTheme.font(size: 10, weight: .medium))
                     .foregroundStyle(LumiTheme.tertiaryLabel)
                 if !entry.text.isEmpty {
@@ -879,22 +879,17 @@ struct EventEditorSheet: View {
         diaryError = nil
         defer { isPhotoLoading = false }
         _ = await LumiPhotoLibrary.requestAccessIfNeeded()
-        if let assetID = item.itemIdentifier,
-           let image = LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 900, height: 900)) {
-            pendingAssetID = assetID
-            pendingPhoto = image
-            pendingPhotoData = nil
+        guard let assetID = item.itemIdentifier else {
+            diaryError = "这张照片没有可引用的相册标识，请换一张系统相册照片。"
             return
         }
-        pendingAssetID = nil
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let image = UIImage(data: data),
-              let jpeg = image.jpegData(compressionQuality: 0.82) else {
-            diaryError = "这张照片没能读取，请换一张试试。"
+        guard let image = LumiPhotoLibrary.image(for: assetID, targetSize: CGSize(width: 900, height: 900)) else {
+            diaryError = "需要允许拾光访问系统相册才能引用这张照片；不会在应用内另存副本。"
             return
         }
+        pendingAssetID = assetID
         pendingPhoto = image
-        pendingPhotoData = jpeg
+        pendingPhotoData = nil
     }
 
     private func entryImage(_ entry: DiaryEntry) -> UIImage? {
@@ -909,11 +904,11 @@ struct EventEditorSheet: View {
 
     private func addDiaryEntry() {
         let text = diaryDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty || pendingPhotoData != nil else { return }
+        guard !text.isEmpty || pendingPhotoData != nil || pendingAssetID != nil else { return }
         var fileName: String?
         if pendingAssetID == nil, let data = pendingPhotoData {
             guard let saved = LumiPhotoStore.save(data: data) else {
-                diaryError = "照片没能保存到本机，请再试一次。"
+                diaryError = L10n("照片没能保存到本机，请再试一次。")
                 return
             }
             fileName = saved
@@ -936,7 +931,7 @@ struct EventEditorSheet: View {
     }
 
     private func fieldLabel(_ text: String) -> some View {
-        Text(text)
+        Text(L10n(text))
             .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
             .tracking(0.6)
             .foregroundStyle(LumiTheme.secondaryLabel)
@@ -1030,11 +1025,11 @@ struct FeaturedPickerSheet: View {
                     .background(Circle().fill(tint.opacity(0.13)))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(event?.title ?? "自动挑选")
+                    Text(event?.title ?? L10n("自动挑选"))
                         .font(LumiTheme.font(size: 15, weight: .semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    Text(event == nil ? "展示最近的一个值得期待的日子" : "\(event?.kind.title ?? "") · \(relativeDate(event))")
+                    Text(event == nil ? L10n("展示最近的一个值得期待的日子") : "\(event?.kind.title ?? "") · \(relativeDate(event))")
                         .font(LumiTheme.font(size: 11.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .lineLimit(1)
@@ -1053,15 +1048,15 @@ struct FeaturedPickerSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(LumiPressStyle(scale: 0.985))
-        .accessibilityLabel((event?.title ?? "自动挑选") + (selected ? "，已选中" : ""))
+        .accessibilityLabel((event?.title ?? L10n("自动挑选")) + (selected ? L10n("，已选中") : ""))
     }
 
     private func relativeDate(_ event: DayEvent?) -> String {
         guard let event else { return "" }
         let moment = LumiLogic.moment(for: event, at: store.now)
-        if moment.state == .anniversaryToday { return "今天" }
-        if moment.state == .passed { return moment.days > 0 ? "已过 \(moment.days) 天" : "已抵达" }
-        return moment.days > 0 ? "还有 \(moment.days) 天" : "就在今天"
+        if moment.state == .anniversaryToday { return L10n("今天") }
+        if moment.state == .passed { return moment.days > 0 ? L10nFormat("已过 %lld 天", moment.days) : L10n("已抵达") }
+        return moment.days > 0 ? L10nFormat("还有 %lld 天", moment.days) : L10n("就在今天")
     }
 }
 
@@ -1086,7 +1081,7 @@ struct EventDetailSheet: View {
                                 .foregroundStyle(event.color.primary)
                             Text(event.title)
                                 .font(LumiTheme.font(size: 28, weight: .bold, design: .rounded))
-                            Text(event.date.formatted(date: .long, time: .shortened))
+                            Text(LumiLogic.localizedDateTime(event.date, dateStyle: .long, timeStyle: .short))
                                 .font(LumiTheme.font(size: 13))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                             if !event.note.isEmpty {
@@ -1125,7 +1120,7 @@ struct EventDetailSheet: View {
                                                 .font(LumiTheme.font(size: 14))
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
-                                        Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                                        Text(LumiLogic.localizedDateTime(entry.date))
                                             .font(LumiTheme.font(size: 10))
                                             .foregroundStyle(LumiTheme.tertiaryLabel)
                                     }

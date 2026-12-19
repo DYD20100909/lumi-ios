@@ -199,7 +199,7 @@ struct SettingsSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("锁屏密码")
                             .font(LumiTheme.font(size: 14, weight: .semibold))
-                        Text(store.passcodeEnabled ? "已开启 · \(store.passcodeKind.shortTitle)" : "6 位数字或自定义密码 · 默认关闭")
+                        Text(store.passcodeEnabled ? L10nFormat("已开启 · %@", store.passcodeKind.shortTitle) : L10n("6 位数字或自定义密码 · 默认关闭"))
                             .font(LumiTheme.font(size: 10.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -390,8 +390,8 @@ struct SettingsSheet: View {
                 .frame(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(LumiTheme.font(size: 14, weight: .semibold))
-                Text(subtitle).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
+                    Text(L10n(title)).font(LumiTheme.font(size: 14, weight: .semibold))
+                    Text(L10n(subtitle)).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
             }
             Spacer()
             Image(systemName: "chevron.right")
@@ -425,7 +425,7 @@ struct SettingsSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("今日热点（微博 / 小红书）")
                             .font(LumiTheme.font(size: 12, weight: .medium))
-                        Text(store.state.settings.hotEnabled ? "已开启 · 可在今天页查看" : "默认关闭 · 需要时再开启")
+                        Text(L10n(store.state.settings.hotEnabled ? "已开启 · 可在今天页查看" : "默认关闭 · 需要时再开启"))
                             .font(LumiTheme.font(size: 10.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -473,7 +473,7 @@ struct SettingsSheet: View {
             Image(systemName: symbol)
                 .font(LumiTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(LumiTheme.accent)
-            Text(title)
+                Text(L10n(title))
                 .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
@@ -502,11 +502,11 @@ struct DateCalculatorView: View {
                     dateRow(title: "后来的那天", date: $secondDate)
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(dayDelta == 0 ? "就是同一天" : (dayDelta > 0 ? "相隔 \(dayDelta) 天" : "早了 \(-dayDelta) 天"))
+                    Text(dayDelta == 0 ? L10n("就是同一天") : (dayDelta > 0 ? L10nFormat("相隔 %lld 天", dayDelta) : L10nFormat("早了 %lld 天", -dayDelta)))
                         .font(LumiTheme.font(size: 30, weight: .bold, design: .rounded))
                         .foregroundStyle(LumiTheme.accent)
                     if dayDelta != 0 {
-                        Text("也就是 \(abs(dayDelta) / 7) 周 \(abs(dayDelta) % 7) 天。")
+                        Text(L10nFormat("也就是 %lld 周 %lld 天。", abs(dayDelta) / 7, abs(dayDelta) % 7))
                             .font(LumiTheme.font(size: 13, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -535,11 +535,11 @@ struct DateCalculatorView: View {
 
     private func dateRow(title: String, date: Binding<Date>) -> some View {
         HStack {
-            Text(title).font(LumiTheme.font(size: 13, weight: .medium))
+            Text(L10n(title)).font(LumiTheme.font(size: 13, weight: .medium))
             Spacer()
             DatePicker("", selection: date, displayedComponents: .date)
                 .labelsHidden()
-                .environment(\.locale, Locale(identifier: "zh-Hans"))
+                .environment(\.locale, Locale(identifier: LumiLocalization.current.localeIdentifier))
         }
         .padding(14)
         .lumiCard(corner: 18, padding: 0)
@@ -593,14 +593,14 @@ struct MilestonesView: View {
                             }
                             .frame(width: 56)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("「\(row.title)」第 \(row.day) 天")
+                                Text(L10nFormat("「%@」第 %lld 天", row.title, row.day))
                                     .font(LumiTheme.font(size: 14, weight: .semibold))
-                                Text(row.date.formatted(date: .long, time: .omitted))
+                                Text(LumiLogic.localizedDate(row.date, style: .long))
                                     .font(LumiTheme.font(size: 11))
                                     .foregroundStyle(LumiTheme.secondaryLabel)
                             }
                             Spacer()
-                            Text(row.daysUntil <= 0 ? "就是今天" : "还有 \(row.daysUntil) 天")
+                            Text(row.daysUntil <= 0 ? L10n("就是今天") : L10nFormat("还有 %lld 天", row.daysUntil))
                                 .font(LumiTheme.font(size: 11, weight: .semibold))
                                 .foregroundStyle(row.daysUntil <= 0 ? LumiTheme.accent : LumiTheme.secondaryLabel)
                         }
@@ -683,7 +683,7 @@ struct AlbumGalleryView: View {
                                         .foregroundStyle(LumiTheme.secondaryLabel)
                                         .lineLimit(2)
                                 }
-                                Text(item.date.formatted(date: .abbreviated, time: .shortened))
+                                Text(LumiLogic.localizedDateTime(item.date))
                                     .font(LumiTheme.font(size: 9.5))
                                     .foregroundStyle(LumiTheme.tertiaryLabel)
                             }
@@ -738,8 +738,8 @@ struct EventLibraryView: View {
                             .frame(width: 40, height: 40)
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(template.title).font(LumiTheme.font(size: 15, weight: .semibold))
-                            Text(template.note).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel).lineLimit(2)
+                            Text(L10n(template.title)).font(LumiTheme.font(size: 15, weight: .semibold))
+                            Text(L10n(template.note)).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel).lineLimit(2)
                         }
                         Spacer(minLength: 0)
                         Button("加入") {
@@ -751,7 +751,7 @@ struct EventLibraryView: View {
                         .frame(height: 34)
                         .background(Capsule().fill(LumiTheme.accent))
                         .buttonStyle(LumiPressStyle(scale: 0.94))
-                        .accessibilityLabel("把\(template.title)加入我的日子")
+                        .accessibilityLabel(L10nFormat("把%@加入我的日子", L10n(template.title)))
                     }
                     .padding(12)
                     .lumiCard(corner: 20, padding: 0)
@@ -774,7 +774,7 @@ struct EventLibraryView: View {
         case .anniversary:
             date = today
         }
-        let event = DayEvent(title: template.title, kind: template.kind, date: date, color: .rose, note: template.note, category: template.kind == .anniversary ? .anniversary : .life)
+        let event = DayEvent(title: L10n(template.title), kind: template.kind, date: date, color: .rose, note: L10n(template.note), category: template.kind == .anniversary ? .anniversary : .life)
         store.saveEvent(event, isNew: true)
         if store.state.settings.haptics { LumiFeedback.success(enabled: true) }
     }
@@ -835,8 +835,8 @@ struct ToolsSheet: View {
                 .frame(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(LumiTheme.font(size: 14, weight: .semibold))
-                Text(subtitle).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
+                Text(L10n(title)).font(LumiTheme.font(size: 14, weight: .semibold))
+                Text(L10n(subtitle)).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
             }
             Spacer()
             Image(systemName: "chevron.right")

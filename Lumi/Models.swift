@@ -735,6 +735,16 @@ enum LumiLogic {
         return "星期" + names[calendar.component(.weekday, from: date) - 1]
     }
 
+    static func shortWeekday(_ date: Date) -> String {
+        if LumiLocalization.current == .en {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US")
+            formatter.dateFormat = "EEE"
+            return formatter.string(from: date)
+        }
+        return String(weekday(date).dropFirst(2))
+    }
+
     static func cnDate(_ date: Date, includeYear: Bool = true, includeWeekday: Bool = false) -> String {
         if LumiLocalization.current == .en {
             let formatter = DateFormatter()
@@ -761,6 +771,26 @@ enum LumiLogic {
         let minute = cal.component(.minute, from: date)
         if hour == 0 && minute == 0 { return cnDate(date, includeYear: true, includeWeekday: true) }
         return cnDate(date, includeYear: true, includeWeekday: true) + String(format: " %02d:%02d", hour, minute)
+    }
+
+    static func localizedDate(_ date: Date, style: DateFormatter.Style = .medium) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: LumiLocalization.current.localeIdentifier)
+        formatter.dateStyle = style
+        formatter.timeStyle = .none
+        return formatter.string(from: date)
+    }
+
+    static func localizedDateTime(
+        _ date: Date,
+        dateStyle: DateFormatter.Style = .medium,
+        timeStyle: DateFormatter.Style = .short
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: LumiLocalization.current.localeIdentifier)
+        formatter.dateStyle = dateStyle
+        formatter.timeStyle = timeStyle
+        return formatter.string(from: date)
     }
 
     static func hotCount(_ value: Int) -> String {

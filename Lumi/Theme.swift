@@ -461,15 +461,15 @@ struct SectionTitle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(kicker.uppercased())
+            Text(L10n(kicker).uppercased())
                 .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
                 .tracking(1.7)
                 .foregroundStyle(LumiTheme.accent)
-            Text(title)
+            Text(L10n(title))
                 .font(LumiTheme.displayFont)
                 .tracking(-1.2)
                 .foregroundStyle(.primary)
-            Text(subtitle)
+            Text(L10n(subtitle))
                 .font(LumiTheme.font(size: 14, weight: .regular))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
@@ -494,10 +494,10 @@ struct EmptyStateView<Action: View>: View {
                     .font(LumiTheme.font(size: 32, weight: .medium))
                     .foregroundStyle(LumiTheme.accent)
             }
-            Text(title)
+            Text(L10n(title))
                 .font(LumiTheme.font(size: 21, weight: .bold, design: .rounded))
                 .multilineTextAlignment(.center)
-            Text(message)
+            Text(L10n(message))
                 .font(LumiTheme.font(size: 14))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .multilineTextAlignment(.center)

@@ -190,7 +190,7 @@ final class LumiStore: ObservableObject {
     // MARK: - Toast + haptics
 
     func showToast(_ text: String, symbol: String = "sparkles", error: Bool = false) {
-        let message = ToastMessage(text: text, symbol: symbol, isError: error)
+        let message = ToastMessage(text: L10n(text), symbol: symbol, isError: error)
         withAnimation(.snappy(duration: 0.32, extraBounce: 0)) { toast = message }
         toastTask?.cancel()
         if state.settings.haptics { LumiFeedback.tap() }

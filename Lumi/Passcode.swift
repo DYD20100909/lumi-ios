@@ -7,10 +7,10 @@ enum LumiPasscodeKind: String, CaseIterable, Identifiable {
     case custom
 
     var id: String { rawValue }
-    var title: String { self == .sixDigits ? "6 位数字密码" : "自定义密码" }
-    var shortTitle: String { self == .sixDigits ? "6 位密码" : "自定义密码" }
+    var title: String { L10n(self == .sixDigits ? "6 位数字密码" : "自定义密码") }
+    var shortTitle: String { L10n(self == .sixDigits ? "6 位密码" : "自定义密码") }
     var hint: String {
-        self == .sixDigits ? "输入 6 位数字" : "输入自定义密码"
+        L10n(self == .sixDigits ? "输入 6 位数字" : "输入自定义密码")
     }
 }
 
@@ -34,16 +34,16 @@ enum LumiPasscodeStore {
     static func validate(_ raw: String, kind: LumiPasscodeKind) -> String? {
         if kind == .sixDigits {
             guard raw.count == 6, raw.allSatisfy({ $0.isASCII && $0.isNumber }) else {
-                return "6 位密码只能包含 6 个数字。"
+                return L10n("6 位密码只能包含 6 个数字。")
             }
             return nil
         }
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard value.count >= 4, value.count <= 12 else {
-            return "自定义密码需要 4–12 个字符。"
+            return L10n("自定义密码需要 4–12 个字符。")
         }
         guard !value.contains(where: { $0.isWhitespace }) else {
-            return "自定义密码不能包含空格。"
+            return L10n("自定义密码不能包含空格。")
         }
         return nil
     }
@@ -242,7 +242,7 @@ struct PasscodeLockView: View {
             errorMessage = ""
             return
         }
-        errorMessage = "密码不对，再试一次。"
+        errorMessage = L10n("密码不对，再试一次。")
         input = ""
         if store.state.settings.haptics { LumiFeedback.warning(enabled: true) }
         withAnimation(.easeInOut(duration: 0.08).repeatCount(3, autoreverses: true)) { shakes = 8 }
@@ -269,9 +269,9 @@ struct PasscodeSettingsView: View {
                         .frame(width: 48, height: 48)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accent))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(store.passcodeEnabled ? "锁屏密码已开启" : "锁屏密码未开启")
+                        Text(L10n(store.passcodeEnabled ? "锁屏密码已开启" : "锁屏密码未开启"))
                             .font(LumiTheme.font(size: 19, weight: .bold, design: .rounded))
-                        Text(store.passcodeEnabled ? "当前：\(store.passcodeKind.title)" : "开启后，回到拾光需要先解锁。")
+                        Text(store.passcodeEnabled ? L10nFormat("当前：%@", store.passcodeKind.title) : L10n("开启后，回到拾光需要先解锁。"))
                             .font(LumiTheme.font(size: 12))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -284,7 +284,7 @@ struct PasscodeSettingsView: View {
                     field(title: "当前密码", text: $current, placeholder: "先验证当前密码")
                 }
                 VStack(alignment: .leading, spacing: 9) {
-                    Text(store.passcodeEnabled ? "新的密码类型" : "选择密码类型")
+                    Text(L10n(store.passcodeEnabled ? "新的密码类型" : "选择密码类型"))
                         .font(LumiTheme.font(size: 12, weight: .semibold))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                     Picker("密码类型", selection: $kind) {
@@ -308,7 +308,7 @@ struct PasscodeSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Button(store.passcodeEnabled ? "保存新密码" : "开启锁屏密码") {
+                Button(L10n(store.passcodeEnabled ? "保存新密码" : "开启锁屏密码")) {
                     saveOrEnable()
                 }
                 .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
@@ -360,7 +360,7 @@ struct PasscodeSettingsView: View {
         let needsCurrent = store.passcodeEnabled
         if needsCurrent, !store.verifyStoredPasscode(current) {
             isError = true
-            message = "当前密码不正确。"
+            message = L10n("当前密码不正确。")
             return
         }
         if let validation = LumiPasscodeStore.validate(first, kind: kind) {
@@ -370,7 +370,7 @@ struct PasscodeSettingsView: View {
         }
         guard first == second else {
             isError = true
-            message = "两次输入的密码不一样。"
+            message = L10n("两次输入的密码不一样。")
             return
         }
         let saved: Bool
@@ -381,26 +381,26 @@ struct PasscodeSettingsView: View {
         }
         if saved {
             isError = false
-            message = needsCurrent ? "锁屏密码已更新。" : "锁屏密码已开启，下次回到拾光时需要解锁。"
+            message = L10n(needsCurrent ? "锁屏密码已更新。" : "锁屏密码已开启，下次回到拾光时需要解锁。")
             current = ""
             first = ""
             second = ""
         } else {
             isError = true
-            message = "没能把密码保存到本机钥匙串，请再试一次。"
+            message = L10n("没能把密码保存到本机钥匙串，请再试一次。")
         }
     }
 
     private func disable() {
         if store.disablePasscode(current: current) {
             isError = false
-            message = "锁屏密码已关闭。"
+            message = L10n("锁屏密码已关闭。")
             current = ""
             first = ""
             second = ""
         } else {
             isError = true
-            message = "先输入正确的当前密码，才能关闭锁屏密码。"
+            message = L10n("先输入正确的当前密码，才能关闭锁屏密码。")
         }
     }
 }

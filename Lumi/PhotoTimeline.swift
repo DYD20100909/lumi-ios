@@ -58,7 +58,15 @@ struct PhotoTimelineView: View {
             let parts = key.split(separator: "-")
             let title: String
             if parts.count == 2 {
-                title = "\(parts[0])年\(Int(parts[1]) ?? 0)月"
+                if LumiLocalization.current == .en {
+                    let formatter = DateFormatter()
+                    formatter.locale = Locale(identifier: "en_US")
+                    formatter.dateFormat = "MMMM yyyy"
+                    let date = calendar.date(from: DateComponents(year: Int(parts[0]), month: Int(parts[1]), day: 1)) ?? Date()
+                    title = formatter.string(from: date)
+                } else {
+                    title = "\(parts[0])年\(Int(parts[1]) ?? 0)月"
+                }
             } else {
                 title = key
             }
@@ -116,7 +124,7 @@ struct PhotoTimelineView: View {
                     .font(LumiTheme.font(size: 25, weight: .bold, design: .rounded))
                 Spacer()
                 if model.status == .authorized || model.status == .limited {
-                    Text("\(model.assets.count) 张")
+                    Text(L10nFormat("%lld 张", model.assets.count))
                         .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -184,7 +192,7 @@ struct PhotoTimelineView: View {
                                 )
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("查看照片\(noteAccessibility(asset))")
+                            .accessibilityLabel(L10nFormat("查看照片%@", noteAccessibility(asset)))
                         }
                     }
                 }
@@ -194,8 +202,8 @@ struct PhotoTimelineView: View {
 
     private func noteAccessibility(_ asset: PHAsset) -> String {
         let note = store.photoNote(for: asset.localIdentifier)
-        var value = asset.creationDate.map { "，" + $0.formatted(date: .abbreviated, time: .omitted) } ?? ""
-        if let note, !note.text.isEmpty { value += "，有备注" }
+        var value = asset.creationDate.map { ", " + LumiLogic.localizedDate($0) } ?? ""
+        if let note, !note.text.isEmpty { value += L10n("，有备注") }
         return value
     }
 
@@ -360,13 +368,13 @@ struct PhotoNoteDetailView: View {
                 .frame(width: 34, height: 34)
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 3) {
-                Text(asset.creationDate?.formatted(date: .long, time: .shortened) ?? "拍摄时间未知")
+                Text(asset.creationDate.map { LumiLogic.localizedDateTime($0, dateStyle: .long, timeStyle: .short) } ?? L10n("拍摄时间未知"))
                     .font(LumiTheme.font(size: 14, weight: .semibold))
-                Text("\(asset.pixelWidth) × \(asset.pixelHeight) · 来自系统相册 · 仅在拾光里添加备注")
+                    Text(L10nFormat("%lld × %lld · 来自系统相册 · 仅在拾光里添加备注", asset.pixelWidth, asset.pixelHeight))
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 if let note = existingNote {
-                    Text("上次编辑：\(note.updatedAt.formatted(date: .abbreviated, time: .shortened))")
+                    Text(L10nFormat("上次编辑：%@", LumiLogic.localizedDateTime(note.updatedAt)))
                         .font(LumiTheme.font(size: 9.5))
                         .foregroundStyle(LumiTheme.tertiaryLabel)
                 }

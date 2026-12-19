@@ -190,7 +190,7 @@ struct NowCard: View {
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                     Spacer()
-                    Text(store.state.online.clockSyncedAt == nil ? "本机时间" : "已联网校时")
+                    Text(L10n(store.state.online.clockSyncedAt == nil ? "本机时间" : "已联网校时"))
                         .font(LumiTheme.font(size: 9, weight: .semibold, design: .rounded))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .padding(.horizontal, 7)
@@ -245,7 +245,7 @@ struct NowCard: View {
                             } else {
                                 Image(systemName: "globe")
                             }
-                            Text(store.isTimeSyncing ? "校时中" : "联网校时")
+                            Text(L10n(store.isTimeSyncing ? "校时中" : "联网校时"))
                         }
                         .font(LumiTheme.font(size: 9.5, weight: .semibold))
                         .foregroundStyle(LumiTheme.secondaryLabel)
@@ -427,7 +427,7 @@ struct HeroCard: View {
             HStack(spacing: 8) {
                 HStack(spacing: 5) {
                     Image(systemName: event.kind.symbol).font(LumiTheme.font(size: 11, weight: .semibold))
-                    Text(event.kind.title + (event.isSample ? " · 示例" : ""))
+                    Text(event.kind.title + (event.isSample ? L10n(" · 示例") : ""))
                         .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                 }
                 .padding(.horizontal, 10)
@@ -469,7 +469,7 @@ struct HeroCard: View {
                         .font(LumiTheme.font(size: 68, weight: .bold, design: .rounded))
                         .tracking(-2)
                     if moment.years > 0 {
-                        Text("第 \(moment.years) 周年")
+                        Text(L10nFormat("第 %lld 周年", moment.years))
                             .font(LumiTheme.font(size: 19, weight: .semibold, design: .rounded))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -610,7 +610,7 @@ struct HeroCard: View {
                 .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .contentTransition(.numericText(countsDown: true))
-            Text(unit)
+            Text(L10n(unit))
                 .font(LumiTheme.font(size: 10, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
         }
@@ -655,17 +655,17 @@ struct EmptyHeroCard: View {
             }
             .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
             .foregroundStyle(LumiTheme.secondaryLabel)
-            Text(hasEvents ? "挑一个日子，放在最显眼的地方。" : "把想记住的日子，都放进拾光。")
+            Text(L10n(hasEvents ? "挑一个日子，放在最显眼的地方。" : "把想记住的日子，都放进拾光。"))
                 .font(LumiTheme.font(size: 26, weight: .bold, design: .rounded))
                 .tracking(-0.6)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(hasEvents ? "倒数日和纪念日都可以成为首页主卡，随时可以换回来。" : "记下一个期待，或一个舍不得忘记的瞬间。从今天开始，让日子有形状。")
+            Text(L10n(hasEvents ? "倒数日和纪念日都可以成为首页主卡，随时可以换回来。" : "记下一个期待，或一个舍不得忘记的瞬间。从今天开始，让日子有形状。"))
                 .font(LumiTheme.font(size: 13))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Button(action: hasEvents ? onPick : onCreate) {
-                    Label(hasEvents ? "挑选主卡" : "记下第一个日子", systemImage: hasEvents ? "shuffle" : "plus")
+                    Label(L10n(hasEvents ? "挑选主卡" : "记下第一个日子"), systemImage: hasEvents ? "shuffle" : "plus")
                 }
                 .buttonStyle(LumiPrimaryButtonStyle())
             }
@@ -695,7 +695,7 @@ struct QuoteCard: View {
                 Image(systemName: online == nil ? "quote.opening" : "globe")
                     .font(LumiTheme.font(size: 13, weight: .semibold))
                     .foregroundStyle(LumiTheme.accent)
-                Text(online == nil ? "今日一句" : "联网拾句")
+                Text(L10n(online == nil ? "今日一句" : "联网拾句"))
                     .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer()
@@ -708,7 +708,7 @@ struct QuoteCard: View {
                         } else {
                             Image(systemName: "globe")
                         }
-                        Text(store.isQuoteLoading ? "正在联网" : "联网拾句")
+                        Text(L10n(store.isQuoteLoading ? "正在联网" : "联网拾句"))
                     }
                     .font(LumiTheme.font(size: 10, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
@@ -798,7 +798,7 @@ struct HotTopicsCard: View {
                 Button {
                     store.setHotEnabled(true)
                 } label: {
-                    Label(store.isHotLoading ? "正在开启…" : "开启今日热点", systemImage: "globe")
+                    Label(L10n(store.isHotLoading ? "正在开启…" : "开启今日热点"), systemImage: "globe")
                 }
                 .buttonStyle(LumiPrimaryButtonStyle())
                 .disabled(store.isHotLoading)
@@ -827,7 +827,7 @@ struct HotTopicsContent: View {
                             .font(LumiTheme.font(size: 9.5))
                             .foregroundStyle(LumiTheme.tertiaryLabel)
                     }
-                    Text((store.state.settings.hotFeed ?? .weibo) == .rednote ? "小红书上的热门话题" : "此刻，大家都在关心什么")
+                    Text(L10n((store.state.settings.hotFeed ?? .weibo) == .rednote ? "小红书上的热门话题" : "此刻，大家都在关心什么"))
                         .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
                         .tracking(-0.4)
                 }
@@ -841,7 +841,7 @@ struct HotTopicsContent: View {
                         } else {
                             Image(systemName: "arrow.clockwise")
                         }
-                        Text(store.isHotLoading ? "刷新中" : "刷新")
+                        Text(L10n(store.isHotLoading ? "刷新中" : "刷新"))
                     }
                     .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
@@ -869,7 +869,7 @@ struct HotTopicsContent: View {
                             .background(Capsule().fill(selected ? LumiTheme.accent : LumiTheme.raised.opacity(0.8)))
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.94))
-                    .accessibilityLabel("切换热点来源：\(feed.title)\(selected ? "，已选中" : "")")
+                    .accessibilityLabel(L10nFormat("切换热点来源：%@%@", feed.title, selected ? L10n("，已选中") : ""))
                 }
                 Spacer(minLength: 0)
                 Text("仅热点标题，点开看原帖")
@@ -921,7 +921,7 @@ struct HotTopicsContent: View {
                 Image(systemName: "clock")
                     .font(LumiTheme.font(size: 9.5))
                 if let fetched = store.state.online.hotFetchedAt {
-                    Text("更新于 \(LumiLogic.hmString(fetched))" + (store.hotError && !hot.isEmpty ? " · 更新失败，显示上次内容" : "") + " · 数据来自 60s API")
+                    Text(L10nFormat("更新于 %@", LumiLogic.hmString(fetched)) + (store.hotError && !hot.isEmpty ? " · " + L10n("更新失败，显示上次内容") : "") + " · " + L10n("数据来自 60s API"))
                 } else {
                     Text("等待联网 · 数据来自 60s API")
                 }
@@ -996,14 +996,14 @@ struct MiniFocusCard: View {
                     .foregroundStyle(mode.colors[0])
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(mode == .focus ? "专注时间" : mode.kicker)
+                Text(mode == .focus ? L10n("专注时间") : mode.kicker)
                     .font(LumiTheme.font(size: 10.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Text(LumiLogic.clockString(store.currentRemaining))
                     .font(LumiTheme.font(size: 23, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
-                Text(timer.running ? mode.runningTitle + " · 回到计时" : paused ? "已暂停 · 轻轻继续" : "准备好了吗")
+                Text(timer.running ? mode.runningTitle + " · " + L10n("回到计时") : (paused ? L10n("已暂停 · 轻轻继续") : L10n("准备好了吗")))
                     .font(LumiTheme.font(size: 11))
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
@@ -1052,7 +1052,7 @@ struct DaysCompactCard: View {
 
             if events.isEmpty {
                 HStack(spacing: 8) {
-                    Text(store.state.events.isEmpty ? "再记下一个期待，让日子多一点盼头。" : "所有值得期待的日子，都已经在首页主卡里啦。")
+                    Text(L10n(store.state.events.isEmpty ? "再记下一个期待，让日子多一点盼头。" : "所有值得期待的日子，都已经在首页主卡里啦。"))
                         .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                     Spacer(minLength: 0)
@@ -1073,10 +1073,10 @@ struct DaysCompactCard: View {
     private func row(_ event: DayEvent) -> some View {
         let moment = LumiLogic.moment(for: event, at: store.now)
         let right: String = {
-            if moment.state == .anniversaryToday { return "今天" }
-            if moment.state == .passed { return moment.days > 0 ? "已过 \(moment.days) 天" : "已抵达" }
-            if moment.days > 0 { return "还有 \(moment.days) 天" }
-            return "就在今天"
+            if moment.state == .anniversaryToday { return L10n("今天") }
+            if moment.state == .passed { return moment.days > 0 ? L10nFormat("已过 %lld 天", moment.days) : L10n("已抵达") }
+            if moment.days > 0 { return L10nFormat("还有 %lld 天", moment.days) }
+            return L10n("就在今天")
         }()
         return HStack(spacing: 11) {
             Image(systemName: event.kind.symbol)
@@ -1089,7 +1089,7 @@ struct DaysCompactCard: View {
                     .font(LumiTheme.font(size: 14, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text(event.kind == .countdown ? LumiLogic.cnDate(event.date) : "已经走过 \(max(0, moment.elapsedDays)) 天")
+                Text(event.kind == .countdown ? LumiLogic.cnDate(event.date) : L10nFormat("已经走过 %lld 天", max(0, moment.elapsedDays)))
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
@@ -1159,7 +1159,7 @@ struct StickyNoteCard: View {
                     .font(LumiTheme.font(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer()
-                Button(editing ? "保存" : "写一张") {
+                Button(L10n(editing ? "保存" : "写一张")) {
                     if editing {
                         let cleaned = draft.trimmingCharacters(in: .whitespacesAndNewlines)
                         store.state.stickyNote = cleaned.isEmpty ? nil : String(cleaned.prefix(160))
