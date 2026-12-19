@@ -39,6 +39,7 @@ struct SettingsSheet: View {
         } message: {
             Text("所有日子、专注记录与设置都会回到初始状态，且无法撤销。")
         }
+        .preferredColorScheme(store.state.settings.appearance.colorScheme)
     }
 
     private var appearanceCard: some View {
@@ -167,7 +168,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(.system(size: 18, weight: .bold, design: .rounded))
-                    Text("v1.0.0 · 为 iOS 18 打造")
+                    Text("v1.2.0 · 为 iOS 18 打造")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

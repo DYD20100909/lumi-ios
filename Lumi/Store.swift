@@ -30,6 +30,7 @@ final class LumiStore: ObservableObject {
     private var clockTimer: Timer?
     private var toastTask: Task<Void, Never>?
     private var hotNextAttempt = Date.distantPast
+    private var isUserScrolling = false
     private let fileURL: URL
     private let timerNotificationID = "lumi.timer.finished"
     private let hotLifetime: TimeInterval = 30 * 60
@@ -68,11 +69,17 @@ final class LumiStore: ObservableObject {
 
     func tick() {
         let current = Date()
-        now = current
+        if !isUserScrolling { now = current }
         if state.timer.running, let end = state.timer.endsAt, end <= current {
             finishTimer(at: current)
         }
         startHotLoadIfNeeded()
+    }
+
+    func setScrolling(_ active: Bool) {
+        guard isUserScrolling != active else { return }
+        isUserScrolling = active
+        if !active { tick() }
     }
 
     // MARK: - Toast + haptics

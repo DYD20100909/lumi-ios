@@ -39,6 +39,7 @@ struct TodayView: View {
             .padding(.bottom, 118)
         }
         .scrollDismissesKeyboard(.interactively)
+        .lumiScrollClock()
         .task { store.startHotLoadIfNeeded() }
         .refreshable { await store.refreshHot(manual: false) }
         .sheet(item: $editorRoute) { route in

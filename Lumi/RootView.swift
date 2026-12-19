@@ -25,15 +25,11 @@ struct RootView: View {
                             FocusView()
                         }
                     }
-                    .id(store.tab)
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .offset(y: reduceMotion ? 0 : 10)),
-                        removal: .opacity
-                    ))
+                    .transition(.opacity)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
-                .animation(reduceMotion ? .easeOut(duration: 0.18) : .smooth(duration: 0.38), value: store.tab)
+                .animation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.22), value: store.tab)
             }
 
             VStack {
@@ -57,6 +53,8 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
                 .environmentObject(store)
+                .id(store.state.settings.appearance)
+                .preferredColorScheme(store.state.settings.appearance.colorScheme)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             store.tick()

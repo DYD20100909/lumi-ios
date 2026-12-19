@@ -365,3 +365,30 @@ struct EmptyStateView<Action: View>: View {
         .lumiCard(corner: 28, padding: 0)
     }
 }
+
+struct LumiScrollClockModifier: ViewModifier {
+    @EnvironmentObject private var store: LumiStore
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollPhaseChange { _, phase in
+                switch phase {
+                case .idle:
+                    store.setScrolling(false)
+                default:
+                    store.setScrolling(true)
+                }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Pauses the 0.5 s app-wide clock refresh while the user is scrolling, so
+    /// ProMotion scrolling does not get interrupted by whole-page re-evaluation.
+    func lumiScrollClock() -> some View {
+        modifier(LumiScrollClockModifier())
+    }
+}

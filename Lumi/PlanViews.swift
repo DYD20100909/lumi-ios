@@ -51,6 +51,7 @@ struct CountdownsView: View {
             .padding(.top, 4)
             .padding(.bottom, 118)
         }
+        .lumiScrollClock()
         .sheet(item: $editorRoute) { route in
             EventEditorSheet(route: route).environmentObject(store)
         }
@@ -162,6 +163,7 @@ struct AnniversariesView: View {
             .padding(.top, 4)
             .padding(.bottom, 118)
         }
+        .lumiScrollClock()
         .sheet(item: $editorRoute) { route in
             EventEditorSheet(route: route).environmentObject(store)
         }
