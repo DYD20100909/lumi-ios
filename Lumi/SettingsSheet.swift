@@ -98,11 +98,14 @@ struct SettingsSheet: View {
                 return
             }
             isReadingBackup = true
+            let scoped = url.startAccessingSecurityScopedResource()
+            NSLog("LumiBackup: file scope=%d", scoped ? 1 : 0)
             Task {
                 let data = await readBackupFile(at: url)
+                if scoped { url.stopAccessingSecurityScopedResource() }
                 isReadingBackup = false
                 guard let data else {
-                    store.showToast("没能读取这份备份文件。", symbol: "exclamationmark.triangle.fill", error: true)
+                    store.showToast("没能读取这份备份文件。如果是 iCloud Drive 里的文件，请在「文件」App 里等云朵下载完成后再试。", symbol: "exclamationmark.triangle.fill", error: true)
                     return
                 }
                 guard data.count <= LumiBackupPackage.maximumFileBytes else {
@@ -136,18 +139,36 @@ struct SettingsSheet: View {
     /// freezing the picker for the watchdog to kill.
     private func readBackupFile(at url: URL) async -> Data? {
         await Task.detached(priority: .userInitiated) {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             if let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey]),
                values.isUbiquitousItem == true {
                 try? FileManager.default.startDownloadingUbiquitousItem(at: url)
+                let initial = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+                NSLog("LumiBackup: iCloud item initial status=%@", String(describing: initial))
+                if !(initial == .current || initial == .downloaded) {
+                    // startDownloadingUbiquitousItem is asynchronous on older
+                    // iOS releases. Wait (off the main actor) for the provider
+                    // to materialise the file instead of reading the dataless
+                    // placeholder and reporting a false read failure.
+                    for _ in 0..<160 {
+                        if Task.isCancelled { break }
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                        let status = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+                        if status == .current || status == .downloaded { break }
+                    }
+                    let final = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]).ubiquitousItemDownloadingStatus
+                    NSLog("LumiBackup: iCloud wait finished status=%@", String(describing: final))
+                }
             }
             var data: Data?
             var coordinatorError: NSError?
             NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinatorError) { availableURL in
                 data = try? Data(contentsOf: availableURL, options: .mappedIfSafe)
             }
-            return data ?? (try? Data(contentsOf: url, options: .mappedIfSafe))
+            if data == nil {
+                NSLog("LumiBackup: coordinated read failed: %@", coordinatorError?.localizedDescription ?? "no error")
+                data = try? Data(contentsOf: url, options: .mappedIfSafe)
+            }
+            return data
         }.value
     }
 
@@ -665,7 +686,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v2.5 · 为 iOS 18 打造")
+            Text("v2.6 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

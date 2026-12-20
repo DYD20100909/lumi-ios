@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.5（build 60）
+> 版本：2.6（build 61）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,16 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.6（build 61）· iCloud Drive 备份下载等待与安全作用域修复
+
+- 用户在 2.5 后仍无法选中 / 读取备份，怀疑签名。文件选择器本身不因签名（免费/企业证书）而拒绝其中文件；更可能是 iCloud Drive 文件是 **dataless placeholder**：2.4/2.5 调用了 `startDownloadingUbiquitousItem` 后立刻 `NSFileCoordinator` / `Data(contentsOf:)`，没有等下载完成，读取立即失败，再被当成「这个文件不是有效备份」。
+- `readBackupFile` 现在在后台等待 iCloud 下载状态（`.ubiquitousItemDownloadingStatusKey`，最多 160 × 250ms = 40s，期间 UI 仍显示「正在读取备份…」）；完成后才 coordinate + read。若 initially `.current/.downloaded` 不等待。
+- `startAccessingSecurityScopedResource()` / `stopAccessingSecurityScopedResource()` 现在在拿到 URL 后、进入后台任务之前的调用方成对执行（不再在 detached 内临时 start），消除线程归属 / 作用域时序差异。
+- 新增 iCloud 状态日志：`LumiBackup: file scope=1`、`iCloud item initial status=…`、`iCloud wait finished status=…`、`coordinated read failed: …`。失败提示改为更明确的「如果是 iCloud Drive 里的文件，请在「文件」App 里等云朵下载完成后再试。」
+- 2.5 的 `.data` picker 过滤与 picker 回调日志、2.4 的后台解码 / 进度 / 200 MB 限制保持。
+
+**验证（2.6）**：`verify-15.py` 通过；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.6 / build 61**。
+
 ### 2.5（build 60）· 备份选择器点不到文件修复
 
 - 用户反馈 00:17 左右在「导入备份」的文件选择器中**点不到备份文件 / 选中无反应**。2.4 的异步读取没有收到回调，说明卡在系统文档选择器放行文件这一步。
@@ -31,7 +41,7 @@
 - `handleBackupImport` 增加 `LumiBackup: picker returned N URL(s)` / `picker failed: …` 日志，下一次若仍点不到，可区分是选择器没有返回 URL（系统 picker 层面）还是选了文件后读取失败。
 - 2.4 的异步读取 / 解码、进度提示、200 MB 限制、NSFileCoordinator、失败阶段日志全部保留。
 
-**验证（2.5）**：`verify-15.py` 通过；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.5 / build 60**。
+**验证（2.5）**：`verify-15.py` **392 checks / 0 errors**（en 1037 / zh-Hant 1037 keys）；GitHub Actions run `50510323494`（commit `c5e87cf` → 远程 `dfa9df57`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.5 / build 60**；IPA 3,815,735 bytes，SHA-256 `DD8BFFD4F7635F54144CB51AE3B4EE588E8015AD6BECA61659437D139C829E98`。需用全能签覆盖安装到当前 `com.lumi.moments`（本轮未用 Sideloadly 自动装，避免另装副本）。
 
 ### 2.4（build 59）· 备份导入卡死 / 导不进去修复
 
