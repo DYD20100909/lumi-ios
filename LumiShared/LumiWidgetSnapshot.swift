@@ -159,12 +159,32 @@ enum LumiWidgetStore {
     /// `group.…` list in `com.apple.security.application-groups`. Read the
     /// signed target's actual entitlement so the host app and widget can use
     /// the same surviving group instead of hard-coding one that was stripped.
+    /// Swift on iOS does not expose SecTaskCopyValueForEntitlement, so read
+    /// the signed target's embedded provisioning profile directly. It is a
+    /// CMS envelope containing the same XML plist that Xcode used to stamp
+    /// the app and its extension. Both targets read their own profile, so if
+    /// a re-signer gave them the same random App Group it is found here.
+    private static let signedEntitlements: [String: Any] = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
+              let data = try? Data(contentsOf: url),
+              let start = data.range(of: Data("<?xml".utf8)),
+              let end = data.range(of: Data("</plist>".utf8), options: .backwards),
+              start.lowerBound < end.lowerBound,
+              let plist = (try? PropertyListSerialization.propertyList(
+                from: Data(data[start.lowerBound..<end.upperBound]),
+                options: [],
+                format: nil
+              )) as? [String: Any],
+              let entitlements = plist["Entitlements"] as? [String: Any] else { return [:] }
+        return entitlements
+    }()
+
+    private static func signedEntitlementArray(_ key: String) -> [String] {
+        signedEntitlements[key] as? [String] ?? []
+    }
+
     private static let entitledAppGroups: [String] = {
-        var values = [suiteName]
-        if let task = SecTaskCreateFromSelf(nil),
-           let raw = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil) as? [String] {
-            values.append(contentsOf: raw)
-        }
+        var values = [suiteName] + signedEntitlementArray("com.apple.security.application-groups")
         var seen = Set<String>()
         return values.filter { seen.insert($0).inserted }
     }()
@@ -176,11 +196,7 @@ enum LumiWidgetStore {
     }()
 
     private static let entitledKeychainGroups: [String] = {
-        guard let task = SecTaskCreateFromSelf(nil),
-              let raw = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) as? [String] else {
-            return []
-        }
-        return raw.filter { $0 != "com.apple.token" }
+        signedEntitlementArray("keychain-access-groups").filter { $0 != "com.apple.token" }
     }()
 
     private static func bridgePasteboard(create: Bool) -> UIPasteboard? {
