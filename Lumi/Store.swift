@@ -2149,9 +2149,48 @@ final class LumiStore: ObservableObject {
         guard let data = try? encoder.encode(package) else { return nil }
         do {
             try data.write(to: url, options: .atomic)
+            // Keep a copy inside Application Support as well as the temp
+            // share URL. The Files picker only sees files the user explicitly
+            // saved with "Save to Files"; this in-app copy makes restore work
+            // without depending on that extra step or on any file provider.
+            let backupDir = Self.localBackupDirectory()
+            try? FileManager.default.createDirectory(at: backupDir, withIntermediateDirectories: true)
+            try? data.write(to: backupDir.appendingPathComponent(url.lastPathComponent), options: .atomic)
             return url
         } catch {
             return nil
         }
+    }
+
+    nonisolated static func localBackupDirectory() -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("Lumi/Backups", isDirectory: true)
+    }
+
+    /// Newest backup the app itself already has on disk. Checks both the
+    /// persistent in-app copy and temp exports (the latter lets an existing
+    /// export become restorable right after updating).
+    nonisolated static func latestLocalBackupURL() -> URL? {
+        let fm = FileManager.default
+        var candidates: [(url: URL, date: Date)] = []
+        for dir in [localBackupDirectory(), fm.temporaryDirectory] {
+            let items = (try? fm.contentsOfDirectory(
+                at: dir,
+                includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey],
+                options: [.skipsHiddenFiles]
+            )) ?? []
+            for url in items {
+                guard url.lastPathComponent.hasPrefix("lumi-full-backup-"),
+                      url.pathExtension == "txt" || url.pathExtension == "json" else { continue }
+                let values = try? url.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
+                guard (values?.fileSize ?? 0) > 0 else { continue }
+                candidates.append((url, values?.contentModificationDate ?? .distantPast))
+            }
+        }
+        return candidates.max { a, b in
+            if a.date != b.date { return a.date < b.date }
+            return a.url.lastPathComponent < b.url.lastPathComponent
+        }?.url
     }
 }

@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>2.7</string>" in plist and "<string>62</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "2.7"' in project and 'CURRENT_PROJECT_VERSION: "62"' in project, "project.yml version/build is final")
-check("<string>2.7</string>" in widget_plist and "<string>62</string>" in widget_plist, "widget version/build matches app")
+check("<string>2.8</string>" in plist and "<string>63</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "2.8"' in project and 'CURRENT_PROJECT_VERSION: "63"' in project, "project.yml version/build is final")
+check("<string>2.8</string>" in widget_plist and "<string>63</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v2.7" in all_swift, "about page displays final version")
+check("v2.8" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -306,9 +306,10 @@ check("allowedContentTypes: [.data]" in all_swift and "LumiBackup: picker return
 check("for _ in 0..<160" in all_swift and "ubiquitousItemDownloadingStatusKey" in all_swift and "iCloud wait finished status" in all_swift and "let scoped = url.startAccessingSecurityScopedResource()" in all_swift, "security scope is acquired on the caller, and iCloud placeholders are downloaded and awaited off-main before reading")
 check('appendingPathComponent("lumi-full-backup-\\(formatter.string(from: Date())).txt")' in all_swift and "备份文件导出为 .txt" in all_swift and "旧版 .json 备份也可以直接选" in all_swift, "exports use the universally readable UTF-8 .txt extension while old .json backups remain importable")
 check("backupReadToken += 1" in all_swift and "guard token == backupReadToken else { return }" in all_swift and ".disabled(isReadingBackup)" not in all_swift, "the import button remains tappable during a slow read and new selections supersede older ones")
+check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v2.7" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v2.8" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 

@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.7（build 62）
+> 版本：2.8（build 63）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,17 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.8（build 63）· 文件选择器空列表的根治：App 内最近备份直达恢复
+
+- 真机复现 + 日志/界面确认：点「导入备份」后弹出的文件选择器里**没有任何文件**，里面点了没反应；不是 `.json` / UTI / iCloud 未下载问题。导出后临时目录有完整备份（`tmp/lumi-full-backup-2026-12-20.txt` 6.7MB），但文件 App 里没有——`UIActivityViewController` 只是把文件交给分享面板，**不会自动保存到「文件」App**，用户没再选「存储到文件 → 保存」时，picker 里自然空。
+- `LumiStore.exportFileURL()` 现在除了写 share 用的 tmp 文件，还同步写一份到 `Application Support/Lumi/Backups/lumi-full-backup-YYYY-MM-DD.txt`。每次导出都自动在 App 内保留最近备份。
+- 新增 `LumiStore.latestLocalBackupURL()`：在 App 内备份目录 + tmp 中找最新的 `lumi-full-backup-*.txt/.json`（兼容升级前已导出的 tmp 文件，所以装完 2.8 立刻就能恢复）。
+- 设置页数据区新增按钮「从 App 内最近备份恢复（无需选文件）」：直接读取最新的本地备份 → 后台解码 → 原来的确认弹窗；没有备份时提示先点「导出完整数据包」。
+- 保留 2.7 的 .txt 导出、可导入旧 .json、始终可点的导入按钮 + `backupReadToken`、2.6 的 iCloud 等待 / 安全作用域、2.4 的后台解码。
+- 说明文案新增：每次导出都会自动在 App 内留一份最近备份，不用再去「文件」App 找。
+
+**验证（2.8）**：`verify-15.py` **396 checks / 0 errors**（en 1042 / zh-Hant 1042 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.8 / build 63**。
+
 ### 2.7（build 62）· 备份导出改为 .txt、导入按钮不再被锁定
 
 - **按用户要求把备份文件从 .json 改成 .txt**：`exportFileURL()` 写 `lumi-full-backup-YYYY-MM-DD.txt`，内容是同样的 UTF-8 JSON 数据包。`.txt` 在 iOS 文件 App / iCloud Drive / Quick Look / 各类文件 Provider 里都是可识别的基本文本，避免某些 Provider 把 `.json` 当成不可选 UTI。旧版 `.json` 备份仍能直接用 `[.data]` 选择并解码，旧版 raw AppState JSON 也仍兼容。
@@ -31,7 +42,7 @@
 - 保留 2.6 的修复：安全作用域在调用方持有、iCloud placeholder 最多等 40 秒下载完成、NSFileCoordinator 读、后台解码、失败阶段日志。
 - 界面新增说明：备份是 `.txt` 文本，旧版 `.json` 也能直接选。
 
-**验证（2.7）**：`verify-15.py` **395 checks / 0 errors**（en 1039 / zh-Hant 1039 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.7 / build 62**。
+**验证（2.7）**：`verify-15.py` **395 checks / 0 errors**（en 1039 / zh-Hant 1039 keys）；GitHub Actions run `50559563868`（commit `bee7d1f` → 远程 `53dec5b9`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.7 / build 62**；IPA 3,817,513 bytes，SHA-256 `88892C234A40B8135BADF54C9844FA46605B61936E43575711A29970F6B85B9D`。未自动安装（当前为全能签签名，需用户覆盖）；旧数据已通过 USB 直接写回 2.6 容器。
 
 ### 2.6（build 61）· iCloud Drive 备份下载等待与安全作用域修复
 

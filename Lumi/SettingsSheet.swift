@@ -539,6 +539,32 @@ struct SettingsSheet: View {
             // Keep the button tappable while a slow iCloud read is running:
             // a blocked read must never make the UI feel dead. A new selection
             // bumps backupReadToken and supersedes the older read.
+            Button {
+                if let local = LumiStore.latestLocalBackupURL() {
+                    handleBackupImport(.success([local]))
+                } else {
+                    store.showToast("还没有 App 内备份，请先点「导出完整数据包」。", symbol: "exclamationmark.triangle.fill", error: true)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                    Text("从 App 内最近备份恢复（无需选文件）")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                }
+                .font(LumiTheme.font(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 14)
+                .frame(height: 46)
+                .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(LumiTheme.raised.opacity(0.72)))
+            }
+            .buttonStyle(LumiPressStyle(scale: 0.985))
+            Text("每次点「导出完整数据包」都会自动在 App 内留一份最近备份，不用再去「文件」App 找。")
+                .font(LumiTheme.font(size: 10.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
             Text("备份文件导出为 .txt（UTF-8 文本，内容仍是拾光数据）。旧版 .json 备份也可以直接选。")
                 .font(LumiTheme.font(size: 10.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
@@ -696,7 +722,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v2.7 · 为 iOS 18 打造")
+            Text("v2.8 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
