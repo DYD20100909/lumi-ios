@@ -24,6 +24,17 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.2（build 67）· 3.1 白屏小组件与实况框 “No extension session” 修复
+
+- 3.1 安装后的真机日志：
+  - 桌面旧 widget 仍在请求旧 kind `LumiCountdownWidget` / `LumiDaysWidget` / `LumiFocusWidget`，但 3.1 已把 kind 改为 `…StaticV2`；一个 `StaticV2` 请求都没有。旧实例找不到 descriptor，于是显示成白块（不是之前骨架）。说明“换新 kind 强制刷新”的做法让已放置的小组件变成孤儿。
+  - Live Activity 请求本身成功：`LumiLiveActivity: requested id=… state=active`，但 chronod 随后报 `[LumiActivityAttributes …] No extension session` → `timelineReloadFailed` → ActivityKit 结束并 dismissed，所以看不到实况框。3.1 没有有效 widget descriptor / extension session，与 kind 被改名的时间点吻合。
+- 3.2 把三个 widget 的 kind **恢复为原名字**（`LumiCountdownWidget` / `LumiDaysWidget` / `LumiFocusWidget`），内部仍然是 StaticConfiguration + StaticProvider。这样已经放在桌面的旧实例能绑定回静态 descriptor，系统也会重新建立 extension session（供 Live Activity 使用）。
+- 3.1 的静态配置 fallback、动态 App Group / keychain entitlement 读取、Live Activity init/foreground 重新发布与日志全部保留。
+- 安装 3.2 后：直接回桌面看旧实例有没有恢复；若还显示占位/空白，长按删掉再添加一次（这次 kind 与原名称一致）。实况框：在「专注」页重新开始计时；日志有 `LumiLiveActivity: requested … state=active` 即已发出；如果仍有 `No extension session` 会继续抓。
+
+**验证（3.2）**：`verify-15.py` **401 checks / 0 errors**；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.2 / build 67**。
+
 ### 3.1（build 66）· 实况框 / 灵动岛检查与小组件缓存清理
 
 - 用户要求“实况框、灵动岛和所有功能也检查一下”。检查 `LumiFocusLiveActivity` / `LumiActivityAttributes` / `NSSupportsLiveActivities=true` 及 Activity 生命周期：
@@ -36,7 +47,7 @@
   这样重加小组件时会从全新时间线开始，不与旧的 AppIntent 失败任务冲突。
 - 设置里小组件入口标题改为“小组件与实况框”，AI 手册同步更新为“当前兼容模式使用 App 内选择，不再在桌面单独编辑”，避免旧文案误导。
 
-**验证（3.1）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.1 / build 66**。
+**验证（3.1）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions run `50584455813`（commit `b08349c` → 远程 `83e1b029`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.1 / build 66**；IPA 3,836,290 bytes，SHA-256 `06A0CB4FB131E17A27DEF2C105E52A9CA7351FE691BDFB762ECCF5E599707F94`。需用全能签覆盖安装。
 
 ### 3.0（build 65）· 全能签证书下小组件全占位修复
 
