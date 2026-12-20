@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：3.0（build 65）
+> 版本：3.3（build 68）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,16 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.3（build 68）· 恢复长按「编辑小组件」可选日子 / 样式
+
+- 3.2 在真机确认：静态小组件已正常显示（截图显示圣诞节 5 天 / 天天开心；type data 正常），说明动态 App Group 的共享修复生效。但 StaticConfiguration 没有可配置参数，长按「编辑小组件」里不能选日子、日期来源、样式等，用户反馈需要恢复。
+- 根因判断：2.9 的 AppIntent 失败发生在动态 App Group 修复之前，当时 widget 拿不到快照，导致 `LumiWidgetEntityQuery.entities(for:)` 返回空数组，AppIntent 默认值解析失败（日志 `No AppIntent in snapshot(for:with:)`）；现在快照读取已修复，AppIntent 应该能正常解析了。
+- **3.3 将三个小组件恢复为原来的 `AppIntentConfiguration` + 原 `LumiCountdownProvider` / `LumiDaysProvider` / `LumiFocusProvider`**，并恢复原来的长按编辑说明文案、描述、设置入口标题和 AI 手册。三个 StaticProvider 留在源码中不再被 WidgetBundle 使用。
+- 保留 3.0-3.2 的有效修复：动态 App Group / keychain entitlement 读写、Live Activity 前台重发与日志、原有 kind 名字、设置 / 数据安全等。
+- 如果真机 AppIntent 仍失败，下一步会保留静态可用组件，同时把可配置版另起 kind 作为「可编辑」版本，避免再次把可用组件变白。
+
+**验证（3.3）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.3 / build 68**。
+
 ### 3.2（build 67）· 3.1 白屏小组件与实况框 “No extension session” 修复
 
 - 3.1 安装后的真机日志：
@@ -33,7 +43,7 @@
 - 3.1 的静态配置 fallback、动态 App Group / keychain entitlement 读取、Live Activity init/foreground 重新发布与日志全部保留。
 - 安装 3.2 后：直接回桌面看旧实例有没有恢复；若还显示占位/空白，长按删掉再添加一次（这次 kind 与原名称一致）。实况框：在「专注」页重新开始计时；日志有 `LumiLiveActivity: requested … state=active` 即已发出；如果仍有 `No extension session` 会继续抓。
 
-**验证（3.2）**：`verify-15.py` **401 checks / 0 errors**；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.2 / build 67**。
+**验证（3.2）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions run `50585428152`（commit `9ffe98e` → 远程 `4338fd34`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.2 / build 67**；IPA 3,836,441 bytes，SHA-256 `CEAE9522681DD94B009AAB4C5F0C6606911404C6FF0DC873FD0050926457A71C`。需用全能签覆盖安装。
 
 ### 3.1（build 66）· 实况框 / 灵动岛检查与小组件缓存清理
 
