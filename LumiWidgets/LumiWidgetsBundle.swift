@@ -721,7 +721,10 @@ struct LumiCountdownStaticProvider: TimelineProvider {
 }
 
 struct LumiCountdownWidget: Widget {
-    let kind: String = "LumiCountdownWidget"
+    // New kind for the StaticConfiguration fallback: old AppIntent-based
+    // instances may still carry chronod's failed snapshot task for up to an
+    // hour in the same kind. A fresh kind starts a clean timeline immediately.
+    let kind: String = "LumiCountdownWidgetStaticV2"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: LumiCountdownStaticProvider()) { entry in
@@ -1060,7 +1063,7 @@ struct LumiDaysWidgetView: View {
 }
 
 struct LumiDaysWidget: Widget {
-    let kind: String = "LumiDaysWidget"
+    let kind: String = "LumiDaysWidgetStaticV2"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: LumiDaysStaticProvider()) { entry in
@@ -1317,7 +1320,7 @@ struct LumiFocusWidgetView: View {
 }
 
 struct LumiFocusWidget: Widget {
-    let kind: String = "LumiFocusWidget"
+    let kind: String = "LumiFocusWidgetStaticV2"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: LumiFocusStaticProvider()) { entry in

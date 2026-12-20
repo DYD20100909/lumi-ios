@@ -392,6 +392,7 @@
 "真实系统相册时间轴，只保存私有备注文字" = "Your real photo library timeline, with only private note text stored";
 "桌面与锁屏" = "Home Screen & Lock Screen";
 "可配置的小组件" = "Customizable Widgets";
+"小组件与实况框" = "Widgets & Live Activity";
 "那一天 · 日子清单 · 专注计时 · 锁屏与灵动岛" = "That Day · Day List · Focus Timer · Lock Screen & Dynamic Island";
 "触感与反馈" = "Haptics & Feedback";
 "触感反馈" = "Haptic Feedback";
@@ -1056,7 +1057,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v3.0 · 为 iOS 18 打造" = "v3.0 · Made for iOS 18";
+"v3.1 · 为 iOS 18 打造" = "v3.1 · Made for iOS 18";
 "那一天 · 显示主卡日子" = "That Day · Main day";
 "小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
 "日子清单 · 多日展示" = "Day List · Multi-day display";

@@ -24,6 +24,20 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.1（build 66）· 实况框 / 灵动岛检查与小组件缓存清理
+
+- 用户要求“实况框、灵动岛和所有功能也检查一下”。检查 `LumiFocusLiveActivity` / `LumiActivityAttributes` / `NSSupportsLiveActivities=true` 及 Activity 生命周期：
+  - `syncLiveActivity()` 原来只在开始 / 暂停 / 完成等计时操作时调用；App 重新启动或从后台回来时不会恢复已被系统 dismiss 的 Live Activity。现在 `LumiStore.init()` 和 `refreshWidgets()`（前台会调用）都会 `syncLiveActivity()`；只要 state.json 里计时仍处于 running / paused，打开 App 就能重新发布实况框。
+  - 原来 `try? await Activity.request(...)` 和 `update` 结果全部被静默吞掉，无法排查。现在 request 成功会 NSLog `LumiLiveActivity: requested id=… state=…`，失败会 NSLog `request failed: …`，系统关闭实时活动时也会 NSLog `activities disabled in system settings`。
+  - 调整专注 / 休息时长 / 轮次、恢复默认节奏后也调用 `syncLiveActivity()`，实时活动状态与暂停时显示保持一致。
+  - `ActivityAuthorizationInfo().areActivitiesEnabled` 守卫、`NSSupportsLiveActivities`、Dynamic Island / 锁屏实况框视图和 `Text(timerInterval:)` 自走倒计时保持。
+- 3.0 用 StaticConfiguration 后如果继续沿用旧 kind，chronod 在 kind 上缓存的失败快照任务（日志显示下一次重试可能在 1 小时后）可能继续让旧实例占位。3.1 三个 widget 换用全新的 kind：
+  `LumiCountdownWidgetStaticV2`、`LumiDaysWidgetStaticV2`、`LumiFocusWidgetStaticV2`。
+  这样重加小组件时会从全新时间线开始，不与旧的 AppIntent 失败任务冲突。
+- 设置里小组件入口标题改为“小组件与实况框”，AI 手册同步更新为“当前兼容模式使用 App 内选择，不再在桌面单独编辑”，避免旧文案误导。
+
+**验证（3.1）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.1 / build 66**。
+
 ### 3.0（build 65）· 全能签证书下小组件全占位修复
 
 - 真机日志（12:57:27，2.9 企业签名）确认：LumiWidgets 扩展 **能启动**（DVT applist 有 `com.lumi.moments.widgets`、proclist 有 LumiWidgets），但三个 widget 的 AppIntent 快照均失败：
@@ -40,7 +54,7 @@
   - 日志 `LumiWidgetStore: appGroup=… keychain=… pasteboard=… shared=… groups=… keychainGroups=…` 可看哪条传输读到数据。
 - 因为切换了配置类型，安装后请 **删掉桌面旧的占位小组件再重新添加**（或看新版本是否自动更新；若仍骨架就重加一次）。
 
-**验证（3.0）**：`verify-15.py` **399 checks / 0 errors**（en 1053 / zh-Hant 1053 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.0 / build 65**。
+**验证（3.0）**：`verify-15.py` **399 checks / 0 errors**（en 1053 / zh-Hant 1053 keys）；GitHub Actions run `50583887379`（commit `de114c9` → 远程 `4c22b5ce`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.0 / build 65**；IPA 3,836,453 bytes，SHA-256 `E7327A42AEB4522FEE44DB102D2CD080D548A500F0C21D0C710BCF30E7865531`。需用全能签覆盖安装。
 
 ### 2.9（build 64）· 导出完整数据包卡顿、分享面板不弹出修复
 

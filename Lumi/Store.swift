@@ -148,6 +148,10 @@ final class LumiStore: ObservableObject {
         // added after an app update could keep showing the fallback placeholder
         // until the user edits some app data.
         syncWidgetSnapshot()
+        // A timer can survive in state.json while its Live Activity was
+        // dismissed by iOS or the app was relaunched. Re-publish it on launch
+        // instead of waiting for the next start / pause tap.
+        syncLiveActivity()
         if languageWasUnset { save() }
         if state.settings.haptics { LumiFeedback.prepare() }
         if todoCalendarEnabled { scheduleTodoCalendarSync() }
@@ -533,6 +537,7 @@ final class LumiStore: ObservableObject {
     /// latest snapshot gives them the current data without editing a widget.
     func refreshWidgets() {
         syncWidgetSnapshot()
+        syncLiveActivity()
     }
 
     private func startClock() {
@@ -994,7 +999,7 @@ final class LumiStore: ObservableObject {
         「待办事项」在首页和「小工具 → 待办事项」都能打开：有标题、说明、可选截止日、重要标记、已完成状态。用 list_todos 读取全部字段，用 todo_id 精确定位修改/完成/删除。首页只显示最多 3 件待完成。
         「小工具」还有日期计算器、里程碑、倒数日相册、事件库和照片时间轴。事件库是一个主题灵感库，加入后会变成真正可编辑的日子；同一个主题已加入时按钮显示「已加入」，点它会打开编辑页，不会重复添加。
         「专注」支持专注/短休/长休、轮次、自动开始下一段、完成声音与提醒、近 7 天统计；时长可以用快捷按钮一次设为 15/25/45/60/90/120 等值。全屏照片支持双指缩放与双击放大；时间轴视频包含声音。
-        「设置」可调外观、强调色、字体、简繁英语言、触感、提示音、提醒、热点、锁屏密码、Face ID、小组件和数据备份。还有桌面与锁屏小组件：那一天（单日）、日子清单（多个）、专注；以及锁屏组件、灵动岛和专注实况框。可在设置里选择小组件的默认日子，系统里长按组件也可以单独编辑。
+        「设置」可调外观、强调色、字体、简繁英语言、触感、提示音、提醒、热点、锁屏密码、Face ID、小组件和数据备份。还有桌面与锁屏小组件：那一天（单日）、日子清单（多个）、专注；以及锁屏组件、灵动岛和专注实况框。可在设置里选择小组件的默认日子；当前兼容模式使用 App 内选择，不再在桌面单独编辑。
         小光有两个模式：本机模式不上传，只做确定性的本机数据和 App 问答；DeepSeek 模式（需要用户自己的 Key）才会调用你生成自然语言和工具调用。你当前在 DeepSeek 模式。聊天、日子、待办和照片备注都是私人数据，只在用户主动发消息时使用，不要主动复述无关的私人信息。
 
         【工具使用】
@@ -1540,7 +1545,10 @@ final class LumiStore: ObservableObject {
             endLiveActivity()
             return
         }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+            NSLog("LumiLiveActivity: activities disabled in system settings")
+            return
+        }
         let contentState = LumiActivityAttributes.ContentState(
             modeTitle: timer.mode.title,
             endsAt: Date().addingTimeInterval(max(1, remaining)),
@@ -1556,11 +1564,18 @@ final class LumiStore: ObservableObject {
         let existing = Activity<LumiActivityAttributes>.activities
         if !existing.isEmpty {
             Task {
-                for activity in existing { await activity.update(content) }
+                for activity in existing { _ = await activity.update(content) }
             }
         } else {
             let attributes = LumiActivityAttributes(appName: "Lumi · Daniel")
-            Task { _ = try? await Activity<LumiActivityAttributes>.request(attributes: attributes, content: content, pushType: nil) }
+            Task {
+                do {
+                    let activity = try await Activity<LumiActivityAttributes>.request(attributes: attributes, content: content, pushType: nil)
+                    NSLog("LumiLiveActivity: requested id=%@ state=%@", activity.id, String(describing: activity.activityState))
+                } catch {
+                    NSLog("LumiLiveActivity: request failed: %@", error.localizedDescription)
+                }
+            }
         }
     }
 
@@ -1594,6 +1609,7 @@ final class LumiStore: ObservableObject {
             state.timer.endsAt = nil
         }
         if settings.haptics { LumiFeedback.selection() }
+        syncLiveActivity()
     }
 
     /// Jumps straight to a desired duration. Used by the quick preset chips so
@@ -1638,6 +1654,7 @@ final class LumiStore: ObservableObject {
             state.timer.endsAt = nil
         }
         showToast("已恢复默认的专注节奏。", symbol: "arrow.counterclockwise")
+        syncLiveActivity()
     }
 
     func toggle(_ key: LumiToggle) {

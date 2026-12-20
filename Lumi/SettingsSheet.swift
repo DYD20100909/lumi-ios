@@ -381,7 +381,7 @@ struct SettingsSheet: View {
             NavigationLink {
                 WidgetGuideView()
             } label: {
-                toolRow(title: "可配置的小组件", subtitle: "那一天 · 日子清单 · 专注计时 · 锁屏与灵动岛", symbol: "square.grid.2x2.fill")
+                toolRow(title: "小组件与实况框", subtitle: "那一天 · 日子清单 · 专注计时 · 锁屏与灵动岛", symbol: "square.grid.2x2.fill")
             }
             .buttonStyle(LumiPressStyle(scale: 0.985))
             NavigationLink {
@@ -738,7 +738,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v3.0 · 为 iOS 18 打造")
+            Text("v3.1 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
