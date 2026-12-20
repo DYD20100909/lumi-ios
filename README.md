@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.6（build 61）
+> 版本：2.7（build 62）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,15 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.7（build 62）· 备份导出改为 .txt、导入按钮不再被锁定
+
+- **按用户要求把备份文件从 .json 改成 .txt**：`exportFileURL()` 写 `lumi-full-backup-YYYY-MM-DD.txt`，内容是同样的 UTF-8 JSON 数据包。`.txt` 在 iOS 文件 App / iCloud Drive / Quick Look / 各类文件 Provider 里都是可识别的基本文本，避免某些 Provider 把 `.json` 当成不可选 UTI。旧版 `.json` 备份仍能直接用 `[.data]` 选择并解码，旧版 raw AppState JSON 也仍兼容。
+- **修复「导入按钮点没反应」**：2.4-2.6 在读取期间加了 `.disabled(isReadingBackup)`；若 iCloud 等待 / NSFileCoordinator 卡住，按钮会一直禁用、看起来像死掉。现在导入按钮保持可点；新增 `backupReadToken`，新选择会让旧读任务的结果作废，不会出现双重确认；`isReadingBackup` 仍然控制「正在读取备份…」与菊花显示。
+- 保留 2.6 的修复：安全作用域在调用方持有、iCloud placeholder 最多等 40 秒下载完成、NSFileCoordinator 读、后台解码、失败阶段日志。
+- 界面新增说明：备份是 `.txt` 文本，旧版 `.json` 也能直接选。
+
+**验证（2.7）**：`verify-15.py` **395 checks / 0 errors**（en 1039 / zh-Hant 1039 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.7 / build 62**。
+
 ### 2.6（build 61）· iCloud Drive 备份下载等待与安全作用域修复
 
 - 用户在 2.5 后仍无法选中 / 读取备份，怀疑签名。文件选择器本身不因签名（免费/企业证书）而拒绝其中文件；更可能是 iCloud Drive 文件是 **dataless placeholder**：2.4/2.5 调用了 `startDownloadingUbiquitousItem` 后立刻 `NSFileCoordinator` / `Data(contentsOf:)`，没有等下载完成，读取立即失败，再被当成「这个文件不是有效备份」。
@@ -32,7 +41,7 @@
 - 新增 iCloud 状态日志：`LumiBackup: file scope=1`、`iCloud item initial status=…`、`iCloud wait finished status=…`、`coordinated read failed: …`。失败提示改为更明确的「如果是 iCloud Drive 里的文件，请在「文件」App 里等云朵下载完成后再试。」
 - 2.5 的 `.data` picker 过滤与 picker 回调日志、2.4 的后台解码 / 进度 / 200 MB 限制保持。
 
-**验证（2.6）**：`verify-15.py` 通过；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.6 / build 61**。
+**验证（2.6）**：`verify-15.py` **393 checks / 0 errors**（en 1038 / zh-Hant 1038 keys）；GitHub Actions run `50558610531`（commit `f16d94d` → 远程 `4fabc529`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.6 / build 61**；IPA 3,818,286 bytes，SHA-256 `4BA0C8C1AD81FFAF37AF5F38456EEB28637DB7448108060FDB71C3BA356923AA`。需用全能签覆盖安装当前 `com.lumi.moments`；本轮 USB 未连接，未自动安装。
 
 ### 2.5（build 60）· 备份选择器点不到文件修复
 

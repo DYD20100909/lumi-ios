@@ -2120,7 +2120,10 @@ final class LumiStore: ObservableObject {
         let formatter = DateFormatter()
         formatter.calendar = LumiLogic.calendar
         formatter.dateFormat = "yyyy-MM-dd"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lumi-full-backup-\(formatter.string(from: Date())).json")
+        // UTF-8 text package. The content is still the JSON envelope above,
+        // but a .txt file is selectable/readable from every Files provider and
+        // Quick Look, which was not true for .json on the user's device.
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("lumi-full-backup-\(formatter.string(from: Date())).txt")
         // One self-contained JSON package: full AppState (days, diary, to-dos,
         // focus stats, settings, photo notes, widget choices…), every local
         // photo copy, AI chat history and AI sharing preferences. Credentials
