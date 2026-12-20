@@ -12,6 +12,7 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
     @State private var exportShare: ExportShareItem?
+    @State private var isExporting = false
     @State private var showBackupImporter = false
     @State private var isReadingBackup = false
     @State private var backupReadToken = 0
@@ -491,19 +492,34 @@ struct SettingsSheet: View {
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
-                guard let url = store.exportFileURL() else {
-                    store.showToast("导出备份失败，请稍后再试。", symbol: "exclamationmark.triangle.fill", error: true)
-                    return
+                guard !isExporting else { return }
+                isExporting = true
+                let snapshot = store.backupExportSnapshot()
+                Task {
+                    let url = await Task.detached(priority: .userInitiated) {
+                        LumiStore.exportFileURL(state: snapshot.state, ai: snapshot.ai)
+                    }.value
+                    isExporting = false
+                    guard let url else {
+                        store.showToast("导出备份失败，请稍后再试。", symbol: "exclamationmark.triangle.fill", error: true)
+                        return
+                    }
+                    exportShare = ExportShareItem(url: url)
                 }
-                exportShare = ExportShareItem(url: url)
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "square.and.arrow.up")
-                    Text("导出完整数据包")
+                    Text(isExporting ? L10n("正在生成备份…") : L10n("导出完整数据包"))
                     Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(LumiTheme.font(size: 11, weight: .semibold))
-                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                    if isExporting {
+                        ProgressView()
+                            .controlSize(.small)
+                            .tint(LumiTheme.accent)
+                    } else {
+                        Image(systemName: "chevron.right")
+                            .font(LumiTheme.font(size: 11, weight: .semibold))
+                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                    }
                 }
                 .font(LumiTheme.font(size: 14, weight: .semibold))
                 .foregroundStyle(.primary)
@@ -722,7 +738,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v2.8 · 为 iOS 18 打造")
+            Text("v2.9 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

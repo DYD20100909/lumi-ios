@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.8（build 63）
+> 版本：2.9（build 64）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,16 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 2.9（build 64）· 导出完整数据包卡顿、分享面板不弹出修复
+
+- 用户反馈 2.8 点「导出完整数据包」时顿卡，而且分享 / 保存面板不弹出。
+- 原因：导出按钮在 Button action（主线程）里同步调用 `store.exportFileURL()`：把整个 `AppState` + AI 历史 + 所有本地照片读盘 + Base64 编进约 6.7MB JSON，再写 tmp 和 App 内备份两份，然后才设 `exportShare`。重活把主线程占住，分享面板被延迟 / 无法及时呈现。2.8 新增自动保留一份备份后同步写两次，卡顿更明显。
+- 改法：`LumiStore.backupExportSnapshot()` 在主线程只复制 `state` 与 AI sidecar（小对象）；`exportFileURL(state:ai:)` 改为 `nonisolated static`，在 `Task.detached(priority: .userInitiated)` 里完成 JSON 编码、照片读取、写 tmp + 写 App 内备份。完成后回主线程设置 `exportShare`，让系统正常弹「存储到文件」等分享面板。
+- 导出按钮读取期间显示「正在生成备份…」+ 菊花，完成后自动弹分享面板；同一时间只允许一个导出任务，避免重复生成。分享的仍是 `.txt`（内容为 Lumi JSON）。
+- 2.8 的「从 App 内最近备份恢复（无需选文件）」、备份自动留存在 Application Support、.txt 导出、旧 .json 兼容、后台导入、iCloud 等待等全部保留。
+
+**验证（2.9）**：`verify-15.py` **397 checks / 0 errors**（en 1043 / zh-Hant 1043 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.9 / build 64**。
+
 ### 2.8（build 63）· 文件选择器空列表的根治：App 内最近备份直达恢复
 
 - 真机复现 + 日志/界面确认：点「导入备份」后弹出的文件选择器里**没有任何文件**，里面点了没反应；不是 `.json` / UTI / iCloud 未下载问题。导出后临时目录有完整备份（`tmp/lumi-full-backup-2026-12-20.txt` 6.7MB），但文件 App 里没有——`UIActivityViewController` 只是把文件交给分享面板，**不会自动保存到「文件」App**，用户没再选「存储到文件 → 保存」时，picker 里自然空。
@@ -33,7 +43,7 @@
 - 保留 2.7 的 .txt 导出、可导入旧 .json、始终可点的导入按钮 + `backupReadToken`、2.6 的 iCloud 等待 / 安全作用域、2.4 的后台解码。
 - 说明文案新增：每次导出都会自动在 App 内留一份最近备份，不用再去「文件」App 找。
 
-**验证（2.8）**：`verify-15.py` **396 checks / 0 errors**（en 1042 / zh-Hant 1042 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.8 / build 63**。
+**验证（2.8）**：`verify-15.py` **396 checks / 0 errors**（en 1042 / zh-Hant 1042 keys）；GitHub Actions run `50560906577`（commit `12b64e2` → 远程 `6a1516ec`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.8 / build 63**；IPA 3,821,731 bytes，SHA-256 `A45F99EAFC0E581918101EE15A312973F07085AEA16E3F13BC2A3125EFD59C1F`。需用全能签覆盖安装；旧数据已通过 USB 写回 2.6/2.7 容器。
 
 ### 2.7（build 62）· 备份导出改为 .txt、导入按钮不再被锁定
 

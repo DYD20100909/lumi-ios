@@ -1056,7 +1056,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v2.8 · 为 iOS 18 打造" = "v2.8 · Made for iOS 18";
+"v2.9 · 为 iOS 18 打造" = "v2.9 · Made for iOS 18";
 
 "忘记密码？" = "Forgot passcode?";
 
@@ -1089,6 +1089,7 @@
 "Apple 日历" = "Apple Calendar";
 "每日一句" = "Daily line";
 "正在读取备份…" = "Reading backup…";
+"正在生成备份…" = "Preparing backup…";
 "备份文件导出为 .txt（UTF-8 文本，内容仍是拾光数据）。旧版 .json 备份也可以直接选。" = "Backup files are exported as .txt (UTF-8 text; the content is still Lumi data). Older .json backups can also be selected directly.";
 "从 App 内最近备份恢复（无需选文件）" = "Restore latest in-app backup (no file picker)";
 "每次点「导出完整数据包」都会自动在 App 内留一份最近备份，不用再去「文件」App 找。" = "Each time you tap Export Full Data, the latest backup is also kept inside the app, so there's no need to look for it in the Files app.";

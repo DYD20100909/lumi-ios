@@ -2116,7 +2116,23 @@ final class LumiStore: ObservableObject {
         await syncClock(silent: true)
     }
 
-    func exportFileURL() -> URL? {
+    func backupExportSnapshot() -> (state: AppState, ai: LumiBackupAISidecar) {
+        let sidecar = LumiBackupAISidecar(
+            messages: aiMessages,
+            mode: aiMode.rawValue,
+            shareEvents: aiShareEvents,
+            shareTodos: aiShareTodos,
+            sharePhotoNotes: aiSharePhotoNotes,
+            shareSettings: aiShareSettings
+        )
+        return (state, sidecar)
+    }
+
+    /// Pure file work: safe to run from a detached user-initiated task. Taking
+    /// the snapshot on main and encoding/reading photos/writing on background
+    /// avoids pinning the UI for a multi-megabyte JSON export (which also
+    /// prevented the share sheet from presenting promptly).
+    nonisolated static func exportFileURL(state: AppState, ai: LumiBackupAISidecar) -> URL? {
         let formatter = DateFormatter()
         formatter.calendar = LumiLogic.calendar
         formatter.dateFormat = "yyyy-MM-dd"
@@ -2128,14 +2144,6 @@ final class LumiStore: ObservableObject {
         // focus stats, settings, photo notes, widget choices…), every local
         // photo copy, AI chat history and AI sharing preferences. Credentials
         // (passcode, Face ID, DeepSeek API key) deliberately stay on-device.
-        let sidecar = LumiBackupAISidecar(
-            messages: aiMessages,
-            mode: aiMode.rawValue,
-            shareEvents: aiShareEvents,
-            shareTodos: aiShareTodos,
-            sharePhotoNotes: aiSharePhotoNotes,
-            shareSettings: aiShareSettings
-        )
         let package = LumiBackupPackage(
             format: LumiBackupPackage.formatName,
             version: LumiBackupPackage.currentVersion,
@@ -2143,7 +2151,7 @@ final class LumiStore: ObservableObject {
             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
             state: state,
             photos: LumiPhotoStore.allPhotos(),
-            ai: sidecar
+            ai: ai
         )
         let encoder = JSONEncoder()
         guard let data = try? encoder.encode(package) else { return nil }

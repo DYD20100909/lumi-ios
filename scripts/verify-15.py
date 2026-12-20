@@ -163,11 +163,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>2.8</string>" in plist and "<string>63</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "2.8"' in project and 'CURRENT_PROJECT_VERSION: "63"' in project, "project.yml version/build is final")
-check("<string>2.8</string>" in widget_plist and "<string>63</string>" in widget_plist, "widget version/build matches app")
+check("<string>2.9</string>" in plist and "<string>64</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "2.9"' in project and 'CURRENT_PROJECT_VERSION: "64"' in project, "project.yml version/build is final")
+check("<string>2.9</string>" in widget_plist and "<string>64</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v2.8" in all_swift, "about page displays final version")
+check("v2.9" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -246,7 +246,8 @@ check(plan_source.count('.lumiScrollMemory("days.countdowns")') == 1 and plan_so
 
 settings_source = (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
 theme_source = (APP / "Theme.swift").read_text(encoding="utf-8")
-check("ShareLink(" not in settings_source and settings_source.count("store.exportFileURL()") == 1 and "@State private var exportShare" in settings_source and "LumiExportActivityView" in settings_source and "UIActivityViewController" in settings_source, "settings export is created only when tapped, not on every body evaluation")
+check("ShareLink(" not in settings_source and settings_source.count("store.backupExportSnapshot()") == 1 and "LumiStore.exportFileURL(state: snapshot.state, ai: snapshot.ai)" in settings_source and "@State private var exportShare" in settings_source and "LumiExportActivityView" in settings_source and "UIActivityViewController" in settings_source, "settings export is created only when tapped, and the multi-megabyte encode / photo reads / writes run off the main actor")
+check("nonisolated static func exportFileURL(state: AppState, ai: LumiBackupAISidecar) -> URL?" in all_swift and "func backupExportSnapshot() -> (state: AppState, ai: LumiBackupAISidecar)" in all_swift and "isExporting ? L10n(\"正在生成备份…\")" in settings_source and "正在生成备份…" in all_swift, "export shows a generating spinner, keeps the main thread free, then presents the share sheet")
 check("encoder.outputFormatting = [.prettyPrinted, .sortedKeys]" not in store_source, "temporary backup JSON uses compact encoding")
 check("top?.view.layoutIfNeeded()" not in theme_source and "func setStyle(" in theme_source and "top.overrideUserInterfaceStyle != style" in theme_source, "settings interface-style bridge does not force full layout on every SwiftUI update")
 check("ForEach(Section.allCases" in settings_source and "sectionView(section)" in settings_source and "case .about: aboutCard" in settings_source, "settings cards are built through ForEach so LazyVStack can defer offscreen card bodies")
@@ -309,7 +310,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v2.8" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v2.9" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
