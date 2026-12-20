@@ -151,8 +151,37 @@ enum LumiWidgetStore {
     /// Settings guide uses this for an honest one-line sync status instead of
     /// promising data that a stripping signer has removed.
     static var isSharedContainerAvailable: Bool {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suiteName) != nil
+        !availableAppGroups.isEmpty
     }
+
+    /// The original App Group is only available for the properly provisioned
+    /// team. 全能签 / enterprise re-signers replace it with their own random
+    /// `group.…` list in `com.apple.security.application-groups`. Read the
+    /// signed target's actual entitlement so the host app and widget can use
+    /// the same surviving group instead of hard-coding one that was stripped.
+    private static let entitledAppGroups: [String] = {
+        var values = [suiteName]
+        if let task = SecTaskCreateFromSelf(nil),
+           let raw = SecTaskCopyValueForEntitlement(task, "com.apple.security.application-groups" as CFString, nil) as? [String] {
+            values.append(contentsOf: raw)
+        }
+        var seen = Set<String>()
+        return values.filter { seen.insert($0).inserted }
+    }()
+
+    private static let availableAppGroups: [String] = {
+        entitledAppGroups.filter {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+        }
+    }()
+
+    private static let entitledKeychainGroups: [String] = {
+        guard let task = SecTaskCreateFromSelf(nil),
+              let raw = SecTaskCopyValueForEntitlement(task, "keychain-access-groups" as CFString, nil) as? [String] else {
+            return []
+        }
+        return raw.filter { $0 != "com.apple.token" }
+    }()
 
     private static func bridgePasteboard(create: Bool) -> UIPasteboard? {
         UIPasteboard(name: bridgeName, create: create)
@@ -198,52 +227,73 @@ enum LumiWidgetStore {
         defaultKeychainAccessGroup()
     }()
 
+    /// Try the group iOS chose for a default item plus every wildcard/group
+    /// actually granted by the current signature. A re-signer can make the
+    /// app and its widget pick different concrete defaults; writing/reading all
+    /// granted candidates lets them still find the same item.
+    private static let sharedKeychainGroupCandidates: [String] = {
+        var values: [String] = []
+        if let cachedSharedKeychainAccessGroup { values.append(cachedSharedKeychainAccessGroup) }
+        values.append(contentsOf: entitledKeychainGroups)
+        var seen = Set<String>()
+        return values.filter { seen.insert($0).inserted }
+    }()
+
     static var sharedKeychainAccessGroup: String? { cachedSharedKeychainAccessGroup }
 
     private static func keychainSnapshot() -> LumiWidgetSnapshot? {
-        guard let group = cachedSharedKeychainAccessGroup else { return nil }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword as String,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
-            kSecAttrAccessGroup as String: group,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-        ]
-        var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data,
-              let snapshot = try? JSONDecoder().decode(LumiWidgetSnapshot.self, from: data) else { return nil }
-        return snapshot
+        var newest: LumiWidgetSnapshot?
+        for group in sharedKeychainGroupCandidates {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword as String,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: keychainAccount,
+                kSecAttrAccessGroup as String: group,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ]
+            var item: CFTypeRef?
+            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                  let data = item as? Data,
+                  let snapshot = try? JSONDecoder().decode(LumiWidgetSnapshot.self, from: data) else { continue }
+            if newest == nil || snapshot.updatedAt > newest!.updatedAt { newest = snapshot }
+        }
+        return newest
     }
 
     private static func saveToSharedKeychain(_ data: Data) -> Bool {
-        guard let group = cachedSharedKeychainAccessGroup else { return false }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword as String,
-            kSecAttrService as String: keychainService,
-            kSecAttrAccount as String: keychainAccount,
-            kSecAttrAccessGroup as String: group,
-        ]
-        let changes: [String: Any] = [
-            kSecValueData as String: data,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
-        ]
-        let updated = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
-        if updated == errSecSuccess { return true }
-        if updated == errSecItemNotFound {
-            var add = query
-            add.merge(changes) { _, new in new }
-            return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+        var saved = false
+        for group in sharedKeychainGroupCandidates {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword as String,
+                kSecAttrService as String: keychainService,
+                kSecAttrAccount as String: keychainAccount,
+                kSecAttrAccessGroup as String: group,
+            ]
+            let changes: [String: Any] = [
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
+            ]
+            let updated = SecItemUpdate(query as CFDictionary, changes as CFDictionary)
+            if updated == errSecSuccess { saved = true; continue }
+            if updated == errSecItemNotFound {
+                var add = query
+                add.merge(changes) { _, new in new }
+                if SecItemAdd(add as CFDictionary, nil) == errSecSuccess { saved = true }
+            }
         }
-        return false
+        return saved
     }
 
     private static func appGroupSnapshot() -> LumiWidgetSnapshot? {
-        guard isSharedContainerAvailable,
-              let defaults = UserDefaults(suiteName: suiteName),
-              let data = defaults.data(forKey: snapshotKey) else { return nil }
-        return try? JSONDecoder().decode(LumiWidgetSnapshot.self, from: data)
+        var newest: LumiWidgetSnapshot?
+        for group in availableAppGroups {
+            guard let defaults = UserDefaults(suiteName: group),
+                  let data = defaults.data(forKey: snapshotKey),
+                  let snapshot = try? JSONDecoder().decode(LumiWidgetSnapshot.self, from: data) else { continue }
+            if newest == nil || snapshot.updatedAt > newest!.updatedAt { newest = snapshot }
+        }
+        return newest
     }
 
     private static func pasteboardSnapshot() -> LumiWidgetSnapshot? {
@@ -257,7 +307,11 @@ enum LumiWidgetStore {
     /// newest snapshot prevents a stale named pasteboard (left over from an
     /// older personal-team install) from hiding the new shared-keychain copy.
     private static func storedSnapshot() -> LumiWidgetSnapshot? {
-        let candidates = [appGroupSnapshot(), keychainSnapshot(), pasteboardSnapshot()].compactMap { $0 }
+        let appGroup = appGroupSnapshot()
+        let keychain = keychainSnapshot()
+        let pasteboard = pasteboardSnapshot()
+        NSLog("LumiWidgetStore: appGroup=%d keychain=%d pasteboard=%d shared=%d groups=%ld keychainGroups=%ld", appGroup != nil ? 1 : 0, keychain != nil ? 1 : 0, pasteboard != nil ? 1 : 0, isSharedContainerAvailable ? 1 : 0, availableAppGroups.count, sharedKeychainGroupCandidates.count)
+        let candidates = [appGroup, keychain, pasteboard].compactMap { $0 }
         return candidates.max { lhs, rhs in lhs.updatedAt < rhs.updatedAt }
     }
 
@@ -273,13 +327,15 @@ enum LumiWidgetStore {
     static func save(_ snapshot: LumiWidgetSnapshot) -> Bool {
         guard let data = try? JSONEncoder().encode(snapshot) else { return false }
         var saved = false
-        if isSharedContainerAvailable, let defaults = UserDefaults(suiteName: suiteName) {
-            defaults.set(data, forKey: snapshotKey)
-            // UserDefaults normally flushes on its own schedule. WidgetKit can
-            // ask for a timeline immediately after reloadAllTimelines, so
-            // force the shared suite out before returning.
-            defaults.synchronize()
-            saved = true
+        for group in availableAppGroups {
+            if let defaults = UserDefaults(suiteName: group) {
+                defaults.set(data, forKey: snapshotKey)
+                // UserDefaults normally flushes on its own schedule. WidgetKit
+                // can ask for a timeline immediately after reloadAllTimelines,
+                // so force the shared suite out before returning.
+                defaults.synchronize()
+                saved = true
+            }
         }
         // Keychain Sharing works for free personal teams (the profile carries
         // the TEAMID.* wildcard group) and survives widget-extension eviction.

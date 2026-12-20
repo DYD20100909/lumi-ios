@@ -1056,7 +1056,17 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v2.9 · 为 iOS 18 打造" = "v2.9 · Made for iOS 18";
+"v3.0 · 为 iOS 18 打造" = "v3.0 · Made for iOS 18";
+"那一天 · 显示主卡日子" = "That Day · Main day";
+"小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
+"日子清单 · 多日展示" = "Day List · Multi-day display";
+"小号显示第 1 个，中号显示前 3 个，大号显示前 5 个。显示下面「在 App 里选择小组件显示的日子」里设置的第 1～5 个日子；只选一个日子时，中号和大号会自动放大成焦点排版。" = "Small shows the first day, medium the first three and large the first five. Shows Days 1–5 chosen below in “Choose days for your widgets in the app”. When only one day is chosen, Medium and Large automatically switch to a larger focal layout.";
+"专注 · 计时与今日积累" = "Focus · Timer & today's total";
+"小号、中号与锁屏。看见正在进行的专注或暂停状态，以及今日专注分钟数与次数。" = "Small, medium and Lock Screen. See the active or paused focus session, today's focus minutes and session count.";
+"添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。小组件会显示下面这里选中的默认日子；想更换日子，请回到这个页面选择。" = "How to add: Touch and hold an empty area on the iPhone Home Screen or Lock Screen → tap “Edit / +” at the top left → search for “拾光 Lumi” → choose a size and add it. The widget shows the default day chosen below; to change it, come back to this page.";
+"这里设置的是桌面组件显示的内容；修改后回到桌面就会更新。" = "This is what your Home Screen widgets display; return to the Home Screen after changing it to refresh.";
+"不选时显示最近的未过倒数日或纪念日。" = "When none is chosen, shows the nearest upcoming countdown or anniversary.";
+"这里设置的是所有「日子清单」组件共同显示的内容：第 1 个必选，其余可选「不显示」；只选一个日子时，中号和大号会自动放大成焦点排版。" = "These choices apply to all Day List widgets: Day 1 is required and the others can be set to “Don’t show”. With only one day chosen, Medium and Large automatically switch to a larger focal layout.";
 
 "忘记密码？" = "Forgot passcode?";
 

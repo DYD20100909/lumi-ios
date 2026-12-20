@@ -389,7 +389,7 @@ struct LumiCountdownProvider: AppIntentTimelineProvider {
         return Timeline(entries: [entry], policy: .after(nextRefresh(entry.date)))
     }
 
-    private func makeEntry(configuration: LumiCountdownConfiguration) -> LumiCountdownEntry {
+    func makeEntry(configuration: LumiCountdownConfiguration) -> LumiCountdownEntry {
         let now = Date()
         let snapshot = LumiWidgetStore.load()
         let strings = LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
@@ -697,19 +697,38 @@ struct LumiCountdownWidgetView: View {
     }
 }
 
+/// Same timeline and views as the configurable provider, but driven by a
+/// StaticConfiguration. Some enterprise re-signers leave WG AppIntent
+/// resolution unable to find the widget's intent ("No AppIntent in
+/// snapshot(for:with:)"), which leaves every widget on the springboard as a
+/// system skeleton. Static configuration never resolves an AppIntent, so it
+/// keeps the widgets working while still using the app's default primary day.
+struct LumiCountdownStaticProvider: TimelineProvider {
+    private func entry() -> LumiCountdownEntry {
+        LumiCountdownProvider().makeEntry(configuration: LumiCountdownConfiguration())
+    }
+
+    func placeholder(in context: Context) -> LumiCountdownEntry { entry() }
+
+    func getSnapshot(in context: Context, completion: @escaping (LumiCountdownEntry) -> Void) {
+        completion(entry())
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LumiCountdownEntry>) -> Void) {
+        let entry = entry()
+        completion(Timeline(entries: [entry], policy: .after(nextRefresh(entry.date))))
+    }
+}
+
 struct LumiCountdownWidget: Widget {
     let kind: String = "LumiCountdownWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
-            kind: kind,
-            intent: LumiCountdownConfiguration.self,
-            provider: LumiCountdownProvider()
-        ) { entry in
+        StaticConfiguration(kind: kind, provider: LumiCountdownStaticProvider()) { entry in
             LumiCountdownWidgetView(entry: entry)
         }
         .configurationDisplayName("拾光 · 那一天")
-        .description("把珍惜的纪念日、倒数日，或直接挑选任意一个固定日期放在桌面。长按可编辑日期来源、名称与样式。设计与开发：Daniel。")
+        .description("把 App 当前主卡日子放在桌面，自动更新倒数或纪念日。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -743,7 +762,7 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
         return Timeline(entries: [entry], policy: .after(nextRefresh(entry.date)))
     }
 
-    private func makeEntry(configuration: LumiDaysConfiguration) -> LumiDaysEntry {
+    func makeEntry(configuration: LumiDaysConfiguration) -> LumiDaysEntry {
         let now = Date()
         let snapshot = LumiWidgetStore.load()
         let all = snapshot.allEvents
@@ -781,6 +800,23 @@ struct LumiDaysProvider: AppIntentTimelineProvider {
             events: events,
             strings: LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
         )
+    }
+}
+
+struct LumiDaysStaticProvider: TimelineProvider {
+    private func entry() -> LumiDaysEntry {
+        LumiDaysProvider().makeEntry(configuration: LumiDaysConfiguration())
+    }
+
+    func placeholder(in context: Context) -> LumiDaysEntry { entry() }
+
+    func getSnapshot(in context: Context, completion: @escaping (LumiDaysEntry) -> Void) {
+        completion(entry())
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LumiDaysEntry>) -> Void) {
+        let entry = entry()
+        completion(Timeline(entries: [entry], policy: .after(nextRefresh(entry.date))))
     }
 }
 
@@ -1027,15 +1063,11 @@ struct LumiDaysWidget: Widget {
     let kind: String = "LumiDaysWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
-            kind: kind,
-            intent: LumiDaysConfiguration.self,
-            provider: LumiDaysProvider()
-        ) { entry in
+        StaticConfiguration(kind: kind, provider: LumiDaysStaticProvider()) { entry in
             LumiDaysWidgetView(entry: entry)
         }
         .configurationDisplayName("拾光 · 日子清单")
-        .description("2×2 小号只突出一个日子，像翻日历一样看大数字；中号与大号同时显示多个纪念日与倒数日，长按可自选条目。设计与开发：Daniel。")
+        .description("显示 App 内「日子清单」选中的日子：小号大数字，中号和大号显示多个日子。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -1091,7 +1123,7 @@ struct LumiFocusProvider: AppIntentTimelineProvider {
         return Timeline(entries: [entry], policy: .after(nextRefresh(entry.date, extraSeconds: 300)))
     }
 
-    private func makeEntry(configuration: LumiFocusConfiguration) -> LumiFocusEntry {
+    func makeEntry(configuration: LumiFocusConfiguration) -> LumiFocusEntry {
         let now = Date()
         let snapshot = LumiWidgetStore.load()
         return LumiFocusEntry(
@@ -1101,6 +1133,23 @@ struct LumiFocusProvider: AppIntentTimelineProvider {
             showStats: configuration.showStats,
             strings: LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
         )
+    }
+}
+
+struct LumiFocusStaticProvider: TimelineProvider {
+    private func entry() -> LumiFocusEntry {
+        LumiFocusProvider().makeEntry(configuration: LumiFocusConfiguration())
+    }
+
+    func placeholder(in context: Context) -> LumiFocusEntry { entry() }
+
+    func getSnapshot(in context: Context, completion: @escaping (LumiFocusEntry) -> Void) {
+        completion(entry())
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LumiFocusEntry>) -> Void) {
+        let entry = entry()
+        completion(Timeline(entries: [entry], policy: .after(nextRefresh(entry.date))))
     }
 }
 
@@ -1271,15 +1320,11 @@ struct LumiFocusWidget: Widget {
     let kind: String = "LumiFocusWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
-            kind: kind,
-            intent: LumiFocusConfiguration.self,
-            provider: LumiFocusProvider()
-        ) { entry in
+        StaticConfiguration(kind: kind, provider: LumiFocusStaticProvider()) { entry in
             LumiFocusWidgetView(entry: entry)
         }
         .configurationDisplayName("拾光 · 专注")
-        .description("在桌面或锁屏看见正在进行的专注、暂停状态与今日积累，可长按编辑是否显示统计。设计与开发：Daniel。")
+        .description("在桌面或锁屏看见正在进行的专注、暂停状态与今日积累。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

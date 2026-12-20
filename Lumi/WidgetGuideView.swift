@@ -4,9 +4,9 @@ struct WidgetGuideView: View {
     @EnvironmentObject private var store: LumiStore
 
     private let items: [(symbol: String, title: String, detail: String)] = [
-        ("hourglass", "那一天 · 已保存日子或固定日期", "小号、中号、锁屏圆形 / 矩形 / 行内。长按组件 → 编辑小组件，可选一个已保存的倒数日 / 纪念日，或切到「固定日期」直接挑选任意日历日（不必先在 App 里建记录），还能设名称、每年重复、显示口径与经典 / 便笺 / 极简样式。"),
-        ("list.bullet.rectangle.portrait.fill", "日子清单 · 可配置多日", "小号显示第 1 个，中号显示前 3 个，大号显示前 5 个。每块组件可单独设置第 1～5 个日子：第 1 个必选，第 2～5 个都能选「不显示」。只选一个日子时，中号和大号会自动放大成焦点排版。"),
-        ("timer", "专注 · 可配置统计", "小号、中号与锁屏。看见正在进行的专注或暂停状态；长按编辑可选择是否显示今日专注分钟数与次数。"),
+        ("hourglass", "那一天 · 显示主卡日子", "小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。"),
+        ("list.bullet.rectangle.portrait.fill", "日子清单 · 多日展示", "小号显示第 1 个，中号显示前 3 个，大号显示前 5 个。显示下面「在 App 里选择小组件显示的日子」里设置的第 1～5 个日子；只选一个日子时，中号和大号会自动放大成焦点排版。"),
+        ("timer", "专注 · 计时与今日积累", "小号、中号与锁屏。看见正在进行的专注或暂停状态，以及今日专注分钟数与次数。"),
         ("platter.filled.bottom.iphone", "实况框与灵动岛", "在专注页开始专注后自动出现，结束、暂停或跳过会实时更新；需要系统设置允许「实时活动」。"),
     ]
 
@@ -16,7 +16,7 @@ struct WidgetGuideView: View {
                 Text("把重要的日子，放在抬眼就能看见的地方")
                     .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-        Text("添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。添加后再次长按组件并点「编辑小组件」，就能自己挑选日子、显示数量和样式。")
+        Text("添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。小组件会显示下面这里选中的默认日子；想更换日子，请回到这个页面选择。")
                     .font(LumiTheme.font(size: 13))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
@@ -113,7 +113,7 @@ struct WidgetSelectionView: View {
                 Text("桌面小组件显示哪些日子")
                     .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("这里设置的是桌面组件的默认内容；在桌面长按某个组件 →「编辑小组件」，还能单独为那块组件选择日子和样式。")
+                Text("这里设置的是桌面组件显示的内容；修改后回到桌面就会更新。")
                     .font(LumiTheme.font(size: 13))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
@@ -145,7 +145,7 @@ struct WidgetSelectionView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("那一天 · 默认显示", systemImage: "hourglass")
                 .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
-            Text("不选时显示最近的未过倒数日或纪念日；在桌面编辑单个组件仍可随时更换。")
+            Text("不选时显示最近的未过倒数日或纪念日。")
                 .font(LumiTheme.font(size: 11.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .lineSpacing(2)
@@ -171,7 +171,7 @@ struct WidgetSelectionView: View {
         VStack(alignment: .leading, spacing: 10) {
             Label("日子清单 · 一起显示", systemImage: "list.bullet.rectangle.portrait.fill")
                 .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
-            Text("这里设置的是默认值。每块桌面组件还能单独设置第 1～5 个日子：第 1 个必选，其余可选「不显示」；只选一个日子时，中号和大号会自动放大成焦点排版。")
+            Text("这里设置的是所有「日子清单」组件共同显示的内容：第 1 个必选，其余可选「不显示」；只选一个日子时，中号和大号会自动放大成焦点排版。")
                 .font(LumiTheme.font(size: 11.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .lineSpacing(2)

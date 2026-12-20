@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：2.9（build 64）
+> 版本：3.0（build 65）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,24 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.0（build 65）· 全能签证书下小组件全占位修复
+
+- 真机日志（12:57:27，2.9 企业签名）确认：LumiWidgets 扩展 **能启动**（DVT applist 有 `com.lumi.moments.widgets`、proclist 有 LumiWidgets），但三个 widget 的 AppIntent 快照均失败：
+  `VCVoiceShortcutClient unsafeSetupXPCConnection ... interrupted` → `INAppIntent linkAction No LinkAction` → `No AppIntent in snapshot(for:with:)` → `CHSErrorDomain Code=1101 "Returned view collection was either nil or empty."`，Chrono 重试后进入 failed，桌面一直系统占位骨架。
+  说明不是扩展没签进去，也不是界面没启动，而是企业签名重签后 App Intents 解析这条链路失败。
+- 三个小组件由 `AppIntentConfiguration` 改为 **`StaticConfiguration` + 新的 StaticProvider**，仍复用原 provider 的 makeEntry / view：
+  - LumiCountdownWidget：默认显示 App 当前主卡日子；
+  - LumiDaysWidget：显示 App 内「日子清单」已勾选的最多 5 个日子（等价原来的空 LumiDaysConfiguration：第 1 个 + 剩余 preferred）；
+  - LumiFocusWidget：显示计时与今日统计。
+  - `LumiCountdownConfiguration` / `LumiDaysConfiguration` / `LumiFocusConfiguration` 代码仍在，但已不驱动桌面 widget，因此 AppIntent 解析失败不会再拖住小组件。**代价：暂时不能在桌面长按单独编辑某块 widget 的日子 / 样式，只能通过 App 的「在 App 里选择小组件显示的日子」/ 切换主卡设置默认内容**；WidgetGuideView 及描述文案已同步改成当前真实行为。
+- 顺带加强证书兼容：`LumiWidgetStore` 用 `SecTaskCopyValueForEntitlement` 读取当前签名的 `com.apple.security.application-groups` 与 `keychain-access-groups`：
+  - App Group 不再只认 `group.com.lumi.moments`，会尝试当前签名实际授权的所有 group（全能签给的是 `group.8c137d…` 随机组）；
+  - keychain 不再只写一个 probe 默认 group，会遍历 entitlements 里授权的候选 group 读写；读取取最新 updatedAt；
+  - 日志 `LumiWidgetStore: appGroup=… keychain=… pasteboard=… shared=… groups=… keychainGroups=…` 可看哪条传输读到数据。
+- 因为切换了配置类型，安装后请 **删掉桌面旧的占位小组件再重新添加**（或看新版本是否自动更新；若仍骨架就重加一次）。
+
+**验证（3.0）**：`verify-15.py` **399 checks / 0 errors**（en 1053 / zh-Hant 1053 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.0 / build 65**。
+
 ### 2.9（build 64）· 导出完整数据包卡顿、分享面板不弹出修复
 
 - 用户反馈 2.8 点「导出完整数据包」时顿卡，而且分享 / 保存面板不弹出。
@@ -32,7 +50,7 @@
 - 导出按钮读取期间显示「正在生成备份…」+ 菊花，完成后自动弹分享面板；同一时间只允许一个导出任务，避免重复生成。分享的仍是 `.txt`（内容为 Lumi JSON）。
 - 2.8 的「从 App 内最近备份恢复（无需选文件）」、备份自动留存在 Application Support、.txt 导出、旧 .json 兼容、后台导入、iCloud 等待等全部保留。
 
-**验证（2.9）**：`verify-15.py` **397 checks / 0 errors**（en 1043 / zh-Hant 1043 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **2.9 / build 64**。
+**验证（2.9）**：`verify-15.py` **397 checks / 0 errors**（en 1043 / zh-Hant 1043 keys）；GitHub Actions run `50561724936`（commit `ec3bb16` → 远程 `07de332d`）**BUILD SUCCEEDED**；App 与 Widget 均 **2.9 / build 64**；IPA 3,826,785 bytes，SHA-256 `926997D8C9230DDE3C531E8A289458267B69B3BC10121059ED8DAEC73B54CC60`。需用全能签覆盖安装。
 
 ### 2.8（build 63）· 文件选择器空列表的根治：App 内最近备份直达恢复
 
