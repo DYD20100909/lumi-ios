@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：3.4（build 69）
+> 版本：3.5（build 70）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,22 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.5（build 70）· 每日多条纸条 + 睡眠记录 / 成绩记录（iOS 小工具）
+
+- **今日纸条按日期分开了，一天可以写多条**
+  - 新增 `LumiDailyNote`（`dayKey` 本地 yyyy-MM-dd + `text` + `createdAt`）和可选 `AppState.dailyNotes`；旧 `stickyNote` 单条数据在 `preparedState` 自动迁为「昨天」的一条往期纸条，不再无限期占据今天。
+  - 首页 `StickyNoteCard` 用 30 秒 periodic `TimelineView` 取得当天 `dailyNotes(on:)`，可连续添加多条；点纸条可编辑，旁边 xmark 可删除；「往期」按钮打开按日期分组的 `DailyNotesHistorySheet`。
+  - 旧 `stickyNote` 仍保留给备份 / AI；AI `set_sticky_note` 改为 `setTodayDailyNotes(text)`（替换今天那组纸条、不影响其它日期），widget 的 `stickyNote` 改用 `todayStickyNoteText`，不会继续展示过期纸条。
+- **新工具：睡眠记录**（`小工具 → 睡眠记录`）
+  - `LumiSleepRecord`：入睡时间、起床时间（DatePicker 日期+时间）、质量 1–5 星、备注；校验起床晚于入睡且不超过 24h；支持添加 / 编辑 / 删除，`AppState.sleepRecords` 自动入备份。
+  - 概览卡显示平均睡眠、平均质量、记录数；范围可切近 7 天 / 近 30 天 / 全部；「折线 / 柱状 / 表格」三种呈现可随时切换，折线/柱状由 Swift Charts 绘制并带平均虚线。
+- **新工具：成绩记录**（`小工具 → 成绩记录`）
+  - `LumiGradeRecord`：日期、科目、考试/作业名称、得分、满分、备注；校验科目、满分>0、得分在 0–满分之间；可添加 / 编辑 / 删除，`AppState.gradeRecords` 自动入备份。
+  - 概览卡显示平均得分率 / 记录数 / 最近一次，可按科目筛选；「折线 / 柱状 / 表格」分别显示按日期得分率趋势、各科平均得分率柱状图、全部成绩表。
+- iOS `AppState` 新增字段均为可选，旧 state.json / 旧备份解码不变；新工具在 `ToolsListView` 添加两张入口卡。所有新文案补齐 en / zh-Hant（1114 keys）。
+
+**验证（3.5）**：`verify-15.py` **404 checks / 0 errors**（en 1114 / zh-Hant 1114 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.5 / build 70**。
+
 ### 3.4（build 69）· 回到可显示的 Static 小组件（AppIntent 在 3.3 仍空白）
 
 - 3.3（恢复 AppIntentConfiguration）真机再次空白，证明「AppIntent 解析失败」不只是快照读不到：当前 全能签 企业签名下，即使动态 App Group 已修好、静态版已能显示真实数据，AppIntent 配置的 widget 仍不能正常生成。不要再把用户桌面能显示的组件切回 AppIntent。
@@ -32,7 +48,7 @@
 - 保留 3.0-3.2：自动发现的 App Group/keychain、Live Activity 重新发布与日志、原 kind、实况框、备份等。
 - 3.3 的 AppIntent 版本记录仍作为失败实验保留在 README 历史里；3.4 当前可用。
 
-**验证（3.4）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.4 / build 69**。
+**验证（3.4）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions run `50997365954`（commit `5c6af40` → 远程 `252a23a8`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.4 / build 69**；IPA 3,836,378 bytes，SHA-256 `41F2FD7556BDE085F5A51E1C5B2F96061F0B0337A5835F9B3C6D7AF4F84A946C`。需用全能签覆盖安装。
 
 ### 3.3（build 68）· 恢复长按「编辑小组件」可选日子 / 样式
 

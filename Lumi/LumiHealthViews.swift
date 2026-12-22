@@ -1,0 +1,729 @@
+import Charts
+import SwiftUI
+import UIKit
+
+private let healthCardCorner: CGFloat = 24
+
+private func healthDurationText(_ minutes: Int) -> String {
+    let hours = minutes / 60
+    let mins = minutes % 60
+    if hours == 0 { return "\(mins) 分钟" }
+    if mins == 0 { return "\(hours) 小时" }
+    return "\(hours) 小时 \(mins) 分"
+}
+
+private func sleepQualityStars(_ quality: Int) -> String {
+    let value = max(1, min(5, quality))
+    return String(repeating: "★", count: value) + String(repeating: "☆", count: 5 - value)
+}
+
+// MARK: - Sleep tracker
+
+struct SleepTrackerView: View {
+    @EnvironmentObject private var store: LumiStore
+    @State private var editorRecord: LumiSleepRecord?
+    @State private var editorIsNew = true
+    @State private var style = 0
+    @State private var range = 1
+
+    private var records: [LumiSleepRecord] {
+        (store.state.sleepRecords ?? []).sorted { $0.wakeTime < $1.wakeTime }
+    }
+
+    private var filtered: [LumiSleepRecord] {
+        let cutoff: Date?
+        switch range {
+        case 0: cutoff = LumiLogic.calendar.date(byAdding: .day, value: -7, to: Date())
+        case 1: cutoff = LumiLogic.calendar.date(byAdding: .day, value: -30, to: Date())
+        default: cutoff = nil
+        }
+        guard let cutoff else { return records }
+        return records.filter { $0.wakeTime >= cutoff }
+    }
+
+    private var averageHours: Double {
+        guard !filtered.isEmpty else { return 0 }
+        return filtered.map(\.durationHours).reduce(0, +) / Double(filtered.count)
+    }
+
+    private var averageQuality: Double {
+        guard !filtered.isEmpty else { return 0 }
+        return Double(filtered.map(\.quality).reduce(0, +)) / Double(filtered.count)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                summaryCard
+                chartCard
+                recordsCard
+            }
+            .padding(20)
+        }
+        .background(LumiTheme.background.ignoresSafeArea())
+        .navigationTitle("睡眠记录")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                LumiToolbarAction(title: "添加", symbol: "plus", kind: .primary) {
+                    editorIsNew = true
+                    editorRecord = makeNewSleepRecord()
+                }
+            }
+        }
+        .sheet(item: $editorRecord) { record in
+            SleepRecordEditor(record: record, isNew: editorIsNew)
+                .environmentObject(store)
+        }
+    }
+
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("时间范围", selection: $range) {
+                Text("近 7 天").tag(0)
+                Text("近 30 天").tag(1)
+                Text("全部").tag(2)
+            }
+            .pickerStyle(.segmented)
+            HStack(spacing: 0) {
+                summaryColumn(value: healthDurationText(Int(averageHours * 60)), title: "平均睡眠")
+                Divider().frame(height: 32)
+                summaryColumn(value: String(format: "%.1f", averageQuality), title: "平均质量")
+                Divider().frame(height: 32)
+                summaryColumn(value: "\(filtered.count)", title: "记录")
+            }
+            if let latest = filtered.last {
+                Text("最近一次：\(LumiLogic.cnDate(latest.wakeTime, includeYear: false, includeWeekday: true)) · \(healthDurationText(latest.durationMinutes)) · \(sleepQualityStars(latest.quality))")
+                    .font(LumiTheme.font(size: 11))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    private func summaryColumn(value: String, title: String) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(LumiTheme.font(size: 17, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(L10n(title))
+                .font(LumiTheme.font(size: 10, weight: .semibold))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var chartCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Label("睡眠时长趋势", systemImage: "chart.xyaxis.line")
+                    .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer()
+                Picker("呈现方式", selection: $style) {
+                    Text("折线").tag(0)
+                    Text("柱状").tag(1)
+                    Text("表格").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 210)
+            }
+            if filtered.isEmpty {
+                emptyHint("点右上角添加第一晚睡眠，趋势会从这一条开始。", symbol: "moon.stars")
+            } else if style == 2 {
+                sleepRows(filtered.reversed())
+            } else {
+                sleepChart
+            }
+        }
+        .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    private var sleepChart: some View {
+        Chart(filtered) { record in
+            if style == 0 {
+                LineMark(
+                    x: .value("日期", record.wakeTime, unit: .day),
+                    y: .value("小时", record.durationHours)
+                )
+                .interpolationMethod(.catmullRom)
+                .foregroundStyle(LumiTheme.accent)
+                .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                PointMark(
+                    x: .value("日期", record.wakeTime, unit: .day),
+                    y: .value("小时", record.durationHours)
+                )
+                .foregroundStyle(LumiTheme.accent)
+                .symbolSize(42)
+                RuleMark(
+                    y: .value("平均", averageHours)
+                )
+                .foregroundStyle(LumiTheme.accent.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            } else {
+                BarMark(
+                    x: .value("日期", record.wakeTime, unit: .day),
+                    y: .value("小时", record.durationHours)
+                )
+                .foregroundStyle(LumiTheme.accent.gradient)
+                .cornerRadius(5)
+            }
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                AxisGridLine().foregroundStyle(LumiTheme.stroke)
+                AxisValueLabel(format: .dateTime.month().day())
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading) { value in
+                AxisGridLine().foregroundStyle(LumiTheme.stroke)
+                AxisValueLabel()
+            }
+        }
+        .frame(height: 220)
+        .accessibilityLabel("睡眠时长趋势图")
+    }
+
+    private var recordsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("全部睡眠记录")
+                .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            if records.isEmpty {
+                emptyHint("还没有记录。每一晚都可以记下入睡时间、起床时间和质量。", symbol: "bed.double")
+            } else {
+                sleepRows(records.reversed())
+            }
+        }
+        .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    private func sleepRows(_ items: ReversedCollection<[LumiSleepRecord]>) -> some View {
+        VStack(spacing: 8) {
+            ForEach(Array(items), id: \.id) { record in
+                Button {
+                    editorIsNew = false
+                    editorRecord = record
+                } label: {
+                    HStack(alignment: .top, spacing: 9) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(LumiLogic.cnDate(record.wakeTime, includeYear: true, includeWeekday: true))
+                                .font(LumiTheme.font(size: 12, weight: .semibold))
+                                .foregroundStyle(.primary)
+                            Text(healthDurationText(record.durationMinutes))
+                                .font(LumiTheme.font(size: 16, weight: .bold, design: .rounded))
+                                .foregroundStyle(LumiTheme.accentForeground)
+                            if !record.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                Text(record.note)
+                                    .font(LumiTheme.font(size: 11))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                        }
+                        Spacer(minLength: 4)
+                        Text(sleepQualityStars(record.quality))
+                            .font(LumiTheme.font(size: 11))
+                            .foregroundStyle(Color(red: 0.96, green: 0.63, blue: 0.22))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.raised.opacity(0.68)))
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.985))
+            }
+        }
+    }
+
+    private func emptyHint(_ text: String, symbol: String) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(LumiTheme.font(size: 20, weight: .semibold))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            Text(L10n(text))
+                .font(LumiTheme.font(size: 12))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+    }
+
+    private func makeNewSleepRecord() -> LumiSleepRecord {
+        let cal = LumiLogic.calendar
+        let now = Date()
+        let wake = cal.date(bySettingHour: 7, minute: 0, second: 0, of: now) ?? now
+        let bed = cal.date(byAdding: .day, value: -1, to: wake) ?? wake.addingTimeInterval(-8 * 3600)
+        return LumiSleepRecord(bedtime: bed, wakeTime: wake, quality: 3)
+    }
+}
+
+private struct SleepRecordEditor: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+    let record: LumiSleepRecord
+    let isNew: Bool
+    @State private var bedtime: Date
+    @State private var wakeTime: Date
+    @State private var quality: Int
+    @State private var note: String
+    @State private var errorText: String?
+
+    init(record: LumiSleepRecord, isNew: Bool) {
+        self.record = record
+        self.isNew = isNew
+        _bedtime = State(initialValue: record.bedtime)
+        _wakeTime = State(initialValue: record.wakeTime)
+        _quality = State(initialValue: record.quality)
+        _note = State(initialValue: record.note)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("睡眠时间") {
+                    DatePicker("入睡时间", selection: $bedtime, displayedComponents: [.date, .hourAndMinute])
+                    DatePicker("起床时间", selection: $wakeTime, displayedComponents: [.date, .hourAndMinute])
+                    if let errorText {
+                        Text(errorText)
+                            .font(LumiTheme.font(size: 12))
+                            .foregroundStyle(.red)
+                    }
+                }
+                Section("睡眠质量") {
+                    Picker("睡眠质量", selection: $quality) {
+                        ForEach(1...5, id: \.self) { value in
+                            Text("\(value) 星").tag(value)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(sleepQualityStars(quality))
+                        .font(LumiTheme.font(size: 18))
+                        .foregroundStyle(Color(red: 0.96, green: 0.63, blue: 0.22))
+                        .frame(maxWidth: .infinity, alignment: .center)
+                }
+                Section("备注") {
+                    TextField("可选的备注", text: $note, axis: .vertical)
+                        .lineLimit(2...5)
+                }
+                if !isNew {
+                    Section {
+                        Button(role: .destructive) {
+                            store.deleteSleepRecord(record.id)
+                            dismiss()
+                        } label: {
+                            Text("删除这条记录")
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "添加睡眠记录" : "编辑睡眠记录")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    LumiToolbarAction(title: "取消", symbol: "xmark", kind: .neutral) { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    LumiToolbarAction(title: "保存", symbol: "checkmark", kind: .primary) { save() }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let minutes = Int(wakeTime.timeIntervalSince(bedtime) / 60)
+        guard minutes > 0 else {
+            errorText = "起床时间需要晚于入睡时间。"
+            return
+        }
+        guard minutes <= 24 * 60 else {
+            errorText = "单次睡眠不能超过 24 小时。"
+            return
+        }
+        var updated = record
+        updated.bedtime = bedtime
+        updated.wakeTime = wakeTime
+        updated.quality = max(1, min(5, quality))
+        updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isNew { store.addSleepRecord(updated) } else { store.updateSleepRecord(updated) }
+        dismiss()
+    }
+}
+
+// MARK: - Grade tracker
+
+struct GradeTrackerView: View {
+    @EnvironmentObject private var store: LumiStore
+    @State private var editorRecord: LumiGradeRecord?
+    @State private var editorIsNew = true
+    @State private var style = 0
+    @State private var subjectFilter = ""
+
+    private var records: [LumiGradeRecord] {
+        (store.state.gradeRecords ?? []).sorted { $0.date < $1.date }
+    }
+
+    private var subjects: [String] {
+        Array(Set(records.map { $0.subject.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })).sorted()
+    }
+
+    private var filtered: [LumiGradeRecord] {
+        guard !subjectFilter.isEmpty else { return records }
+        return records.filter { $0.subject == subjectFilter }
+    }
+
+    private var trendPoints: [GradeTrendPoint] {
+        let cal = LumiLogic.calendar
+        let grouped = Dictionary(grouping: filtered) { cal.startOfDay(for: $0.date) }
+        return grouped.map { day, rows in
+            GradeTrendPoint(
+                date: day,
+                percentage: rows.map(\.percentage).reduce(0, +) / Double(max(1, rows.count))
+            )
+        }
+        .sorted { $0.date < $1.date }
+    }
+
+    private var subjectAverages: [GradeTrendPoint] {
+        subjects.map { subject in
+            let rows = records.filter { $0.subject == subject }
+            let avg = rows.map(\.percentage).reduce(0, +) / Double(max(1, rows.count))
+            return GradeTrendPoint(date: rows.first?.date ?? Date(), percentage: avg, subject: subject)
+        }
+        .sorted { $0.percentage > $1.percentage }
+    }
+
+    private var averagePercentage: Double {
+        guard !filtered.isEmpty else { return 0 }
+        return filtered.map(\.percentage).reduce(0, +) / Double(filtered.count)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                summaryCard
+                chartCard
+                recordsCard
+            }
+            .padding(20)
+        }
+        .background(LumiTheme.background.ignoresSafeArea())
+        .navigationTitle("成绩记录")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                LumiToolbarAction(title: "添加", symbol: "plus", kind: .primary) {
+                    editorIsNew = true
+                    editorRecord = LumiGradeRecord()
+                }
+            }
+        }
+        .sheet(item: $editorRecord) { record in
+            GradeRecordEditor(record: record, isNew: editorIsNew)
+                .environmentObject(store)
+        }
+    }
+
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 0) {
+                summaryColumn(value: filtered.isEmpty ? "—" : "\(Int(averagePercentage.rounded()))%", title: "平均得分率")
+                Divider().frame(height: 32)
+                summaryColumn(value: "\(filtered.count)", title: "记录")
+                Divider().frame(height: 32)
+                summaryColumn(value: filtered.last.map { "\(Int($0.percentage.rounded()))%" } ?? "—", title: "最近一次")
+            }
+            if !subjects.isEmpty {
+                Picker("科目", selection: $subjectFilter) {
+                    Text("全部科目").tag("")
+                    ForEach(subjects, id: \.self) { subject in
+                        Text(subject).tag(subject)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+        }
+        .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    private func summaryColumn(value: String, title: String) -> some View {
+        VStack(spacing: 3) {
+            Text(value)
+                .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(L10n(title))
+                .font(LumiTheme.font(size: 10, weight: .semibold))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var chartCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Label("成绩趋势", systemImage: "chart.bar.xaxis")
+                    .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                Spacer()
+                Picker("呈现方式", selection: $style) {
+                    Text("折线").tag(0)
+                    Text("柱状").tag(1)
+                    Text("表格").tag(2)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 210)
+            }
+            if filtered.isEmpty {
+                emptyHint("点右上角添加一次考试或作业成绩，这里会画出趋势。", symbol: "chart.line.uptrend.xyaxis")
+            } else if style == 2 {
+                gradeRows(filtered.reversed())
+            } else if style == 1 {
+                subjectBarChart
+            } else {
+                gradeLineChart
+            }
+        }
+        .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    private var gradeLineChart: some View {
+        Chart(trendPoints) { point in
+            LineMark(
+                x: .value("日期", point.date, unit: .day),
+                y: .value("得分率", point.percentage)
+            )
+            .interpolationMethod(.catmullRom)
+            .foregroundStyle(LumiTheme.accent)
+            .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            PointMark(
+                x: .value("日期", point.date, unit: .day),
+                y: .value("得分率", point.percentage)
+            )
+            .foregroundStyle(LumiTheme.accent)
+            .symbolSize(48)
+            RuleMark(y: .value("平均", averagePercentage))
+                .foregroundStyle(LumiTheme.accent.opacity(0.35))
+                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+        }
+        .chartYScale(domain: 0...100)
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 5)) { value in
+                AxisGridLine().foregroundStyle(LumiTheme.stroke)
+                AxisValueLabel(format: .dateTime.month().day())
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading) { value in
+                AxisGridLine().foregroundStyle(LumiTheme.stroke)
+                AxisValueLabel()
+            }
+        }
+        .frame(height: 220)
+        .accessibilityLabel("成绩得分率趋势图")
+    }
+
+    private var subjectBarChart: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("各科平均得分率")
+                .font(LumiTheme.font(size: 11, weight: .semibold))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            Chart(subjectAverages) { point in
+                BarMark(
+                    x: .value("得分率", point.percentage),
+                    y: .value("科目", point.subject ?? "")
+                )
+                .foregroundStyle(LumiTheme.accent.gradient)
+                .cornerRadius(5)
+            }
+            .chartXScale(domain: 0...100)
+            .frame(height: max(100, CGFloat(subjectAverages.count) * 44 + 30))
+            .accessibilityLabel("各科平均得分率柱状图")
+        }
+    }
+
+    private var recordsCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("全部成绩记录")
+                .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            if records.isEmpty {
+                emptyHint("记录成绩时可以写科目、考试名称、分数和满分。", symbol: "graduationcap")
+            } else {
+                gradeRows(records.reversed())
+            }
+        }
+        .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    private func gradeRows(_ items: ReversedCollection<[LumiGradeRecord]>) -> some View {
+        VStack(spacing: 8) {
+            ForEach(Array(items), id: \.id) { record in
+                Button {
+                    editorIsNew = false
+                    editorRecord = record
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(record.subject)
+                                .font(LumiTheme.font(size: 13, weight: .bold))
+                            Text(record.title.isEmpty ? "未命名考试" : record.title)
+                                .font(LumiTheme.font(size: 11.5, weight: .medium))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                            Text(LumiLogic.cnDate(record.date, includeYear: true, includeWeekday: false))
+                                .font(LumiTheme.font(size: 10.5))
+                                .foregroundStyle(LumiTheme.tertiaryLabel)
+                        }
+                        Spacer(minLength: 4)
+                        VStack(alignment: .trailing, spacing: 1) {
+                            Text("\(record.percentage, specifier: "%.1f")%")
+                                .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
+                                .foregroundStyle(LumiTheme.accentForeground)
+                            Text("\(record.score, specifier: "%.1f") / \(record.fullScore, specifier: "%.1f")")
+                                .font(LumiTheme.font(size: 10.5, weight: .medium))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.raised.opacity(0.68)))
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.985))
+            }
+        }
+    }
+
+    private func emptyHint(_ text: String, symbol: String) -> some View {
+        VStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(LumiTheme.font(size: 20, weight: .semibold))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            Text(L10n(text))
+                .font(LumiTheme.font(size: 12))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 14)
+    }
+}
+
+private struct GradeTrendPoint: Identifiable {
+    let id = UUID()
+    let date: Date
+    let percentage: Double
+    var subject: String? = nil
+}
+
+private struct GradeRecordEditor: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+    let record: LumiGradeRecord
+    let isNew: Bool
+    @State private var date: Date
+    @State private var subject: String
+    @State private var title: String
+    @State private var score: Double
+    @State private var fullScore: Double
+    @State private var note: String
+    @State private var errorText: String?
+
+    init(record: LumiGradeRecord, isNew: Bool) {
+        self.record = record
+        self.isNew = isNew
+        _date = State(initialValue: record.date)
+        _subject = State(initialValue: record.subject)
+        _title = State(initialValue: record.title)
+        _score = State(initialValue: record.score)
+        _fullScore = State(initialValue: record.fullScore)
+        _note = State(initialValue: record.note)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("成绩信息") {
+                    DatePicker("日期", selection: $date, displayedComponents: [.date])
+                    TextField("科目（必填）", text: $subject)
+                    TextField("考试 / 作业名称", text: $title)
+                    HStack {
+                        Text("得分")
+                        Spacer()
+                        TextField("0", value: $score, format: .number)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 88)
+                    }
+                    HStack {
+                        Text("满分")
+                        Spacer()
+                        TextField("100", value: $fullScore, format: .number)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .frame(width: 88)
+                    }
+                    if let errorText {
+                        Text(errorText)
+                            .font(LumiTheme.font(size: 12))
+                            .foregroundStyle(.red)
+                    }
+                }
+                Section("备注") {
+                    TextField("可选的备注", text: $note, axis: .vertical)
+                        .lineLimit(2...5)
+                }
+                if !isNew {
+                    Section {
+                        Button(role: .destructive) {
+                            store.deleteGradeRecord(record.id)
+                            dismiss()
+                        } label: {
+                            Text("删除这条记录")
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "添加成绩" : "编辑成绩")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    LumiToolbarAction(title: "取消", symbol: "xmark", kind: .neutral) { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    LumiToolbarAction(title: "保存", symbol: "checkmark", kind: .primary) { save() }
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let cleanedSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanedSubject.isEmpty else {
+            errorText = "请填写科目名称。"
+            return
+        }
+        guard fullScore > 0 else {
+            errorText = "满分需要大于 0。"
+            return
+        }
+        guard score >= 0, score <= fullScore else {
+            errorText = "得分需要在 0 到满分之间。"
+            return
+        }
+        var updated = record
+        updated.date = date
+        updated.subject = cleanedSubject
+        updated.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.score = score
+        updated.fullScore = fullScore
+        updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if isNew { store.addGradeRecord(updated) } else { store.updateGradeRecord(updated) }
+        dismiss()
+    }
+}

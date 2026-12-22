@@ -198,6 +198,17 @@ final class LumiStore: ObservableObject {
             }
         }
         UserDefaults.standard.set(zone, forKey: eventZoneDefaultsKey)
+        if state.dailyNotes == nil {
+            // The old single sticky note was not date-scoped and would stay on
+            // Today forever. Keep it as yesterday's history note instead of
+            // showing it again as today's note after this update.
+            var notes: [LumiDailyNote] = []
+            if let old = state.stickyNote?.trimmingCharacters(in: .whitespacesAndNewlines), !old.isEmpty {
+                let day = LumiLogic.calendar.date(byAdding: .day, value: -1, to: Date()) ?? Date()
+                notes.append(LumiDailyNote(dayKey: LumiLogic.dateKey(day), text: String(old.prefix(160)), createdAt: day))
+            }
+            state.dailyNotes = notes
+        }
         return state
     }
 
@@ -504,7 +515,7 @@ final class LumiStore: ObservableObject {
                 updatedAt: now,
                 events: widgetEvents,
                 focus: focus,
-                stickyNote: state.stickyNote,
+                stickyNote: todayStickyNoteText,
                 language: language.rawValue,
                 pinnedEventIDs: pinnedEventIDs,
                 defaultEventID: preferredDefaultID
@@ -518,7 +529,7 @@ final class LumiStore: ObservableObject {
                 updatedAt: now,
                 events: widgetEvents,
                 focus: focus,
-                stickyNote: state.stickyNote,
+                stickyNote: todayStickyNoteText,
                 language: language.rawValue,
                 pinnedEventIDs: pinnedEventIDs,
                 defaultEventID: preferredDefaultID
@@ -538,6 +549,113 @@ final class LumiStore: ObservableObject {
     func refreshWidgets() {
         syncWidgetSnapshot()
         syncLiveActivity()
+    }
+
+    // MARK: - Daily notes
+
+    /// Notes for the given moment's local calendar day. Multiple notes are
+    /// allowed; ordering is by creation time.
+    func dailyNotes(on date: Date) -> [LumiDailyNote] {
+        let key = LumiLogic.dateKey(date.addingTimeInterval(state.online.clockOffset))
+        return (state.dailyNotes ?? []).filter { $0.dayKey == key }.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    var allDailyNotes: [LumiDailyNote] {
+        (state.dailyNotes ?? []).filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    @discardableResult
+    func addDailyNote(_ raw: String) -> Bool {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return false }
+        let text = String(cleaned.prefix(160))
+        let key = LumiLogic.dateKey(clockNow)
+        var notes = state.dailyNotes ?? []
+        notes.append(LumiDailyNote(dayKey: key, text: text))
+        state.dailyNotes = notes
+        state.stickyNote = text
+        if state.settings.haptics { LumiFeedback.selection() }
+        return true
+    }
+
+    @discardableResult
+    func updateDailyNote(_ id: UUID, text raw: String) -> Bool {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty, var notes = state.dailyNotes,
+              let index = notes.firstIndex(where: { $0.id == id }) else { return false }
+        notes[index].text = String(cleaned.prefix(160))
+        state.dailyNotes = notes
+        state.stickyNote = notes[index].text
+        if state.settings.haptics { LumiFeedback.selection() }
+        return true
+    }
+
+    func deleteDailyNote(_ id: UUID) {
+        guard var notes = state.dailyNotes else { return }
+        notes.removeAll { $0.id == id }
+        state.dailyNotes = notes
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    /// AI `set_sticky_note` keeps its old replace semantics for today's note,
+    /// while the UI can still add as many notes as the person wants.
+    func setTodayDailyNotes(_ raw: String) {
+        let cleaned = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let key = LumiLogic.dateKey(clockNow)
+        var notes = state.dailyNotes ?? []
+        notes.removeAll { $0.dayKey == key }
+        if !cleaned.isEmpty {
+            notes.append(LumiDailyNote(dayKey: key, text: String(cleaned.prefix(160))))
+        }
+        state.dailyNotes = notes.sorted { $0.createdAt < $1.createdAt }
+        state.stickyNote = cleaned.isEmpty ? nil : String(cleaned.prefix(160))
+    }
+
+    /// The note text shown by the widget/Live summary for today. Falls back
+    /// to the legacy single stickyNote until the first launch migration.
+    var todayStickyNoteText: String? {
+        let key = LumiLogic.dateKey(clockNow)
+        let notes = (state.dailyNotes ?? []).filter { $0.dayKey == key }.sorted { $0.createdAt < $1.createdAt }
+        if state.dailyNotes != nil {
+            return notes.isEmpty ? nil : notes.map(\.text).joined(separator: "\n")
+        }
+        return state.stickyNote
+    }
+
+    // MARK: - Sleep and grade records
+
+    func addSleepRecord(_ record: LumiSleepRecord) {
+        var items = state.sleepRecords ?? []
+        items.append(record)
+        state.sleepRecords = items
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func updateSleepRecord(_ record: LumiSleepRecord) {
+        guard var items = state.sleepRecords, let index = items.firstIndex(where: { $0.id == record.id }) else { return }
+        items[index] = record
+        state.sleepRecords = items
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func deleteSleepRecord(_ id: UUID) {
+        state.sleepRecords = (state.sleepRecords ?? []).filter { $0.id != id }
+    }
+
+    func addGradeRecord(_ record: LumiGradeRecord) {
+        state.gradeRecords = (state.gradeRecords ?? []) + [record]
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func updateGradeRecord(_ record: LumiGradeRecord) {
+        guard var items = state.gradeRecords, let index = items.firstIndex(where: { $0.id == record.id }) else { return }
+        items[index] = record
+        state.gradeRecords = items
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
+    func deleteGradeRecord(_ id: UUID) {
+        state.gradeRecords = (state.gradeRecords ?? []).filter { $0.id != id }
     }
 
     private func startClock() {

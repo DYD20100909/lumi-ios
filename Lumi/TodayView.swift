@@ -1344,34 +1344,44 @@ struct RomanceCard: View {
 struct StickyNoteCard: View {
     @EnvironmentObject private var store: LumiStore
     @State private var draft = ""
-    @State private var editing = false
+    @State private var composing = false
+    @State private var editingID: UUID? = nil
+    @State private var showHistory = false
     @FocusState private var focused: Bool
 
     var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            cardContent(now: context.date.addingTimeInterval(store.state.online.clockOffset))
+        }
+        .lumiCard(corner: 24, padding: 18)
+        .sheet(isPresented: $showHistory) {
+            DailyNotesHistorySheet()
+                .environmentObject(store)
+        }
+    }
+
+    @ViewBuilder
+    private func cardContent(now: Date) -> some View {
+        let notes = store.dailyNotes(on: now)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Label("今日纸条", systemImage: "note.text")
                     .font(LumiTheme.font(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer()
-                Button(L10n(editing ? "保存" : "写一张")) {
-                    if editing {
-                        let cleaned = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-                        store.state.stickyNote = cleaned.isEmpty ? nil : String(cleaned.prefix(160))
-                        if store.state.settings.haptics { LumiFeedback.selection() }
-                        editing = false
-                        focused = false
-                    } else {
-                        draft = store.state.stickyNote ?? ""
-                        editing = true
-                        focused = true
-                    }
+                if !store.allDailyNotes.isEmpty {
+                    Button("往期") { showHistory = true }
+                        .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+                Button(L10n(composing ? "保存" : "写一张")) {
+                    if composing { saveDraft() } else { beginNewNote() }
                 }
                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
                 .foregroundStyle(LumiTheme.accentForeground)
             }
-            if editing {
-                TextField("给今天留一句悄悄话…", text: $draft, axis: .vertical)
+            if composing {
+                TextField(editingID == nil ? "再写一条今天的纸条…" : "修改这张纸条…", text: $draft, axis: .vertical)
                     .font(LumiTheme.font(size: 15))
                     .lineLimit(2...6)
                     .focused($focused)
@@ -1381,18 +1391,142 @@ struct StickyNoteCard: View {
                     .onChange(of: draft) { _, value in
                         if value.count > 160 { draft = String(value.prefix(160)) }
                     }
-            } else if let note = store.state.stickyNote, !note.isEmpty {
-                Text(note)
-                    .font(LumiTheme.font(size: 15))
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
+            }
+            if notes.isEmpty && !composing {
                 Text("给今天留一句悄悄话，或者记下一件不想忘记的小事。")
                     .font(LumiTheme.font(size: 12))
                     .foregroundStyle(LumiTheme.secondaryLabel)
+            } else {
+                ForEach(notes) { note in
+                    HStack(alignment: .top, spacing: 8) {
+                        Button {
+                            beginEditing(note)
+                        } label: {
+                            Text(note.text)
+                                .font(LumiTheme.font(size: 15))
+                                .lineSpacing(3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .foregroundStyle(.primary)
+                        }
+                        .buttonStyle(.plain)
+                        Button {
+                            if editingID == note.id {
+                                composing = false
+                                editingID = nil
+                                draft = ""
+                                focused = false
+                            }
+                            store.deleteDailyNote(note.id)
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundStyle(LumiTheme.tertiaryLabel)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("删除纸条")
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.raised.opacity(0.7)))
+                }
             }
         }
-        .lumiCard(corner: 24, padding: 18)
+    }
+
+    private func beginNewNote() {
+        editingID = nil
+        draft = ""
+        composing = true
+        focused = true
+    }
+
+    private func beginEditing(_ note: LumiDailyNote) {
+        if composing && editingID == note.id { return }
+        editingID = note.id
+        draft = note.text
+        composing = true
+        focused = true
+    }
+
+    private func saveDraft() {
+        let cleaned = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else {
+            composing = false
+            editingID = nil
+            draft = ""
+            focused = false
+            return
+        }
+        if let id = editingID {
+            _ = store.updateDailyNote(id, text: cleaned)
+        } else {
+            _ = store.addDailyNote(cleaned)
+        }
+        composing = false
+        editingID = nil
+        draft = ""
+        focused = false
+    }
+}
+
+private struct DailyNotesHistorySheet: View {
+    @EnvironmentObject private var store: LumiStore
+    @Environment(\.dismiss) private var dismiss
+
+    private var grouped: [(key: String, notes: [LumiDailyNote])] {
+        Dictionary(grouping: store.allDailyNotes, by: \.dayKey)
+            .map { key, notes in
+                (key, notes.sorted { $0.createdAt < $1.createdAt })
+            }
+            .sorted { $0.key > $1.key }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if grouped.isEmpty {
+                        Text("还没有往期纸条。写下的每一条，都会按日期留在这里。")
+                            .font(LumiTheme.font(size: 13))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .padding(.top, 20)
+                    }
+                    ForEach(grouped, id: \.key) { group in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(LumiLogic.cnDate(Self.date(from: group.key)))
+                                .font(LumiTheme.font(size: 12, weight: .bold, design: .rounded))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                            ForEach(group.notes) { note in
+                                Text(note.text)
+                                    .font(LumiTheme.font(size: 15))
+                                    .lineSpacing(3)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 14)
+                                    .padding(.vertical, 11)
+                                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.card))
+                                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                            }
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .background(LumiTheme.background.ignoresSafeArea())
+            .navigationTitle("往期纸条")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    LumiToolbarAction(title: "关闭", symbol: "xmark", kind: .neutral) { dismiss() }
+                }
+            }
+        }
+    }
+
+    private static func date(from dayKey: String) -> Date {
+        let parts = dayKey.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return Date() }
+        return LumiLogic.calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12)) ?? Date()
     }
 }

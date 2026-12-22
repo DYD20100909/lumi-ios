@@ -738,7 +738,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v3.4 · 为 iOS 18 打造")
+            Text("v3.5 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -1207,6 +1207,12 @@ struct ToolsListView: View {
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 NavigationLink { TodoListView().environmentObject(store) } label: {
                     row("待办事项", "把今天想做的小事，一件一件放下", "checklist")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
+                NavigationLink { SleepTrackerView().environmentObject(store) } label: {
+                    row("睡眠记录", "记下入睡、起床与质量，看看睡眠趋势", "moon.stars.fill")
+                }.buttonStyle(LumiPressStyle(scale: 0.985))
+                NavigationLink { GradeTrackerView().environmentObject(store) } label: {
+                    row("成绩记录", "用折线、柱状或表格看成绩趋势", "chart.line.uptrend.xyaxis")
                 }.buttonStyle(LumiPressStyle(scale: 0.985))
                 NavigationLink { PhotoTimelineView() } label: {
                     row("照片时间轴", "系统相册时间轴与私有照片备注", "photo.on.rectangle.angled")

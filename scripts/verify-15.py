@@ -167,11 +167,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>3.4</string>" in plist and "<string>69</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "3.4"' in project and 'CURRENT_PROJECT_VERSION: "69"' in project, "project.yml version/build is final")
-check("<string>3.4</string>" in widget_plist and "<string>69</string>" in widget_plist, "widget version/build matches app")
+check("<string>3.5</string>" in plist and "<string>70</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "3.5"' in project and 'CURRENT_PROJECT_VERSION: "70"' in project, "project.yml version/build is final")
+check("<string>3.5</string>" in widget_plist and "<string>70</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v3.4" in all_swift, "about page displays final version")
+check("v3.5" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -314,7 +314,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v3.4" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v3.5" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -451,6 +451,10 @@ check(".padding(.bottom, 118)" in today_source and ".padding(.bottom, 118)" in (
 check(".safeAreaInset(edge: .bottom, spacing: 0)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and "Color.clear.frame(height: 84).allowsHitTesting(false)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and "Give the last" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and ".padding(.bottom, 130)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8"), "tools pages reserve the glass bar height and Event Library has a 130pt bottom runway so its last row and scrollbar scroll fully clear")
 
 check(".supportedFamilies([.systemSmall, .systemMedium, .systemLarge])" in widgets and "smallContent" in widgets and "private var visibleCount: Int { family == .systemLarge ? 5 : (family == .systemMedium ? 3 : 1) }" in widgets and "widgetBackdrop(backdropColor)" in widgets, "the anniversary + countdown list widget now has a compact 2x2 small layout with the first day as a hero")
+
+check("struct LumiDailyNote" in all_swift and "var dailyNotes: [LumiDailyNote]?" in all_swift and "func dailyNotes(on date: Date)" in all_swift and "func addDailyNote" in all_swift and "func deleteDailyNote" in all_swift and "TimelineView(.periodic(from: .now, by: 30))" in all_swift and "DailyNotesHistorySheet" in all_swift and "setTodayDailyNotes(text)" in all_swift, "daily notes are date-scoped, support multiple entries, migrate the old sticky note, and keep AI updates on today's notes")
+check("struct LumiSleepRecord" in all_swift and "struct LumiGradeRecord" in all_swift and "var sleepRecords: [LumiSleepRecord]?" in all_swift and "var gradeRecords: [LumiGradeRecord]?" in all_swift and "SleepTrackerView" in all_swift and "GradeTrackerView" in all_swift and "BarMark(" in all_swift and "LineMark(" in all_swift and "subjectBarChart" in all_swift, "sleep and grade trackers persist optionally and offer line, bar and table trend views")
+check("SleepTrackerView().environmentObject(store)" in settings_source and "GradeTrackerView().environmentObject(store)" in settings_source and "row(\"睡眠记录\"" in settings_source and "row(\"成绩记录\"" in settings_source, "both trackers are reachable from the Tools tab")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

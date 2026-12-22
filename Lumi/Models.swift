@@ -867,6 +867,11 @@ struct AppState: Codable, Equatable {
     /// and Swift's synthesized Decodable requires optional properties for
     /// backward-compatible additions.
     var todos: [LumiTodo]? = nil
+    /// Optional so existing state.json / old backups decode unchanged.
+    var dailyNotes: [LumiDailyNote]? = nil
+    /// Health trackers live in the Tools tab. Optional for the same reason.
+    var sleepRecords: [LumiSleepRecord]? = nil
+    var gradeRecords: [LumiGradeRecord]? = nil
 }
 
 struct ToastMessage: Identifiable, Equatable {
