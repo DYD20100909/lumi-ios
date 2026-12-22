@@ -1057,7 +1057,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v3.7 · 为 iOS 18 打造" = "v3.7 · Made for iOS 18";
+"v3.8 · 为 iOS 18 打造" = "v3.8 · Made for iOS 18";
 "那一天 · 显示主卡日子" = "That Day · Main day";
 "小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
 "日子清单 · 多日展示" = "Day List · Multi-day display";
@@ -1223,3 +1223,10 @@
 "结合深睡、浅睡、快速眼动、清醒和时长，由小光给出睡眠评分和建议。" = "Xiaoguang uses deep sleep, light sleep, REM, awake time and total duration to suggest a sleep score and advice.";
 "评分由深睡、快速眼动比例、总时长、质量和清醒时间计算，仅供参考。" = "The score is calculated from deep/REM proportions, total duration, quality and awake time; for reference only.";
 "还没有阶段数据。编辑一条睡眠，补上深睡、浅睡、快速眼动、清醒分钟数，拾光会计算参考评分。" = "No stage data yet. Edit a sleep record to add deep, light, REM and awake minutes; Lumi will calculate a reference score.";
+"本机模式不需要 Key，也不上传；填入 Key 后可额外使用 DeepSeek 生成文案、识别图片，并在确认后修改数据。" = "Local mode needs no key and never uploads. With a key, you can also use DeepSeek for prose, image understanding and changes after you confirm them.";
+"只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要、对话，以及你主动附上的照片发给 DeepSeek。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地缩小并用 Vision 提取场景与文字；发送时压缩图会上传，供小光直接查看截图中的文字和数据。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。" = "Xiaoguang reads your Lumi data only when you send a message or photo yourself. Local mode answers entirely on-device, uploads nothing and changes nothing. DeepSeek mode sends the text summary, the conversation and any photo you attach to DeepSeek. Every add, edit or delete first shows a locally built approval card; nothing happens until you tap Confirm. Photos are first resized on this iPhone and processed with Vision for scene text; the compressed image is uploaded when you send so Xiaoguang can directly read the text and data in a screenshot. Your passcode, Face ID and API key are never shared with Xiaoguang. AI can still make mistakes; review important details before confirming.";
+"小光正在本地准备这张照片…" = "Xiaoguang is preparing this photo on-device…";
+"本机模式不上传；下面的本机文字摘要用于识别：" = "Local mode never uploads; the on-device text summary below is used for recognition:";
+"发送时会一并上传这张压缩图；小光可以直接读取图中文字和数据：" = "The compressed image will be uploaded with this message so Xiaoguang can directly read the text and data in it:";
+"你输入的文字、最近的聊天上下文、日期时间，以及你主动附上的图片。图片会先在本机缩小，并在你点发送后随消息上传给 DeepSeek，供小光直接读取；本机模式不上传。不会发送 DeepSeek API Key；锁屏密码和面容信息从未交给小光。" = "Your message, recent chat context, the date and time, and any image you attach. Images are first resized on-device and uploaded with your message after you tap Send so Xiaoguang can directly read them; local mode never uploads. Your DeepSeek API key is never sent; your passcode and Face ID data are never shared with Xiaoguang.";
+"这张照片没能准备好发送，请换一张再试。" = "This photo could not be prepared for sending. Try another one.";

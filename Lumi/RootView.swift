@@ -572,7 +572,7 @@ struct AIChatSheet: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("小光 · 拾光智能助手")
                             .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
-                        Text("本机模式不需要 Key，也不上传；填入 Key 后可额外使用 deepseek-chat 生成文案，并在确认后修改数据。")
+                Text("本机模式不需要 Key，也不上传；填入 Key 后可额外使用 DeepSeek 生成文案、识别图片，并在确认后修改数据。")
                             .font(LumiTheme.font(size: 12))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
@@ -637,7 +637,7 @@ struct AIChatSheet: View {
                         .font(LumiTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(LumiTheme.accentForeground)
                 }
-                Text("只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要和对话发给 DeepSeek。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地用 Vision 提取场景与文字；照片原图不会上传。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
+            Text("只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要、对话，以及你主动附上的照片发给 DeepSeek。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地缩小并用 Vision 提取场景与文字；发送时压缩图会上传，供小光直接查看截图中的文字和数据。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
@@ -814,7 +814,7 @@ struct AIChatSheet: View {
                 if isAnalyzingPhoto {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.mini).tint(LumiTheme.accent)
-                        Text("小光正在本地理解这张照片…")
+                        Text("小光正在本地准备这张照片…")
                             .font(LumiTheme.font(size: 11.5, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                         Spacer(minLength: 0)
@@ -831,7 +831,9 @@ struct AIChatSheet: View {
                             Label("照片已附上", systemImage: "photo.fill")
                                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
                                 .foregroundStyle(LumiTheme.accentForeground)
-                            Text(L10n("原图不上传；下面的本机文字摘要会随消息发送："))
+                            Text(L10n(store.aiMode == .local
+                                ? "本机模式不上传；下面的本机文字摘要用于识别："
+                                : "发送时会一并上传这张压缩图；小光可以直接读取图中文字和数据："))
                                 .font(LumiTheme.font(size: 10))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                                 .lineLimit(2)
@@ -1103,7 +1105,7 @@ struct AIDataScopeSheet: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Label(L10n("每条消息都会发送"), systemImage: "paperplane.fill")
                             .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
-                        Text(L10n("你输入的文字、最近的聊天上下文、日期时间，以及这张照片在本机生成的场景与文字摘要。不会上传照片原图，不会发送 DeepSeek API Key；锁屏密码和面容信息从未交给小光。"))
+                        Text(L10n("你输入的文字、最近的聊天上下文、日期时间，以及你主动附上的图片。图片会先在本机缩小，并在你点发送后随消息上传给 DeepSeek，供小光直接读取；本机模式不上传。不会发送 DeepSeek API Key；锁屏密码和面容信息从未交给小光。"))
                             .font(LumiTheme.font(size: 11.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                             .fixedSize(horizontal: false, vertical: true)

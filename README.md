@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：3.7（build 72）
+> 版本：3.8（build 73）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,15 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.8（build 73）· 小光真正识图：睡眠 / 成绩截图可直接读
+
+- DeepSeek 模式下给「小光」附图片后，不再只发送本机提取的尺寸 / 明暗 / 色调：会把本机缩小后的 JPEG 以 `image_url` 内容块发给 **`deepseek-flash`**，模型可直接读取截图里的文字、数字、表格、睡眠阶段和成绩，并继续调用成绩 / 睡眠工具代记。
+- 当前消息用多段 content（text + image_url，detail high），工具多轮请求中仍保留图片；带图请求使用 `deepseek-flash`，纯文字仍用 `deepseek-chat`。图片只在你主动附上并点发送时上传；本机模式仍然只做 Apple Vision OCR，从不上传。
+- 本机 Vision 的 OCR / 场景摘要保留为旧消息上下文和本机模式使用，不再对外宣称「照片原图不会上传 / DeepSeek 看不到图片」。首次发送前的数据确认页、输入区的照片预览、隐私说明都改为明确告知：压缩图会随消息上传给 DeepSeek。
+- 附上的图片在进入请求前以 JPEG 0.88 压缩成 data URL（页面缩略图仍限制在 1400px 内）；准备失败会提示换一张，不会悄悄只发文字。
+
+**验证（3.8）**：`verify-15.py` **408 checks / 0 errors**（en 1159 / zh-Hant 1159 keys）；App 与 Widget 均 **3.8 / build 73**；GitHub Actions / IPA 待回填。
+
 ### 3.7（build 72）· 睡眠阶段 + 小光解读睡眠
 
 - `LumiSleepRecord` 新增可选 `deepMinutes / lightMinutes / remMinutes / awakeMinutes`：旧 state 与旧备份缺失时按「未填写」处理，不会解码失败；阶段总时长不能超过本次睡眠总时长。
@@ -32,7 +41,7 @@
 - 睡眠页新增阶段结构卡（平均深睡 / 浅睡 / 快速眼动 / 清醒 + 平均参考评分）、表格与记录行显示分项和评分。
 - 新增「小光解读睡眠」入口：打开小光时预填最近一次睡眠（含分项与参考评分），请它给出解读、睡眠评分与温和建议；新增只读工具 `list_sleep_records`（带 `score`，不编造缺失阶段）；手册同步说明「不是医疗诊断」。
 
-**验证（3.7）**：`verify-15.py` **408 checks / 0 errors**（en 1152 / zh-Hant 1152 keys）；App 与 Widget 均 **3.7 / build 72**；GitHub Actions / IPA 待回填。
+**验证（3.7）**：`verify-15.py` **408 checks / 0 errors**（en 1152 / zh-Hant 1152 keys）；GitHub Actions run `51034906731`（commit `289f08e` → 远程 `e8bd970`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.7 / build 72**；IPA 4,093,719 bytes，SHA-256 `00F4AD8F5576A1EE7EB64975FF6BF522D3D45D5B3802D0211E99167CCDEADCA3`。
 
 ### 3.6（build 71）· 成绩记录「小光代记」
 

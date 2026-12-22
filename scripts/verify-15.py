@@ -167,11 +167,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>3.7</string>" in plist and "<string>72</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "3.7"' in project and 'CURRENT_PROJECT_VERSION: "72"' in project, "project.yml version/build is final")
-check("<string>3.7</string>" in widget_plist and "<string>72</string>" in widget_plist, "widget version/build matches app")
+check("<string>3.8</string>" in plist and "<string>73</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "3.8"' in project and 'CURRENT_PROJECT_VERSION: "73"' in project, "project.yml version/build is final")
+check("<string>3.8</string>" in widget_plist and "<string>73</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v3.7" in all_swift, "about page displays final version")
+check("v3.8" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -314,7 +314,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v3.7" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v3.8" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -415,7 +415,7 @@ check("struct AIDataScopeSheet: View" in root_source and "查看将发送的文�
 check("@AppStorage(\"LumiAIDataConsentV1\")" in root_source and "if store.aiMode == .deepSeek, !aiDataConsent" in root_source and "showDataScope = true" in root_source and "beginSend(text:" in root_source, "P1: no DeepSeek request is sent before consent and the pending message only sends on confirm")
 check("if aiShareEvents {" in store and "事件、日记与首页主卡：用户已关闭自动附带" in store and "if aiShareTodos {" in store and "if aiSharePhotoNotes {" in store and "if aiShareSettings {" in store and "setAIShareEvents(" in store, "P1: automatic context has independent event, todo, photo-note and settings toggles")
 check("struct AIDataScopeSheet" in root_source and "scopeToggle(title: \"日子、日记与主卡\"" in root_source and "scopeToggle(title: \"待办\"" in root_source and "scopeToggle(title: \"照片备注\"" in root_source and "scopeToggle(title: \"设置、专注与联网摘要\"" in root_source, "P1: the scope sheet exposes all four context categories")
-check("attachedSummary" in root_source and "原图不上传；下面的本机文字摘要会随消息发送" in root_source and "if let attachedSummary, !attachedSummary.isEmpty" in root_source, "P1: the composer shows the exact local OCR/scene summary that will be sent")
+check("store.aiMode == .local" in root_source and "发送时会一并上传这张压缩图" in root_source and "这张照片没能准备好发送" in store and "\"type\": \"image_url\"" in store and "\"detail\": \"high\"" in store and "deepseek-flash" in store and "照片原图不会上传" not in root_source, "P1: attached photos become direct image_url input for deepseek-flash; the composer and privacy copy say the compressed image is uploaded")
 check("value.count > 4000" in root_source and "String(value.prefix(4000))" in root_source and "Text(\"\\(draft.count)/4000\")" in root_source and "guard text.count <= 4000" in root_source, "P1: message input is capped at 4,000 characters with a visible counter and no silent send")
 check("备注最多 180 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "今日纸条最多 160 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "照片备注最多 1000 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "待办说明最多 500 个字符；请缩短后再试，不会悄悄截断。" in ai_tools, "P1: AI note/sticky/photo-note/todo writes reject overlong input before confirmation")
 check("let rawTime = aiApprovalText(args, \"due_time\")" in approval_source and "let effectiveTime = rawTime.isEmpty" in approval_source and "截止时间：\\(old) → \\(raw)" in approval_source, "P1: update_todo approval shows the effective old time when only due_date is supplied")
