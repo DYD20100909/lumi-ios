@@ -25,6 +25,7 @@ struct SleepTrackerView: View {
     @State private var editorIsNew = true
     @State private var style = 0
     @State private var range = 1
+    @State private var showAISleepAssistant = false
 
     private var records: [LumiSleepRecord] {
         (store.state.sleepRecords ?? []).sorted { $0.wakeTime < $1.wakeTime }
@@ -51,10 +52,59 @@ struct SleepTrackerView: View {
         return Double(filtered.map(\.quality).reduce(0, +)) / Double(filtered.count)
     }
 
+    private var stagedRecords: [LumiSleepRecord] {
+        filtered.filter(\.hasStages)
+    }
+
+    private func averageStage(_ keyPath: KeyPath<LumiSleepRecord, Int?>) -> Int {
+        let values = stagedRecords.compactMap { $0[keyPath: keyPath] }.filter { $0 > 0 }
+        guard !values.isEmpty else { return 0 }
+        return Int((Double(values.reduce(0, +)) / Double(values.count)).rounded())
+    }
+
+    private var averageSleepScore: Int {
+        let values = filtered.compactMap(\.sleepScore)
+        guard !values.isEmpty else { return 0 }
+        return Int((Double(values.reduce(0, +)) / Double(values.count)).rounded())
+    }
+
+    private var aiSleepPrompt: String {
+        guard let latest = filtered.last else {
+            return "帮我看看睡眠：我想记录深睡、浅睡、快速眼动和清醒的分项数据，请告诉我怎么看这些数据。"
+        }
+        var parts: [String] = [
+            "日期 \(LumiLogic.dateKey(latest.wakeTime))",
+            "睡眠 \(healthDurationText(latest.durationMinutes))",
+            "质量 \(latest.quality) 星",
+        ]
+        if latest.hasStages {
+            parts.append("深睡 \(healthDurationText(latest.deepMinutes ?? 0))")
+            parts.append("浅睡 \(healthDurationText(latest.lightMinutes ?? 0))")
+            parts.append("快速眼动 \(healthDurationText(latest.remMinutes ?? 0))")
+            parts.append("清醒 \(healthDurationText(latest.awakeMinutes ?? 0))")
+        }
+        if let score = latest.sleepScore {
+            parts.append("拾光参考评分 \(score)")
+        }
+        return "请分析我的最近一次睡眠，并给出一个睡眠评分和温和建议（仅供参考，不是医疗诊断）：" + parts.joined(separator: "，") + "。"
+    }
+
+    private func sleepStageSummary(_ record: LumiSleepRecord) -> String {
+        var parts: [String] = []
+        if let value = record.deepMinutes, value > 0 { parts.append("深睡 " + healthDurationText(value)) }
+        if let value = record.lightMinutes, value > 0 { parts.append("浅睡 " + healthDurationText(value)) }
+        if let value = record.remMinutes, value > 0 { parts.append("快速眼动 " + healthDurationText(value)) }
+        if let value = record.awakeMinutes, value > 0 { parts.append("清醒 " + healthDurationText(value)) }
+        if let score = record.sleepScore { parts.append("评分 \(score)") }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 summaryCard
+                if !records.isEmpty { stageCard }
+                aiSleepCard
                 chartCard
                 recordsCard
             }
@@ -75,6 +125,89 @@ struct SleepTrackerView: View {
             SleepRecordEditor(record: record, isNew: editorIsNew)
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showAISleepAssistant) {
+            AIChatSheet(initialDraft: aiSleepPrompt)
+                .environmentObject(store)
+        }
+    }
+
+    private var aiSleepCard: some View {
+        Button {
+            if store.state.settings.haptics { LumiFeedback.tap() }
+            showAISleepAssistant = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles")
+                    .font(LumiTheme.font(size: 17, weight: .semibold))
+                    .foregroundStyle(LumiTheme.accentForeground)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(LumiTheme.accent.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("小光解读睡眠")
+                        .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                    Text("结合深睡、浅睡、快速眼动、清醒和时长，由小光给出睡眠评分和建议。")
+                        .font(LumiTheme.font(size: 11))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(LumiTheme.font(size: 11, weight: .semibold))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.985))
+        .lumiCard(corner: healthCardCorner, padding: 14)
+        .accessibilityHint("打开小光，读取睡眠阶段并给出参考评分和建议")
+    }
+
+    private var stageCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("睡眠结构", systemImage: "waveform.path.ecg")
+                .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+            if stagedRecords.isEmpty {
+                Text("还没有阶段数据。编辑一条睡眠，补上深睡、浅睡、快速眼动、清醒分钟数，拾光会计算参考评分。")
+                    .font(LumiTheme.font(size: 12))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 0) {
+                    stageColumn("深睡", minutes: averageStage(\.deepMinutes), color: Color(red: 0.34, green: 0.42, blue: 0.80))
+                    stageColumn("浅睡", minutes: averageStage(\.lightMinutes), color: Color(red: 0.55, green: 0.72, blue: 0.94))
+                    stageColumn("快速眼动", minutes: averageStage(\.remMinutes), color: Color(red: 0.66, green: 0.50, blue: 0.87))
+                    stageColumn("清醒", minutes: averageStage(\.awakeMinutes), color: Color(red: 0.96, green: 0.67, blue: 0.36))
+                }
+                if averageSleepScore > 0 {
+                    Text("平均参考评分 \(averageSleepScore) · 0–100，非医疗测量")
+                        .font(LumiTheme.font(size: 11))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                } else {
+                    Text("评分由深睡、快速眼动比例、总时长、质量和清醒时间计算，仅供参考。")
+                        .font(LumiTheme.font(size: 11))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+            }
+        }
+        .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    private func stageColumn(_ title: String, minutes: Int, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text(minutes > 0 ? healthDurationText(minutes) : "—")
+                .font(LumiTheme.font(size: 13, weight: .semibold, design: .rounded))
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+            HStack(spacing: 4) {
+                Circle().fill(color).frame(width: 6, height: 6)
+                Text(L10n(title))
+                    .font(LumiTheme.font(size: 10, weight: .semibold))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var summaryCard: some View {
@@ -223,6 +356,13 @@ struct SleepTrackerView: View {
                                     .lineLimit(2)
                                     .multilineTextAlignment(.leading)
                             }
+                            if record.hasStages {
+                                Text(sleepStageSummary(record))
+                                    .font(LumiTheme.font(size: 10.5, weight: .medium))
+                                    .foregroundStyle(LumiTheme.secondaryLabel)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         Spacer(minLength: 4)
                         Text(sleepQualityStars(record.quality))
@@ -273,6 +413,10 @@ private struct SleepRecordEditor: View {
     @State private var quality: Int
     @State private var note: String
     @State private var errorText: String?
+    @State private var deepMinutes: Int
+    @State private var lightMinutes: Int
+    @State private var remMinutes: Int
+    @State private var awakeMinutes: Int
 
     init(record: LumiSleepRecord, isNew: Bool) {
         self.record = record
@@ -281,6 +425,10 @@ private struct SleepRecordEditor: View {
         _wakeTime = State(initialValue: record.wakeTime)
         _quality = State(initialValue: record.quality)
         _note = State(initialValue: record.note)
+        _deepMinutes = State(initialValue: record.deepMinutes ?? 0)
+        _lightMinutes = State(initialValue: record.lightMinutes ?? 0)
+        _remMinutes = State(initialValue: record.remMinutes ?? 0)
+        _awakeMinutes = State(initialValue: record.awakeMinutes ?? 0)
     }
 
     var body: some View {
@@ -306,6 +454,19 @@ private struct SleepRecordEditor: View {
                         .font(LumiTheme.font(size: 18))
                         .foregroundStyle(Color(red: 0.96, green: 0.63, blue: 0.22))
                         .frame(maxWidth: .infinity, alignment: .center)
+                }
+                Section("睡眠阶段（手表 / 手环，选填）") {
+                    TextField("深睡（分钟）", value: $deepMinutes, format: .number)
+                        .keyboardType(.numberPad)
+                    TextField("浅睡（分钟）", value: $lightMinutes, format: .number)
+                        .keyboardType(.numberPad)
+                    TextField("快速眼动（分钟）", value: $remMinutes, format: .number)
+                        .keyboardType(.numberPad)
+                    TextField("清醒（分钟）", value: $awakeMinutes, format: .number)
+                        .keyboardType(.numberPad)
+                    Text("直接照抄手表或手环的深睡、浅睡、快速眼动和清醒分钟数；没有就留 0。全部选填。填写阶段后，拾光会自动计算参考评分。")
+                        .font(LumiTheme.font(size: 11))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
                 }
                 Section("备注") {
                     TextField("可选的备注", text: $note, axis: .vertical)
@@ -345,11 +506,31 @@ private struct SleepRecordEditor: View {
             errorText = "单次睡眠不能超过 24 小时。"
             return
         }
+        guard deepMinutes >= 0, lightMinutes >= 0, remMinutes >= 0, awakeMinutes >= 0 else {
+            errorText = "睡眠阶段分钟数不能小于 0。"
+            return
+        }
+        let stageTotal = deepMinutes + lightMinutes + remMinutes + awakeMinutes
+        guard stageTotal <= minutes else {
+            errorText = "睡眠阶段时长总和不能超过总睡眠时长，请检查深睡、浅睡、快速眼动和清醒分钟数。"
+            return
+        }
         var updated = record
         updated.bedtime = bedtime
         updated.wakeTime = wakeTime
         updated.quality = max(1, min(5, quality))
         updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if stageTotal > 0 {
+            updated.deepMinutes = deepMinutes
+            updated.lightMinutes = lightMinutes
+            updated.remMinutes = remMinutes
+            updated.awakeMinutes = awakeMinutes
+        } else {
+            updated.deepMinutes = nil
+            updated.lightMinutes = nil
+            updated.remMinutes = nil
+            updated.awakeMinutes = nil
+        }
         if isNew { store.addSleepRecord(updated) } else { store.updateSleepRecord(updated) }
         dismiss()
     }

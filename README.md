@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：3.6（build 71）
+> 版本：3.7（build 72）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,16 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.7（build 72）· 睡眠阶段 + 小光解读睡眠
+
+- `LumiSleepRecord` 新增可选 `deepMinutes / lightMinutes / remMinutes / awakeMinutes`：旧 state 与旧备份缺失时按「未填写」处理，不会解码失败；阶段总时长不能超过本次睡眠总时长。
+- 睡眠记录表单新增「睡眠阶段（手表 / 手环，选填）」的深睡、浅睡、快速眼动、清醒分钟数；可照抄手表 / 手环数值，也可全部留空。
+- 新增本机 `sleepScore`（0–100）：按总时长、深睡 / 快速眼动比例、1–5 星主观质量和清醒时间计算；只有存在阶段分项时才计算。算法与 Android / Windows 的 `sleepScore` 一致，并明确标注为参考评分、不是医疗测量。
+- 睡眠页新增阶段结构卡（平均深睡 / 浅睡 / 快速眼动 / 清醒 + 平均参考评分）、表格与记录行显示分项和评分。
+- 新增「小光解读睡眠」入口：打开小光时预填最近一次睡眠（含分项与参考评分），请它给出解读、睡眠评分与温和建议；新增只读工具 `list_sleep_records`（带 `score`，不编造缺失阶段）；手册同步说明「不是医疗诊断」。
+
+**验证（3.7）**：`verify-15.py` **408 checks / 0 errors**（en 1152 / zh-Hant 1152 keys）；App 与 Widget 均 **3.7 / build 72**；GitHub Actions / IPA 待回填。
+
 ### 3.6（build 71）· 成绩记录「小光代记」
 
 - **成绩记录页新增「小光代记」入口**：打开小光聊天时预填「帮我记一条成绩：」，可直接说「数学期中 95 分，满分 100 分」；确认卡片确认后写入。
@@ -31,7 +41,7 @@
 - 校验：`subject` 必填且最多 60 字；`title` 80 字、`note` 500 字以内；`full_score` 默认 100，`date` 默认今天；满分 > 0、得分在 0–满分之间；修改时只改传入字段。
 - 小光的系统手册与建议问题同步加入成绩记录 / 小光代记；`get_app_overview` 返回成绩与睡眠记录数。新增用户文案补齐 en / zh-Hant。
 
-**验证（3.6）**：`verify-15.py` **406 checks / 0 errors**（en 1119 / zh-Hant 1119 keys）；App 与 Widget 均 **3.6 / build 71**；GitHub Actions / IPA 待回填。
+**验证（3.6）**：`verify-15.py` **406 checks / 0 errors**（en 1119 / zh-Hant 1119 keys）；GitHub Actions run `51033074101`（commit `b13a105` → 远程 `a8f2ec1`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.6 / build 71**。
 
 ### 3.5（build 70）· 每日多条纸条 + 睡眠记录 / 成绩记录（iOS 小工具）
 

@@ -1057,7 +1057,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v3.6 · 为 iOS 18 打造" = "v3.6 · Made for iOS 18";
+"v3.7 · 为 iOS 18 打造" = "v3.7 · Made for iOS 18";
 "那一天 · 显示主卡日子" = "That Day · Main day";
 "小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
 "日子清单 · 多日展示" = "Day List · Multi-day display";
@@ -1190,3 +1190,36 @@
 "打开小光，填写或修改成绩，确认后写入" = "Open Xiaoguang to add or edit a grade; it is saved after you confirm.";
 "帮我记一条成绩：" = "Log a grade for me: ";
 "帮我记一条成绩：数学期中 95 分，满分 100 分" = "Log a grade for me: Math midterm, 95 out of 100";
+"REM（分钟）" = "REM (minutes)";
+"以上是已填写阶段数据的平均值，不是医疗监测。" = "Averages of the stage data entered above; not a medical measurement.";
+"小光解读睡眠" = "Let Xiaoguang review sleep";
+"帮我看看睡眠：我想记录深睡、浅睡、REM、清醒和设备评分，请告诉我怎么看这些数据。" = "Help me understand sleep: I want to log deep sleep, light sleep, REM, awake time and a device score. How should I read these numbers?";
+"打开小光，读取睡眠阶段并给出参考评分和建议" = "Open Xiaoguang to read your sleep stages and get a reference score and suggestions";
+"浅睡" = "Light sleep";
+"浅睡 " = "Light sleep ";
+"浅睡（分钟）" = "Light sleep (min)";
+"深睡" = "Deep sleep";
+"深睡 " = "Deep sleep ";
+"深睡（分钟）" = "Deep sleep (min)";
+"清醒" = "Awake";
+"清醒 " = "Awake ";
+"清醒（分钟）" = "Awake (min)";
+"直接照抄手表或手环的深睡、浅睡、REM、清醒分钟数和评分；没有就留 0。全部选填。" = "Copy the deep sleep, light sleep, REM, awake minutes and score from your watch or band. Leave 0 if you do not have them. All optional.";
+"睡眠结构" = "Sleep stages";
+"睡眠阶段分钟数不能小于 0。" = "Sleep stage minutes cannot be negative.";
+"睡眠阶段时长总和不能超过总睡眠时长，请检查深睡、浅睡、REM 和清醒分钟数。" = "Stage minutes cannot add up to more than the total sleep time. Check the deep sleep, light sleep, REM and awake minutes.";
+"睡眠阶段（手表 / 手环，选填）" = "Sleep stages (watch / band, optional)";
+"结合深睡、浅睡、REM、清醒和设备评分，得到睡眠评分和建议。" = "Use deep sleep, light sleep, REM, awake time and the device score to get a sleep rating and suggestions.";
+"设备评分需要在 0 到 100 之间。" = "Device score must be between 0 and 100.";
+"设备评分（0–100，选填）" = "Device score (0–100, optional)";
+"请分析我的最近一次睡眠，并给出一个睡眠评分和温和建议（仅供参考，不是医疗诊断）：" = "Please review my latest sleep and give a sleep score and gentle suggestions (for reference only, not a medical diagnosis): ";
+"还没有阶段数据。编辑一条睡眠，补上深睡、浅睡、REM、清醒分钟数和设备评分。" = "No stage data yet. Edit a sleep record to add deep sleep, light sleep, REM, awake minutes and a device score.";
+"帮我看看睡眠：我想记录深睡、浅睡、快速眼动和清醒的分项数据，请告诉我怎么看这些数据。" = "Help me understand sleep: I want to log deep sleep, light sleep, REM and awake stages. How should I read these numbers?";
+"快速眼动" = "REM";
+"快速眼动 " = "REM ";
+"快速眼动（分钟）" = "REM (min)";
+"直接照抄手表或手环的深睡、浅睡、快速眼动和清醒分钟数；没有就留 0。全部选填。填写阶段后，拾光会自动计算参考评分。" = "Copy the deep sleep, light sleep, REM and awake minutes from your watch or band. Leave 0 if you do not have them. All optional. When stages are entered, Lumi calculates a reference score.";
+"睡眠阶段时长总和不能超过总睡眠时长，请检查深睡、浅睡、快速眼动和清醒分钟数。" = "Stage minutes cannot add up to more than the total sleep time. Check the deep sleep, light sleep, REM and awake minutes.";
+"结合深睡、浅睡、快速眼动、清醒和时长，由小光给出睡眠评分和建议。" = "Xiaoguang uses deep sleep, light sleep, REM, awake time and total duration to suggest a sleep score and advice.";
+"评分由深睡、快速眼动比例、总时长、质量和清醒时间计算，仅供参考。" = "The score is calculated from deep/REM proportions, total duration, quality and awake time; for reference only.";
+"还没有阶段数据。编辑一条睡眠，补上深睡、浅睡、快速眼动、清醒分钟数，拾光会计算参考评分。" = "No stage data yet. Edit a sleep record to add deep, light, REM and awake minutes; Lumi will calculate a reference score.";

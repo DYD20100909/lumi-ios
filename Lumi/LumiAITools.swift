@@ -68,6 +68,11 @@ extension LumiStore {
                 properties: [:]
             ),
             aiFunction(
+                "list_sleep_records",
+                "读取全部睡眠记录：日期、入睡和起床时间、时长、质量 1–5 星、深睡/浅睡/REM/清醒分钟数、由本机计算的参考睡眠评分（可能为空）与备注。用户请小光分析睡眠或睡眠评分时，先用本工具取得真实数据，再基于这些数据分析。",
+                properties: [:]
+            ),
+            aiFunction(
                 "create_grade_record",
                 "新增一条成绩记录。用户说『帮我记成绩 / 录入成绩 / 小光代记』时使用。subject 是科目，score 是得分；full_score 是满分，用户没说明时用 100；date 是本地 YYYY-MM-DD，用户没说明时用今天。调用后系统会自动弹确认卡片，用户点确认才算完成。",
                 properties: [
@@ -375,6 +380,7 @@ extension LumiStore {
         case "get_timer": return aiGetTimer()
         case "list_photo_notes": return aiListPhotoNotes()
         case "list_grade_records": return aiListGradeRecords()
+        case "list_sleep_records": return aiListSleepRecords()
         case "create_grade_record": return aiCreateGradeRecord(args)
         case "update_grade_record": return aiUpdateGradeRecord(args)
         case "delete_grade_record": return aiDeleteGradeRecord(args)
@@ -721,6 +727,38 @@ extension LumiStore {
             "todos": rows,
             "pending_count": pendingTodoCount,
             "completed_count": completedTodos.count,
+        ])
+    }
+
+    // MARK: - Sleep record read tool
+
+    private func aiSleepRecordDictionary(_ record: LumiSleepRecord) -> [String: Any] {
+        let day = LumiLogic.dateKey(record.wakeTime)
+        return [
+            "date": day,
+            "bedtime": LumiLogic.cnDateTime(record.bedtime),
+            "wake_time": LumiLogic.cnDateTime(record.wakeTime),
+            "duration_minutes": record.durationMinutes,
+            "quality": record.quality,
+            "has_stages": record.hasStages,
+            "deep_minutes": record.deepMinutes ?? 0,
+            "light_minutes": record.lightMinutes ?? 0,
+            "rem_minutes": record.remMinutes ?? 0,
+            "awake_minutes": record.awakeMinutes ?? 0,
+            "has_score": record.sleepScore != nil,
+            "score": record.sleepScore ?? 0,
+            "note": record.note,
+        ]
+    }
+
+    private func aiListSleepRecords() -> String {
+        let rows = (state.sleepRecords ?? []).sorted { $0.wakeTime < $1.wakeTime }
+        let averageMinutes = rows.isEmpty ? 0 : rows.map(\.durationMinutes).reduce(0, +) / rows.count
+        return aiJSONResult(ok: true, message: "当前共有 \(rows.count) 条睡眠记录。只有填写过深睡、浅睡或快速眼动等阶段，才会有分项数据和参考评分（has_score=true）；没有填写时这些值为 0 且 has_score=false。评分不是医疗测量。", payload: [
+            "records": rows.map(aiSleepRecordDictionary),
+            "count": rows.count,
+            "average_duration_minutes": averageMinutes,
+            "today": LumiLogic.dateKey(Date()),
         ])
     }
 
