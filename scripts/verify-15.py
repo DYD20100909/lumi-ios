@@ -167,11 +167,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>3.8</string>" in plist and "<string>73</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "3.8"' in project and 'CURRENT_PROJECT_VERSION: "73"' in project, "project.yml version/build is final")
-check("<string>3.8</string>" in widget_plist and "<string>73</string>" in widget_plist, "widget version/build matches app")
+check("<string>3.9</string>" in plist and "<string>74</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "3.9"' in project and 'CURRENT_PROJECT_VERSION: "74"' in project, "project.yml version/build is final")
+check("<string>3.9</string>" in widget_plist and "<string>74</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v3.8" in all_swift, "about page displays final version")
+check("v3.9" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -314,7 +314,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v3.8" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v3.9" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -458,7 +458,8 @@ check("SleepTrackerView().environmentObject(store)" in settings_source and "Grad
 check("\"list_grade_records\"" in all_swift and "\"create_grade_record\"" in all_swift and "\"update_grade_record\"" in all_swift and "\"delete_grade_record\"" in all_swift and "aiCreateGradeRecord" in all_swift and "create_grade_record\", \"update_grade_record\", \"delete_grade_record\"" in all_swift, "小光 can list, add, update and delete grade records through confirmation-gated tools")
 check("AIChatSheet(initialDraft: L10n(\"帮我记一条成绩：\"))" in all_swift and "小光代记" in all_swift and "case \"create_grade_record\":" in all_swift and "case \"update_grade_record\":" in all_swift and "case \"delete_grade_record\":" in all_swift, "the grade page offers a prefilled 小光代记 entry and local approval cards describe grade changes")
 check("var deepMinutes: Int? = nil" in all_swift and "var lightMinutes: Int? = nil" in all_swift and "var remMinutes: Int? = nil" in all_swift and "var awakeMinutes: Int? = nil" in all_swift and "var sleepScore: Int? {" in all_swift and "睡眠阶段（手表 / 手环，选填）" in all_swift, "sleep records accept optional deep, light, REM and awake minutes and compute a local reference score without breaking older saved records")
-check("\"list_sleep_records\"" in all_swift and "aiListSleepRecords" in all_swift and "小光解读睡眠" in all_swift and "AIChatSheet(initialDraft: aiSleepPrompt)" in all_swift and "睡眠结构" in all_swift, "sleep stages feed the 小光解读睡眠 entry and the list_sleep_records read tool")
+check("\"list_sleep_records\"" in all_swift and "aiListSleepRecords" in all_swift and "小光解读睡眠" in all_swift and "AIChatSheet(initialDraft: aiSleepDraft)" in all_swift and "aiSleepScreenshotCard" in all_swift and "睡眠结构" in all_swift, "sleep stages feed the 小光解读睡眠 and sleep-screenshot entries plus the list_sleep_records read tool")
+check("\"create_sleep_record\"" in all_swift and "aiCreateSleepRecord" in all_swift and "wakeCount: Int?" in all_swift and "awakePeriods: String?" in all_swift and "传睡眠截图，我帮你填" in all_swift and "case \"create_sleep_record\":" in all_swift and "@State private var range = 2" in all_swift, "sleep screenshots can be recorded through a confirmation-gated create_sleep_record tool, with night-wake fields and an all-records default")
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

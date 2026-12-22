@@ -73,6 +73,24 @@ extension LumiStore {
                 properties: [:]
             ),
             aiFunction(
+                "create_sleep_record",
+                "新增一条睡眠记录。用户明确要求代记，或从手表/手环的睡眠截图读数后确认时使用。可用 date+total_minutes（只知道总时长时，按该日期 07:00 起床估算时刻）或 bedtime+wake_time（本地日期时间 YYYY-MM-DDTHH:MM）。深睡、浅睡、快速眼动、清醒分钟数，半夜醒了几次、醒着的时间段、质量和备注都是可选的；截图里看不清或没有的数字不要编造。调用后系统会自动弹确认卡片。",
+                properties: [
+                    "date": aiStringProperty("睡眠日期 YYYY-MM-DD；只在不提供 bedtime/wake_time 时使用，默认今天。"),
+                    "total_minutes": aiNumberProperty("总时长（分钟），1–1440；截图只有总时长时使用。"),
+                    "bedtime": aiStringProperty("入睡本地日期时间 YYYY-MM-DDTHH:MM，可省略。"),
+                    "wake_time": aiStringProperty("起床本地日期时间 YYYY-MM-DDTHH:MM，可省略。"),
+                    "quality": aiIntegerProperty("睡眠质量 1–5 星；没说不填，默认 3。"),
+                    "deep_minutes": aiIntegerProperty("深睡分钟数，0–1440，可选。"),
+                    "light_minutes": aiIntegerProperty("浅睡分钟数，0–1440，可选。"),
+                    "rem_minutes": aiIntegerProperty("快速眼动分钟数，0–1440，可选。"),
+                    "awake_minutes": aiIntegerProperty("清醒分钟数，0–1440，可选。"),
+                    "wake_count": aiIntegerProperty("半夜醒了几次，0–99，可选。"),
+                    "awake_periods": aiStringProperty("醒着的时间段，例如 03:10-03:40、05:20，最多 120 字；可省略。"),
+                    "note": aiStringProperty("备注，可省略，最多 500 字。"),
+                ]
+            ),
+            aiFunction(
                 "create_grade_record",
                 "新增一条成绩记录。用户说『帮我记成绩 / 录入成绩 / 小光代记』时使用。subject 是科目，score 是得分；full_score 是满分，用户没说明时用 100；date 是本地 YYYY-MM-DD，用户没说明时用今天。调用后系统会自动弹确认卡片，用户点确认才算完成。",
                 properties: [
@@ -327,6 +345,7 @@ extension LumiStore {
             "set_photo_note", "delete_photo_note",
             "create_todo", "update_todo", "set_todo_completed", "delete_todo",
             "create_grade_record", "update_grade_record", "delete_grade_record",
+            "create_sleep_record",
             "control_timer", "update_settings",
             "set_focus_stat", "delete_focus_stat", "reset_all_data",
         ].contains(name)
@@ -381,6 +400,7 @@ extension LumiStore {
         case "list_photo_notes": return aiListPhotoNotes()
         case "list_grade_records": return aiListGradeRecords()
         case "list_sleep_records": return aiListSleepRecords()
+        case "create_sleep_record": return aiCreateSleepRecord(args)
         case "create_grade_record": return aiCreateGradeRecord(args)
         case "update_grade_record": return aiUpdateGradeRecord(args)
         case "delete_grade_record": return aiDeleteGradeRecord(args)
@@ -745,6 +765,8 @@ extension LumiStore {
             "light_minutes": record.lightMinutes ?? 0,
             "rem_minutes": record.remMinutes ?? 0,
             "awake_minutes": record.awakeMinutes ?? 0,
+            "wake_count": record.wakeCount ?? 0,
+            "awake_periods": record.awakePeriods ?? "",
             "has_score": record.sleepScore != nil,
             "score": record.sleepScore ?? 0,
             "note": record.note,
@@ -760,6 +782,83 @@ extension LumiStore {
             "average_duration_minutes": averageMinutes,
             "today": LumiLogic.dateKey(Date()),
         ])
+    }
+
+    private func aiSleepDateTime(_ raw: String) -> Date? {
+        let parts = raw.split(separator: "T", maxSplits: 1, omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return nil }
+        return aiParseDate(String(parts[0]), time: String(parts[1]))
+    }
+
+    private func aiCreateSleepRecord(_ args: [String: Any]) -> String {
+        let dateText = aiTrimmed(args["date"]) ?? LumiLogic.dateKey(Date())
+        var bedtime: Date?
+        var wakeTime: Date?
+        if let raw = aiTrimmed(args["bedtime"]) { bedtime = aiSleepDateTime(raw) }
+        if let raw = aiTrimmed(args["wake_time"]) { wakeTime = aiSleepDateTime(raw) }
+        if bedtime == nil || wakeTime == nil {
+            if args["bedtime"] != nil || args["wake_time"] != nil {
+                return aiJSONResult(ok: false, message: "bedtime 或 wake_time 的格式不对，请使用本地 YYYY-MM-DDTHH:MM。")
+            }
+            guard let rawTotal = args["total_minutes"], !(rawTotal is NSNull),
+                  let total = aiDoubleValue(rawTotal), total.isFinite, total >= 1, total <= 1440 else {
+                return aiJSONResult(ok: false, message: "需要 date+total_minutes（总分钟数 1–1440），或 bedtime 和 wake_time。")
+            }
+            guard let wake = aiParseDate(dateText, time: "07:00") else {
+                return aiJSONResult(ok: false, message: "date 格式不对，请使用 YYYY-MM-DD。")
+            }
+            wakeTime = wake
+            bedtime = wake.addingTimeInterval(-total * 60)
+        }
+        guard let bed = bedtime, let wake = wakeTime else {
+            return aiJSONResult(ok: false, message: "需要 date+total_minutes，或 bedtime 和 wake_time。")
+        }
+        guard wake > bed else { return aiJSONResult(ok: false, message: "起床时间需要晚于入睡时间。") }
+        let total = Int((wake.timeIntervalSince(bed) / 60).rounded())
+        guard total >= 1, total <= 1440 else { return aiJSONResult(ok: false, message: "单次睡眠需在 1 分钟到 24 小时之间。") }
+        var stages: [String: Int] = [:]
+        for key in ["deep_minutes", "light_minutes", "rem_minutes", "awake_minutes"] {
+            guard args[key] != nil else { continue }
+            if args[key] is NSNull { continue }
+            guard let number = aiDoubleValue(args[key]), number.isFinite, number >= 0, number <= 1440 else {
+                return aiJSONResult(ok: false, message: "睡眠阶段分钟数必须在 0 到 1440 之间。")
+            }
+            stages[key] = Int(number.rounded())
+        }
+        let stageTotal = stages.values.reduce(0, +)
+        guard stageTotal <= total else {
+            return aiJSONResult(ok: false, message: "睡眠阶段时长总和不能超过总睡眠时长。")
+        }
+        var wakeCount = 0
+        if let raw = args["wake_count"], !(raw is NSNull) {
+            guard let number = aiDoubleValue(raw), number.isFinite, number >= 0, number <= 99 else {
+                return aiJSONResult(ok: false, message: "半夜醒了几次需要填 0 到 99 之间的整数。")
+            }
+            wakeCount = Int(number.rounded())
+        }
+        let periods = aiTrimmed(args["awake_periods"]) ?? ""
+        guard periods.count <= 120 else { return aiJSONResult(ok: false, message: "醒着的时间段最多写 120 个字。") }
+        let qualityValue = aiDoubleValue(args["quality"]) ?? 3
+        guard qualityValue >= 1, qualityValue <= 5 else { return aiJSONResult(ok: false, message: "睡眠质量需要 1 到 5 星。") }
+        let quality = Int(qualityValue.rounded())
+        let note = aiTrimmed(args["note"]) ?? ""
+        guard note.count <= 500 else { return aiJSONResult(ok: false, message: "备注最多 500 个字。") }
+        var record = LumiSleepRecord()
+        record.bedtime = bed
+        record.wakeTime = wake
+        record.quality = quality
+        record.note = note
+        if stageTotal > 0 {
+            record.deepMinutes = stages["deep_minutes"] ?? 0
+            record.lightMinutes = stages["light_minutes"] ?? 0
+            record.remMinutes = stages["rem_minutes"] ?? 0
+            record.awakeMinutes = stages["awake_minutes"] ?? 0
+        }
+        record.wakeCount = wakeCount > 0 ? wakeCount : nil
+        record.awakePeriods = periods.isEmpty ? nil : periods
+        addSleepRecord(record)
+        showToast("已记下这一晚的睡眠。", symbol: "moon.stars.fill")
+        return aiJSONResult(ok: true, message: "已新增睡眠记录。", payload: ["sleep_record": aiSleepRecordDictionary(record)])
     }
 
     // MARK: - Grade record tools

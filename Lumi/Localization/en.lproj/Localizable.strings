@@ -1057,7 +1057,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v3.8 · 为 iOS 18 打造" = "v3.8 · Made for iOS 18";
+"v3.9 · 为 iOS 18 打造" = "v3.9 · Made for iOS 18";
 "那一天 · 显示主卡日子" = "That Day · Main day";
 "小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
 "日子清单 · 多日展示" = "Day List · Multi-day display";
@@ -1230,3 +1230,14 @@
 "发送时会一并上传这张压缩图；小光可以直接读取图中文字和数据：" = "The compressed image will be uploaded with this message so Xiaoguang can directly read the text and data in it:";
 "你输入的文字、最近的聊天上下文、日期时间，以及你主动附上的图片。图片会先在本机缩小，并在你点发送后随消息上传给 DeepSeek，供小光直接读取；本机模式不上传。不会发送 DeepSeek API Key；锁屏密码和面容信息从未交给小光。" = "Your message, recent chat context, the date and time, and any image you attach. Images are first resized on-device and uploaded with your message after you tap Send so Xiaoguang can directly read them; local mode never uploads. Your DeepSeek API key is never sent; your passcode and Face ID data are never shared with Xiaoguang.";
 "这张照片没能准备好发送，请换一张再试。" = "This photo could not be prepared for sending. Try another one.";
+"传睡眠截图，我帮你填" = "Upload a sleep screenshot and I'll fill it in";
+"打开小光后点图片按钮，选一张手表 / 手环的睡眠截图；读数后等你确认再记下。" = "Open Xiaoguang, tap the photo button and choose a watch or band sleep screenshot; I'll read it and wait for your confirmation before saving.";
+"夜醒情况（选填）" = "Night waking (optional)";
+"半夜醒了几次" = "Times woken up";
+"醒着的时间段（选填）" = "Awake periods (optional)";
+"例如 03:10-03:40、05:20。没有可留空。" = "e.g. 03:10-03:40, 05:20. Leave blank if none.";
+"这段时间没有睡眠记录，切到「全部」看看更早的记录。" = "No sleep records in this range. Switch to All to see earlier records.";
+"半夜醒了几次需要填 0 到 99 之间的整数。" = "Times woken up must be a whole number from 0 to 99.";
+"醒着的时间段最多写 120 个字。" = "Awake periods can be up to 120 characters.";
+"总时长：" = "Total duration: ";
+"已记下这一晚的睡眠。" = "Sleep for this night saved.";

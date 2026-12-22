@@ -398,6 +398,43 @@ extension LumiStore {
                 destructive: true
             )
 
+        case "create_sleep_record":
+            let date = aiApprovalText(args, "date")
+            var lines = ["日期：\(date.isEmpty ? LumiLogic.dateKey(Date()) : date)"]
+            if let total = aiApprovalNumberValue(args["total_minutes"]) {
+                lines.append("总时长：\(Int(total.rounded())) 分钟")
+            }
+            let bedtime = aiApprovalText(args, "bedtime")
+            let wake = aiApprovalText(args, "wake_time")
+            if !bedtime.isEmpty { lines.append("入睡：\(bedtime)") }
+            if !wake.isEmpty { lines.append("起床：\(wake)") }
+            if let quality = aiApprovalNumberValue(args["quality"]) {
+                lines.append("质量：\(Int(quality.rounded())) 星")
+            }
+            let stages = [
+                ("deep_minutes", "深睡"), ("light_minutes", "浅睡"),
+                ("rem_minutes", "快速眼动"), ("awake_minutes", "清醒"),
+            ]
+            for (key, label) in stages {
+                if let value = aiApprovalNumberValue(args[key]) {
+                    lines.append("\(label)：\(Int(value.rounded())) 分钟")
+                }
+            }
+            if let count = aiApprovalNumberValue(args["wake_count"]) {
+                lines.append("半夜醒了：\(Int(count.rounded())) 次")
+            }
+            let periods = aiApprovalText(args, "awake_periods")
+            if !periods.isEmpty { lines.append("醒着的时间段：\(aiApprovalShort(periods, limit: 120))") }
+            let note = aiApprovalText(args, "note")
+            if !note.isEmpty { lines.append("备注：\(aiApprovalShort(note, limit: 180))") }
+            lines.append("确认后才会写入睡眠记录。")
+            return AIApprovalRequest(
+                title: "新增睡眠记录",
+                detail: lines.joined(separator: "\n"),
+                icon: "moon.stars.fill",
+                destructive: false
+            )
+
         case "control_timer":
             let action = aiApprovalText(args, "action")
             let mode = state.timer.mode.title

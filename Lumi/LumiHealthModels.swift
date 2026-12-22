@@ -22,6 +22,8 @@ struct LumiSleepRecord: Identifiable, Codable, Equatable {
     var lightMinutes: Int? = nil
     var remMinutes: Int? = nil
     var awakeMinutes: Int? = nil
+    var wakeCount: Int? = nil
+    var awakePeriods: String? = nil
 
     var durationMinutes: Int {
         max(0, Int(wakeTime.timeIntervalSince(bedtime) / 60.0))
