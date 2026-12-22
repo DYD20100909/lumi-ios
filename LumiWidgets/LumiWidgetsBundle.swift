@@ -724,15 +724,11 @@ struct LumiCountdownWidget: Widget {
     let kind: String = "LumiCountdownWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
-            kind: kind,
-            intent: LumiCountdownConfiguration.self,
-            provider: LumiCountdownProvider()
-        ) { entry in
+        StaticConfiguration(kind: kind, provider: LumiCountdownStaticProvider()) { entry in
             LumiCountdownWidgetView(entry: entry)
         }
         .configurationDisplayName("拾光 · 那一天")
-        .description("把珍惜的纪念日、倒数日，或直接挑选任意一个固定日期放在桌面。长按可编辑日期来源、名称与样式。设计与开发：Daniel。")
+        .description("把 App 当前主卡日子放在桌面，自动更新倒数或纪念日。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -1067,15 +1063,11 @@ struct LumiDaysWidget: Widget {
     let kind: String = "LumiDaysWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
-            kind: kind,
-            intent: LumiDaysConfiguration.self,
-            provider: LumiDaysProvider()
-        ) { entry in
+        StaticConfiguration(kind: kind, provider: LumiDaysStaticProvider()) { entry in
             LumiDaysWidgetView(entry: entry)
         }
         .configurationDisplayName("拾光 · 日子清单")
-        .description("2×2 小号只突出一个日子，像翻日历一样看大数字；中号与大号同时显示多个纪念日与倒数日，长按可自选条目。设计与开发：Daniel。")
+        .description("显示 App 内「日子清单」选中的日子：小号大数字，中号和大号显示多个日子。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
@@ -1328,15 +1320,11 @@ struct LumiFocusWidget: Widget {
     let kind: String = "LumiFocusWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
-            kind: kind,
-            intent: LumiFocusConfiguration.self,
-            provider: LumiFocusProvider()
-        ) { entry in
+        StaticConfiguration(kind: kind, provider: LumiFocusStaticProvider()) { entry in
             LumiFocusWidgetView(entry: entry)
         }
         .configurationDisplayName("拾光 · 专注")
-        .description("在桌面或锁屏看见正在进行的专注、暂停状态与今日积累，可长按编辑是否显示统计。设计与开发：Daniel。")
+        .description("在桌面或锁屏看见正在进行的专注、暂停状态与今日积累。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }

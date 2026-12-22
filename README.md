@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：3.3（build 68）
+> 版本：3.4（build 69）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,16 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.4（build 69）· 回到可显示的 Static 小组件（AppIntent 在 3.3 仍空白）
+
+- 3.3（恢复 AppIntentConfiguration）真机再次空白，证明「AppIntent 解析失败」不只是快照读不到：当前 全能签 企业签名下，即使动态 App Group 已修好、静态版已能显示真实数据，AppIntent 配置的 widget 仍不能正常生成。不要再把用户桌面能显示的组件切回 AppIntent。
+- 3.4 把三个小组件**再次改回 StaticConfiguration**（使用已有 StaticProvider，kind 保持原名字与原描述），恢复 3.2 的可显示状态。3.3 改动中的指南、设置标题、AI 手册说明回到兼容模式版本（显示 App 内默认选择，不再承诺长按编辑）。
+- **桌面编辑的替代入口**：App → 设置 → 桌面与锁屏 →「选择小组件显示的日子」设默认多日；「今天」的「切换主卡」设“那一天”显示哪一天。小组件会按这些默认值刷新。由于系统 AppIntent 配置器在此签名下不可用，长按「编辑小组件」里无法改单块内容，这一点是当前证书限制。
+- 保留 3.0-3.2：自动发现的 App Group/keychain、Live Activity 重新发布与日志、原 kind、实况框、备份等。
+- 3.3 的 AppIntent 版本记录仍作为失败实验保留在 README 历史里；3.4 当前可用。
+
+**验证（3.4）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.4 / build 69**。
+
 ### 3.3（build 68）· 恢复长按「编辑小组件」可选日子 / 样式
 
 - 3.2 在真机确认：静态小组件已正常显示（截图显示圣诞节 5 天 / 天天开心；type data 正常），说明动态 App Group 的共享修复生效。但 StaticConfiguration 没有可配置参数，长按「编辑小组件」里不能选日子、日期来源、样式等，用户反馈需要恢复。
@@ -32,7 +42,7 @@
 - 保留 3.0-3.2 的有效修复：动态 App Group / keychain entitlement 读写、Live Activity 前台重发与日志、原有 kind 名字、设置 / 数据安全等。
 - 如果真机 AppIntent 仍失败，下一步会保留静态可用组件，同时把可配置版另起 kind 作为「可编辑」版本，避免再次把可用组件变白。
 
-**验证（3.3）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.3 / build 68**。
+**验证（3.3）**：`verify-15.py` **401 checks / 0 errors**（en 1054 / zh-Hant 1054 keys）；GitHub Actions run `50586062303`（commit `ca6345e` → 远程 `e951b3e2`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.3 / build 68**；IPA 3,840,471 bytes，SHA-256 `551985574D24BAD81DDFB2584DDED3B435CD45CAC22793A7A513138FB7D2E21F`。需用全能签覆盖安装。
 
 ### 3.2（build 67）· 3.1 白屏小组件与实况框 “No extension session” 修复
 
