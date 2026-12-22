@@ -738,7 +738,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v3.5 · 为 iOS 18 打造")
+            Text("v3.6 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

@@ -330,6 +330,74 @@ extension LumiStore {
                 destructive: true
             )
 
+        case "create_grade_record":
+            let subject = aiApprovalText(args, "subject")
+            let titleText = aiApprovalText(args, "title")
+            let dateText = aiApprovalText(args, "date")
+            let score = aiApprovalNumberValue(args["score"])
+            let fullScore = aiApprovalNumberValue(args["full_score"]) ?? 100
+            var lines = ["科目：\(subject.isEmpty ? "（未填写）" : subject)"]
+            if !titleText.isEmpty { lines.append("名称：\(titleText)") }
+            lines.append("日期：\(dateText.isEmpty ? LumiLogic.dateKey(Date()) : dateText)")
+            if let score = score {
+                lines.append("成绩：\(aiGradeNumberText(score)) / \(aiGradeNumberText(fullScore))")
+                if fullScore > 0 { lines.append("得分率：\(String(format: "%.1f%%", score / fullScore * 100))") }
+            } else {
+                lines.append("得分：（未填写）")
+            }
+            let note = aiApprovalText(args, "note")
+            if !note.isEmpty { lines.append("备注：\(aiApprovalShort(note, limit: 180))") }
+            return AIApprovalRequest(
+                title: "新增成绩记录",
+                detail: lines.joined(separator: "\n"),
+                icon: "chart.line.uptrend.xyaxis",
+                destructive: false
+            )
+
+        case "update_grade_record":
+            guard let match = aiResolveGradeRecord(args) else {
+                return AIApprovalRequest(
+                    title: "修改成绩记录",
+                    detail: "没有找到这条成绩记录。系统不会更改任何数据，确认后只会返回错误。",
+                    icon: "chart.line.uptrend.xyaxis",
+                    destructive: false
+                )
+            }
+            let old = match.record
+            var lines = ["原记录：\(old.subject)\(old.title.isEmpty ? "" : " · " + old.title) · \(aiGradeNumberText(old.score))/\(aiGradeNumberText(old.fullScore))"]
+            if let raw = args["subject"] as? String { lines.append("科目：\(old.subject) → \(raw.trimmingCharacters(in: .whitespacesAndNewlines))") }
+            if let raw = args["title"] as? String { lines.append("名称：\(old.title.isEmpty ? "（无）" : old.title) → \(raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "（无）" : raw.trimmingCharacters(in: .whitespacesAndNewlines))") }
+            if args["score"] != nil, !(args["score"] is NSNull) {
+                let value = aiApprovalNumberValue(args["score"])
+                lines.append("得分：\(aiGradeNumberText(old.score)) → \(value.map { aiGradeNumberText($0) } ?? "（无效）")")
+            }
+            if args["full_score"] != nil, !(args["full_score"] is NSNull) {
+                let value = aiApprovalNumberValue(args["full_score"])
+                lines.append("满分：\(aiGradeNumberText(old.fullScore)) → \(value.map { aiGradeNumberText($0) } ?? "（无效）")")
+            }
+            if let raw = args["date"] as? String { lines.append("日期：\(LumiLogic.dateKey(old.date)) → \(raw.trimmingCharacters(in: .whitespacesAndNewlines))") }
+            if let raw = args["note"] as? String { lines.append("备注：\(aiApprovalShort(old.note, limit: 80)) → \(aiApprovalShort(raw, limit: 120))") }
+            if lines.count == 1 { lines.append("没有提供可识别的修改项。") }
+            return AIApprovalRequest(
+                title: "修改成绩记录",
+                detail: lines.joined(separator: "\n"),
+                icon: "chart.line.uptrend.xyaxis",
+                destructive: false
+            )
+
+        case "delete_grade_record":
+            let match = aiResolveGradeRecord(args)
+            var detail = "没有找到这条成绩记录，确认后只会返回错误。"
+            if let record = match?.record {
+                detail = "科目：\(record.subject)\n名称：\(record.title.isEmpty ? "（无）" : record.title)\n日期：\(LumiLogic.dateKey(record.date))\n成绩：\(aiGradeNumberText(record.score)) / \(aiGradeNumberText(record.fullScore))\n删除后无法恢复。"
+            }
+            return AIApprovalRequest(
+                title: "删除成绩记录",
+                detail: detail,
+                icon: "trash.fill",
+                destructive: true
+            )
+
         case "control_timer":
             let action = aiApprovalText(args, "action")
             let mode = state.timer.mode.title
@@ -516,4 +584,12 @@ private func aiApprovalMinutes(_ seconds: Int) -> String {
     let minutes = Double(seconds) / 60.0
     if minutes.rounded() == minutes { return String(Int(minutes)) }
     return String(format: "%.1f", minutes)
+}
+
+private func aiApprovalNumberValue(_ value: Any?) -> Double? {
+    if let number = value as? NSNumber { return number.doubleValue }
+    if let raw = value as? String, let parsed = Double(raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
+        return parsed
+    }
+    return nil
 }

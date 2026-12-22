@@ -363,6 +363,7 @@ struct GradeTrackerView: View {
     @State private var editorIsNew = true
     @State private var style = 0
     @State private var subjectFilter = ""
+    @State private var showAIGradeAssistant = false
 
     private var records: [LumiGradeRecord] {
         (store.state.gradeRecords ?? []).sorted { $0.date < $1.date }
@@ -407,6 +408,7 @@ struct GradeTrackerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 summaryCard
+                aiGradeCard
                 chartCard
                 recordsCard
             }
@@ -427,6 +429,42 @@ struct GradeTrackerView: View {
             GradeRecordEditor(record: record, isNew: editorIsNew)
                 .environmentObject(store)
         }
+        .sheet(isPresented: $showAIGradeAssistant) {
+            AIChatSheet(initialDraft: L10n("帮我记一条成绩："))
+                .environmentObject(store)
+        }
+    }
+
+    private var aiGradeCard: some View {
+        Button {
+            if store.state.settings.haptics { LumiFeedback.tap() }
+            showAIGradeAssistant = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "sparkles")
+                    .font(LumiTheme.font(size: 17, weight: .semibold))
+                    .foregroundStyle(LumiTheme.accentForeground)
+                    .frame(width: 36, height: 36)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(LumiTheme.accent.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("小光代记")
+                        .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                    Text("说一句「数学期中 95 分，满分 100 分」，确认后记入。")
+                        .font(LumiTheme.font(size: 11))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(LumiTheme.font(size: 11, weight: .semibold))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(LumiPressStyle(scale: 0.985))
+        .lumiCard(corner: healthCardCorner, padding: 14)
+        .accessibilityHint("打开小光，填写或修改成绩，确认后写入")
     }
 
     private var summaryCard: some View {

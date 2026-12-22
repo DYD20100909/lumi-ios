@@ -1057,7 +1057,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v3.5 · 为 iOS 18 打造" = "v3.5 · Made for iOS 18";
+"v3.6 · 为 iOS 18 打造" = "v3.6 · Made for iOS 18";
 "那一天 · 显示主卡日子" = "That Day · Main day";
 "小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
 "日子清单 · 多日展示" = "Day List · Multi-day display";
@@ -1185,3 +1185,8 @@
 "近 30 天" = "Last 30 days";
 "还没有往期纸条。写下的每一条，都会按日期留在这里。" = "No past notes yet. Every note you write will be kept here by date.";
 "还没有记录。每一晚都可以记下入睡时间、起床时间和质量。" = "No records yet. Log your bedtime, wake time and quality for each night.";
+"小光代记" = "Let Xiaoguang log it";
+"说一句「数学期中 95 分，满分 100 分」，确认后记入。" = "Say “Math midterm, 95 out of 100” — you confirm before it is saved.";
+"打开小光，填写或修改成绩，确认后写入" = "Open Xiaoguang to add or edit a grade; it is saved after you confirm.";
+"帮我记一条成绩：" = "Log a grade for me: ";
+"帮我记一条成绩：数学期中 95 分，满分 100 分" = "Log a grade for me: Math midterm, 95 out of 100";

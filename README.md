@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：3.5（build 70）
+> 版本：3.6（build 71）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,15 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 3.6（build 71）· 成绩记录「小光代记」
+
+- **成绩记录页新增「小光代记」入口**：打开小光聊天时预填「帮我记一条成绩：」，可直接说「数学期中 95 分，满分 100 分」；确认卡片确认后写入。
+- **小光新增成绩工具**：`list_grade_records`、`create_grade_record`、`update_grade_record`、`delete_grade_record`。读取列表、按 `record_id` 修改/删除；创建与修改都要经过本地生成的确认卡片，模型不能绕过确认。
+- 校验：`subject` 必填且最多 60 字；`title` 80 字、`note` 500 字以内；`full_score` 默认 100，`date` 默认今天；满分 > 0、得分在 0–满分之间；修改时只改传入字段。
+- 小光的系统手册与建议问题同步加入成绩记录 / 小光代记；`get_app_overview` 返回成绩与睡眠记录数。新增用户文案补齐 en / zh-Hant。
+
+**验证（3.6）**：`verify-15.py` **406 checks / 0 errors**（en 1119 / zh-Hant 1119 keys）；App 与 Widget 均 **3.6 / build 71**；GitHub Actions / IPA 待回填。
+
 ### 3.5（build 70）· 每日多条纸条 + 睡眠记录 / 成绩记录（iOS 小工具）
 
 - **今日纸条按日期分开了，一天可以写多条**
@@ -38,7 +47,7 @@
   - 概览卡显示平均得分率 / 记录数 / 最近一次，可按科目筛选；「折线 / 柱状 / 表格」分别显示按日期得分率趋势、各科平均得分率柱状图、全部成绩表。
 - iOS `AppState` 新增字段均为可选，旧 state.json / 旧备份解码不变；新工具在 `ToolsListView` 添加两张入口卡。所有新文案补齐 en / zh-Hant（1114 keys）。
 
-**验证（3.5）**：`verify-15.py` **404 checks / 0 errors**（en 1114 / zh-Hant 1114 keys）；GitHub Actions / IPA 记录待构建回填；App 与 Widget 均 **3.5 / build 70**。
+**验证（3.5）**：`verify-15.py` **404 checks / 0 errors**（en 1114 / zh-Hant 1114 keys）；GitHub Actions run `51022391382`（commit `858ca5b` → 远程 `16050dfb`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.5 / build 70**；IPA 4,044,965 bytes，SHA-256 `3EA6107F18B2903F551561FA3ED971B391F381AB20E769B0D2547E14EDA70A18`。需用全能签覆盖安装。
 
 ### 3.4（build 69）· 回到可显示的 Static 小组件（AppIntent 在 3.3 仍空白）
 

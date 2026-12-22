@@ -413,6 +413,12 @@ struct AIChatSheet: View {
     @State private var pendingSendClearComposer = false
     @State private var draftNotice: String?
     @State private var speechDraftActive = false
+    private let initialDraft: String
+
+    init(initialDraft: String = "") {
+        self.initialDraft = initialDraft
+        _draft = State(initialValue: initialDraft)
+    }
 
     private var suggestions: [String] {
         if store.aiMode == .local {
@@ -428,6 +434,7 @@ struct AIChatSheet: View {
             "帮我加一件明天要交的待办",
             "把专注时长改成 30 分钟，并开启自动开始下一段",
             "把首页今日纸条换成：慢慢来，一切都在变好",
+            "帮我记一条成绩：数学期中 95 分，满分 100 分",
         ]
     }
 

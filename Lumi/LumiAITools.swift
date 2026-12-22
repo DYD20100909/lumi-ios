@@ -63,6 +63,44 @@ extension LumiStore {
                 properties: [:]
             ),
             aiFunction(
+                "list_grade_records",
+                "读取全部成绩记录的完整列表：record_id、日期、科目、考试/作业名称、得分、满分、得分率与备注。修改或删除成绩前先用本工具取得准确的 record_id。",
+                properties: [:]
+            ),
+            aiFunction(
+                "create_grade_record",
+                "新增一条成绩记录。用户说『帮我记成绩 / 录入成绩 / 小光代记』时使用。subject 是科目，score 是得分；full_score 是满分，用户没说明时用 100；date 是本地 YYYY-MM-DD，用户没说明时用今天。调用后系统会自动弹确认卡片，用户点确认才算完成。",
+                properties: [
+                    "subject": aiStringProperty("科目，例如：数学。最多 60 个字符。"),
+                    "title": aiStringProperty("考试或作业名称，可省略。最多 80 个字符。"),
+                    "score": aiNumberProperty("得分，不能小于 0，也不能超过满分。可以带小数。"),
+                    "full_score": aiNumberProperty("满分，必须大于 0；省略默认 100。"),
+                    "date": aiStringProperty("本地日期 YYYY-MM-DD；省略表示今天。"),
+                    "note": aiStringProperty("备注，可省略，最多 500 个字符。"),
+                ],
+                required: ["subject", "score"]
+            ),
+            aiFunction(
+                "update_grade_record",
+                "修改已有成绩记录。用 record_id 精准定位，只填需要改的字段。改完后的得分必须在 0 到满分之间。调用后系统会自动弹确认卡片。",
+                properties: [
+                    "record_id": aiStringProperty("已有成绩记录的 UUID，先调用 list_grade_records 取得。"),
+                    "subject": aiStringProperty("新的科目，最多 60 个字符。"),
+                    "title": aiStringProperty("新的考试或作业名称；空字符串表示清空。"),
+                    "score": aiNumberProperty("新的得分。"),
+                    "full_score": aiNumberProperty("新的满分，必须大于 0。"),
+                    "date": aiStringProperty("新的本地日期 YYYY-MM-DD。"),
+                    "note": aiStringProperty("新的备注；空字符串表示清空。"),
+                ],
+                required: ["record_id"]
+            ),
+            aiFunction(
+                "delete_grade_record",
+                "永久删除一条成绩记录。只有用户明确要求删除时才调用。用 record_id 精准定位。调用后系统会自动弹确认卡片。",
+                properties: ["record_id": aiStringProperty("要删除的成绩记录 UUID。")],
+                required: ["record_id"]
+            ),
+            aiFunction(
                 "calculate_days",
                 "准确计算两个公历日期相隔的日历天数，计算日期差时优先使用，不要心算。",
                 properties: [
@@ -283,6 +321,7 @@ extension LumiStore {
             "set_featured_event", "set_sticky_note",
             "set_photo_note", "delete_photo_note",
             "create_todo", "update_todo", "set_todo_completed", "delete_todo",
+            "create_grade_record", "update_grade_record", "delete_grade_record",
             "control_timer", "update_settings",
             "set_focus_stat", "delete_focus_stat", "reset_all_data",
         ].contains(name)
@@ -335,6 +374,10 @@ extension LumiStore {
         case "list_focus_history": return aiListFocusHistory()
         case "get_timer": return aiGetTimer()
         case "list_photo_notes": return aiListPhotoNotes()
+        case "list_grade_records": return aiListGradeRecords()
+        case "create_grade_record": return aiCreateGradeRecord(args)
+        case "update_grade_record": return aiUpdateGradeRecord(args)
+        case "delete_grade_record": return aiDeleteGradeRecord(args)
         default: return aiJSONResult(ok: false, message: "未知工具：\(name)")
         }
     }
@@ -373,6 +416,10 @@ extension LumiStore {
         ["type": "integer", "description": description]
     }
 
+    private func aiNumberProperty(_ description: String) -> [String: Any] {
+        ["type": "number", "description": description]
+    }
+
     private func aiArguments(_ json: String) -> [String: Any] {
         guard let data = json.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data),
@@ -400,6 +447,14 @@ extension LumiStore {
     private func aiIntValue(_ value: Any?) -> Int? {
         if let value = value as? Int { return value }
         if let number = value as? NSNumber { return number.intValue }
+        return nil
+    }
+
+    private func aiDoubleValue(_ value: Any?) -> Double? {
+        if let number = value as? NSNumber { return number.doubleValue }
+        if let raw = value as? String, let parsed = Double(raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            return parsed
+        }
         return nil
     }
 
@@ -546,6 +601,8 @@ extension LumiStore {
             "todo_count": todos.count,
             "pending_todo_count": pendingTodoCount,
             "completed_todo_count": completedTodos.count,
+            "grade_record_count": (state.gradeRecords ?? []).count,
+            "sleep_record_count": (state.sleepRecords ?? []).count,
             "focus_stat_days": stats.count,
             "today_focus_sessions": todayStat.sessions,
             "today_focus_seconds": todayStat.focusSeconds,
@@ -665,6 +722,141 @@ extension LumiStore {
             "pending_count": pendingTodoCount,
             "completed_count": completedTodos.count,
         ])
+    }
+
+    // MARK: - Grade record tools
+
+    func aiGradeNumberText(_ value: Double) -> String {
+        if value.rounded() == value { return String(Int(value)) }
+        return String(format: "%.2f", value)
+    }
+
+    private func aiGradeRecordDictionary(_ record: LumiGradeRecord) -> [String: Any] {
+        [
+            "record_id": record.id.uuidString,
+            "date": LumiLogic.dateKey(record.date),
+            "subject": record.subject,
+            "title": record.title,
+            "score": record.score,
+            "full_score": record.fullScore,
+            "percentage": record.percentage,
+            "note": record.note,
+        ]
+    }
+
+    func aiResolveGradeRecord(_ args: [String: Any]) -> (index: Int, record: LumiGradeRecord)? {
+        guard let raw = aiTrimmed(args["record_id"]), let id = UUID(uuidString: raw),
+              let list = state.gradeRecords,
+              let index = list.firstIndex(where: { $0.id == id }) else { return nil }
+        return (index, list[index])
+    }
+
+    private func aiListGradeRecords() -> String {
+        let rows = (state.gradeRecords ?? []).sorted { $0.date < $1.date }
+        let average = rows.isEmpty ? 0 : rows.map(\.percentage).reduce(0, +) / Double(rows.count)
+        return aiJSONResult(ok: true, message: "当前共有 \(rows.count) 条成绩记录。", payload: [
+            "records": rows.map(aiGradeRecordDictionary),
+            "count": rows.count,
+            "average_percentage": average,
+            "today": LumiLogic.dateKey(Date()),
+        ])
+    }
+
+    private func aiCreateGradeRecord(_ args: [String: Any]) -> String {
+        let subject = aiTrimmed(args["subject"]) ?? ""
+        guard !subject.isEmpty else { return aiJSONResult(ok: false, message: "缺少科目 subject。") }
+        guard subject.count <= 60 else { return aiJSONResult(ok: false, message: "科目最多 60 个字符。") }
+        guard let score = aiDoubleValue(args["score"]), score.isFinite else {
+            return aiJSONResult(ok: false, message: "缺少有效数字 score（得分）。")
+        }
+        let fullScore: Double
+        if let rawFull = args["full_score"], !(rawFull is NSNull) {
+            guard let parsedFull = aiDoubleValue(rawFull), parsedFull.isFinite else {
+                return aiJSONResult(ok: false, message: "full_score（满分）必须是数字。")
+            }
+            fullScore = parsedFull
+        } else {
+            fullScore = 100
+        }
+        guard fullScore > 0 else { return aiJSONResult(ok: false, message: "满分需要大于 0。") }
+        guard score >= 0, score <= fullScore else {
+            return aiJSONResult(ok: false, message: "得分需要在 0 到满分之间。")
+        }
+        let dateString = aiTrimmed(args["date"]) ?? LumiLogic.dateKey(Date())
+        guard !dateString.isEmpty, let date = aiParseDate(dateString, time: "00:00") else {
+            return aiJSONResult(ok: false, message: "日期格式不对，请使用 YYYY-MM-DD。")
+        }
+        let title = aiTrimmed(args["title"]) ?? ""
+        guard title.count <= 80 else { return aiJSONResult(ok: false, message: "考试或作业名称最多 80 个字符。") }
+        let note = aiTrimmed(args["note"]) ?? ""
+        guard note.count <= 500 else { return aiJSONResult(ok: false, message: "备注最多 500 个字符。") }
+        let record = LumiGradeRecord(date: date, subject: subject, title: title, score: score, fullScore: fullScore, note: note)
+        addGradeRecord(record)
+        showToast("已记下成绩：\(subject) \(aiGradeNumberText(score))/\(aiGradeNumberText(fullScore))。", symbol: "chart.line.uptrend.xyaxis")
+        return aiJSONResult(ok: true, message: "已新增一条成绩记录。", payload: ["grade_record": aiGradeRecordDictionary(record)])
+    }
+
+    private func aiUpdateGradeRecord(_ args: [String: Any]) -> String {
+        guard let match = aiResolveGradeRecord(args) else {
+            return aiJSONResult(ok: false, message: "没有找到这条成绩记录。请先调用 list_grade_records 取得准确的 record_id。")
+        }
+        var updated = match.record
+        var changed: [String] = []
+        if let raw = args["subject"] as? String {
+            let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !clean.isEmpty else { return aiJSONResult(ok: false, message: "科目不能为空。") }
+            guard clean.count <= 60 else { return aiJSONResult(ok: false, message: "科目最多 60 个字符。") }
+            if clean != updated.subject { updated.subject = clean; changed.append("科目") }
+        }
+        if let raw = args["title"] as? String {
+            let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard clean.count <= 80 else { return aiJSONResult(ok: false, message: "考试或作业名称最多 80 个字符。") }
+            if clean != updated.title { updated.title = clean; changed.append("名称") }
+        }
+        if args["score"] != nil, !(args["score"] is NSNull) {
+            guard let value = aiDoubleValue(args["score"]), value.isFinite else {
+                return aiJSONResult(ok: false, message: "score（得分）必须是数字。")
+            }
+            if value != updated.score { updated.score = value; changed.append("得分") }
+        }
+        if args["full_score"] != nil, !(args["full_score"] is NSNull) {
+            guard let value = aiDoubleValue(args["full_score"]), value.isFinite else {
+                return aiJSONResult(ok: false, message: "full_score（满分）必须是数字。")
+            }
+            if value != updated.fullScore { updated.fullScore = value; changed.append("满分") }
+        }
+        if let raw = args["date"] as? String {
+            let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !clean.isEmpty, let parsed = aiParseDate(clean, time: "00:00") else {
+                return aiJSONResult(ok: false, message: "日期格式不对，请使用 YYYY-MM-DD。")
+            }
+            if parsed != updated.date { updated.date = parsed; changed.append("日期") }
+        }
+        if let raw = args["note"] as? String {
+            let clean = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard clean.count <= 500 else { return aiJSONResult(ok: false, message: "备注最多 500 个字符。") }
+            if clean != updated.note { updated.note = clean; changed.append("备注") }
+        }
+        guard updated.fullScore > 0 else { return aiJSONResult(ok: false, message: "满分需要大于 0。") }
+        guard updated.score >= 0, updated.score <= updated.fullScore else {
+            return aiJSONResult(ok: false, message: "得分需要在 0 到满分之间。")
+        }
+        guard updated != match.record else { return aiJSONResult(ok: true, message: "这条成绩记录没有变化。") }
+        updateGradeRecord(updated)
+        showToast("成绩记录已更新。", symbol: "chart.line.uptrend.xyaxis")
+        return aiJSONResult(ok: true, message: "已更新成绩记录。", payload: [
+            "grade_record": aiGradeRecordDictionary(updated),
+            "changed": changed,
+        ])
+    }
+
+    private func aiDeleteGradeRecord(_ args: [String: Any]) -> String {
+        guard let match = aiResolveGradeRecord(args) else {
+            return aiJSONResult(ok: false, message: "没有找到这条成绩记录。请先调用 list_grade_records 取得准确的 record_id。")
+        }
+        deleteGradeRecord(match.record.id)
+        showToast("这条成绩记录已删除。", symbol: "chart.line.uptrend.xyaxis")
+        return aiJSONResult(ok: true, message: "已删除成绩记录。", payload: ["record_id": match.record.id.uuidString])
     }
 
     private func aiCalculateDays(_ args: [String: Any]) -> String {
@@ -898,7 +1090,7 @@ extension LumiStore {
         guard text.count <= 160 else {
             return aiJSONResult(ok: false, message: "今日纸条最多 160 个字符；请缩短后再试，不会悄悄截断。")
         }
-        state.stickyNote = text
+        setTodayDailyNotes(text)
         showToast(text.isEmpty ? "已清空今日纸条。" : "今日纸条已更新。", symbol: "note.text")
         return aiJSONResult(ok: true, message: text.isEmpty ? "已清空今日纸条。" : "今日纸条已更新。")
     }
