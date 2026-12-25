@@ -31,6 +31,8 @@
 - 睡眠/成绩页在原来 `.padding(20)` 之外再加 `LumiLayout.tabContentBottomClearance`（净底 152pt）；其它页底 padding 统一132pt。最后一张记录可以滚到玻璃条上方约一个完整 TabBar 高度，段落真正可滚动。
 - 版本 4.3/78；`verify-15.py` **420 checks / 0 errors**（en 1205 / zh-Hant 1205），新增每页明显 padding 的静态契约，并禁止 SettingsSheet 再出现 `.safeAreaInset(edge:.bottom, spacing:0)`。
 
+**构建（4.3）**：GitHub Actions run `51819015276`（commit `c5dc948`）在 macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 **4.3 / build 78**；未签名 IPA 4,147,063 bytes，SHA-256 `B261A08C47D915E25C7AE434147A433E4F0B32B038156A14C077156669929BA1`。
+
 ### 4.2（build 77）· 更清楚的 AI 发送前确认（可拒绝并继续用本机小光）+ 桌面小组件选日 + DeepSeek 余额
 
 - **AI 知情同意改为更清楚的「发送前确认」**：标题不再像一整页法律条款，改成清楚的小节——由你决定是否附带、**一定会发送**、**不会发送**、预览摘要。
