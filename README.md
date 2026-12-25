@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.5（build 80）
+> 版本：4.6（build 81）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,17 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.6（build 81）· 为每一块桌面组件单独选日子：新增「可编辑」AppIntent 组件
+
+- 4.4 的「换日子」能打开 App 内选日页，但旧的是 StaticConfiguration：**所有同名组件共用 App 内的同一个默认选择**，长按也没有「编辑小组件」。用户要的是「第一块显示第一个日子、第二块显示另一个」。
+- 新增两个**独立 kind** 的可编辑组件：`LumiCountdownWidgetEditable`（拾光 · 那一天（可编辑））和 `LumiDaysWidgetEditable`（拾光 · 日子清单（可编辑））。两者用仓库里保留的 `LumiCountdownConfiguration` / `LumiDaysConfiguration` 与既有 `AppIntentTimelineProvider`，由系统长按 →「编辑小组件」为每一块单实例保存日子、日期来源和样式；原来的 `LumiCountdownWidget` / `LumiDaysWidget` 静态 kind 保留，已放在桌面的组件不会变白。
+- 把 `LumiWidgets/LumiWidgetIntents.swift` 同时加入 App target（`project.yml`）。构建产物核对：现在 **App 与 Widget 扩展两个 bundle 都有 `Metadata.appintents/extract.actionsdata`**；主 App 的 metadata 里也能找到两个 Widget configuration 类型。之前（3.3）只有扩展有、且沿用旧 kind，企业签名下日志是 `No AppIntent in snapshot(for:with:)` → 空白；这次用全新 kind + 主 App 也编译 intents，避免旧 kind 的配置缓存与新 descriptor 冲突。
+- 设置里的「小组件」说明改成真话：旧的静态「那一天」「日子清单」仍只有 App 内共用默认；**要每块单独选，请在组件画廊添加名字带「可编辑」的组件，再长按 →「编辑小组件」**。轻点组件打开选日页的 `lumi://widget-pick` 路径不变。
+- 版本 4.6 / build 81；`verify-15.py` **452 checks / 0 errors**（en 1323 / zh-Hant 1323）。静态检查新增：静态三件套仍在、两个可编辑 kind 使用 AppIntentConfiguration、intent 文件加入 App target。
+- **尚需真机确认**：这台 Windows 没有 Xcode/设备；GitHub Actions 只能证明编译和打包通过。3.3 在同一「全能签」签名下 AppIntentConfiguration 曾空白，所以这次是一项修复尝试而不是已验证成功。若带「可编辑」的新组件仍空白，就是签名环境拦截 AppIntent，需要更换成能保留 AppIntents 的签名方式；不删旧静态版本可继续用原来的「换日子」。
+
+**构建（4.6）**：GitHub Actions run `51865865913`（commit `1d31009`）macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 4.6 / build 81；未签名 IPA 4,568,954 bytes，SHA-256 `94B524E3DC288C4187D417DB33AAC9763457F7159F0E3F7ED88763F0BFB1711E`。
 
 ### 4.5（build 80）· 拾光云账号、自选八类同步、清除云端副本与版本更新
 
