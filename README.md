@@ -35,7 +35,7 @@
 - **页面**：沿用 LumiTheme 卡片与字阶；Settings 新增「拾光云」与「版本与更新」入口；登录/注册/找回、同步中心、冲突选择、清除云端选择、更新页都有加载/错误/空态/成功态与 44pt 可点区域，新增字符串均已补 en / zh-Hant。
 - **验证**：`verify-15.py` **451 checks / 0 errors**（en 1320 / zh-Hant 1320 keys）。GitHub Actions 构建见下方；云端登录/同步/清除/更新的 iOS 真机或模拟器点击验收尚未完成。设计复查后，清除云端列表不再向用户显示内部 `revision` 术语，只显示「云端副本」。
 
-**构建（4.5）**：GitHub Actions run `51831787552`（commit `bf34d38`）在 macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 **4.5 / build 80**；未签名 IPA 4,517,287 bytes，SHA-256 `E60850E1D328F7A01FF9F95E34D0C67FE212711CF7FFADB42AED196245B9BB1C`。
+**构建（4.5）**：GitHub Actions run `51836188128`（commit `e35c211`，含设计复查修正）在 macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 **4.5 / build 80**；未签名 IPA 4,516,740 bytes，SHA-256 `BCEB45FB98890EB69A2F85861682DE6B1989907A3EE0BDADFE53B73D308D2601`。
 
 ### 4.4（build 79）· 桌面小组件选日：把入口做在眼前，并修复点按后可能不弹选日页
 
