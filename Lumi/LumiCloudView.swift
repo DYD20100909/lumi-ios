@@ -682,7 +682,7 @@ private struct LumiCloudClearView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(category.title)
                                 .font(LumiTheme.font(size: 14, weight: .semibold))
-                            Text(L10nFormat("云端副本 · revision %lld", revisions[category.rawValue] ?? 0))
+                            Text(L10n("云端副本"))
                                 .font(LumiTheme.font(size: 11))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                         }
