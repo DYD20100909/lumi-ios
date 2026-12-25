@@ -70,6 +70,10 @@ jobs:
           APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name 'Lumi.app' -print -quit)
           test -d "$APP"
           xcrun simctl install "$SIMULATOR_UDID" "$APP"
+          # iOS 18 always asks before an external custom-scheme open. The real
+          # widget tap does not use this path; for this simctl-only smoke test,
+          # pre-approve the scheme exactly as the EAS CLI simulator helper does.
+          xcrun simctl spawn "$SIMULATOR_UDID" defaults write com.apple.launchservices.schemeapproval "com.apple.CoreSimulator.CoreSimulatorBridge-->lumi" -string com.lumi.moments
           mkdir -p "$RUNNER_TEMP/smoke"
           xcrun simctl launch "$SIMULATOR_UDID" com.lumi.moments
           sleep 3
