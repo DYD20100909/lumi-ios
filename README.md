@@ -33,7 +33,9 @@
 - **清除云端数据**：同步中心 →「清除云端数据」→ 只列出云端 rev>0 的类别 → 可多选/全选 → 二次确认。按 If-Match 删除；同时把所选类别同步开关设为 false（防止下一次自动再上传），本机记录保留；meta revision→0、hash→nil，重新打开开关后会再次上传。
 - **版本与更新**：Settings →「版本与更新」读取 `https://lumi.dyd20100909.online/lumi/releases/ios/latest.json`；无缓存，按 `build > 80` 判断；404 `release_not_published` 视为暂无更新，不报错。有新版本时展示本地化更新说明、大小、日期；按钮「获取更新」只调用 UIApplication.open 打开 IPA 下载链接并说明未签名 IPA 不能由 App 自装，不写“已安装”。不做强制更新。
 - **页面**：沿用 LumiTheme 卡片与字阶；Settings 新增「拾光云」与「版本与更新」入口；登录/注册/找回、同步中心、冲突选择、清除云端选择、更新页都有加载/错误/空态/成功态与 44pt 可点区域，新增字符串均已补 en / zh-Hant。
-- **验证**：`verify-15.py` **452 checks / 0 errors**（en 1319 / zh-Hant 1319 keys）。**本轮尚未触发 GitHub Actions 构建，暂无 4.5 IPA/安装包；等主代理统一推送后补构建记录。**
+- **验证**：`verify-15.py` **452 checks / 0 errors**（en 1319 / zh-Hant 1319 keys）。GitHub Actions 构建见下方；云端登录/同步/清除/更新的 iOS 真机或模拟器点击验收尚未完成。
+
+**构建（4.5）**：GitHub Actions run `51831787552`（commit `bf34d38`）在 macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 **4.5 / build 80**；未签名 IPA 4,517,287 bytes，SHA-256 `E60850E1D328F7A01FF9F95E34D0C67FE212711CF7FFADB42AED196245B9BB1C`。
 
 ### 4.4（build 79）· 桌面小组件选日：把入口做在眼前，并修复点按后可能不弹选日页
 
