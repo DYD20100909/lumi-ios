@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.3（build 78）
+> 版本：4.4（build 79）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,19 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.4（build 79）· 桌面小组件选日：把入口做在眼前，并修复点按后可能不弹选日页
+
+- 用户反馈的截图里，长按「那一天」只有「编辑主屏幕 / 移除小组件」，没有「编辑小组件」。原因仍是当前签名环境只能用 `StaticConfiguration`；3.3 已在同一签名下真机确认把组件切回 `AppIntentConfiguration` 会变成空白骨架，所以不能靠切回 AppIntent 来换这个菜单。
+- **把「去 App 里选日」做成看得见、点得到的入口**：「那一天」小号/中号右上角显示「换日子」，「日子清单」小号/中号/大号右上角也显示「换日子」，用组件强调色。整块组件仍然绑定同一个 `widgetURL`；轻点右上角或任意空白处都会打开选日页。组件画廊说明也写明「轻点组件右上角『换日子』即可选择」。
+- **修复 4.2 点按入口可能不弹页**：冷启动的闪屏、锁屏密码封面、已弹出的设置 sheet 都会占用 SwiftUI 的 sheet 呈现；此前 `onOpenURL` 直接设置 `showWidgetPicker = true`，请求可能被系统丢掉。现在 `RootView` 用 `pendingWidgetPicker` 排队：等闪屏结束、解锁完成；如果设置 sheet 正开着，先关闭它，420ms 后再弹选日页。
+- 新增 `LumiShared/LumiDeepLink.swift`，App 与 Widget 共用同一个 URL 和 host 判断，避免以后改名时只改一边。
+- 选日指南新增醒目的说明：长按菜单里不会出现「编辑小组件」是当前静态小组件与签名的限制；直接轻点组件右上角「换日子」即可。并修正旧文案里把小组件选日写成「主卡日子」的歧义：这里选的是小组件默认显示的日子，不是 Today 主卡。
+- 版本 4.4 /79；`verify-15.py` **421 checks / 0 errors**（en 1206 / zh-Hant 1206 keys）；新增共享 URL、排队打开、两个组件 `widgetURL`、可见「换日子」入口和三语文案的静态契约。
+
+**构建（4.4）**：GitHub Actions run `51821293263`（commit `1ca5cb8`）在 macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 **4.4 / build 79**；未签名 IPA 4,153,250 bytes，SHA-256 `F5B8CAC2BFD83D17243486918C871D3E20A3392DF7D8629BFDA9CF48059AB078`。
+
+**模拟器深链冒烟**：额外 workflow run `51823102194`（iPhone 模拟器，iOS 18）通过：App 已启动时 `lumi://widget-pick` 打开「Widget days」选日页；`simctl terminate` 后再打开同链接也直接进入同一页，覆盖了冷启动闪屏路径。测试前按模拟器工具的标准做法预批准 `simctl openurl` 自定义 scheme（真实桌面点组件不经过这个系统确认），并剥离临时 checkout 里的设备平台 plist 字段后构建模拟器包。全新安装首次启动会另外弹系统通知权限框，这是系统弹窗，不属于选日页；选日页仍在其下方成功呈现。此测试验证的是链接 → 选日页路径，桌面小组件视觉本身仍需真机确认。
 
 ### 4.3（build 78）· 小工具页底部空白真正进入每个 ScrollView 内容
 
