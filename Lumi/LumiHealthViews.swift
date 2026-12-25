@@ -113,6 +113,7 @@ struct SleepTrackerView: View {
                 recordsCard
             }
             .padding(20)
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("睡眠记录")
@@ -657,6 +658,7 @@ struct GradeTrackerView: View {
                 recordsCard
             }
             .padding(20)
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("成绩记录")

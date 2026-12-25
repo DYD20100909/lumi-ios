@@ -176,11 +176,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.2</string>" in plist and "<string>77</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.2"' in project and 'CURRENT_PROJECT_VERSION: "77"' in project, "project.yml version/build is final")
-check("<string>4.2</string>" in widget_plist and "<string>77</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.3</string>" in plist and "<string>78</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.3"' in project and 'CURRENT_PROJECT_VERSION: "78"' in project, "project.yml version/build is final")
+check("<string>4.3</string>" in widget_plist and "<string>78</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.2" in all_swift, "about page displays final version")
+check("v4.3" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -323,7 +323,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.2" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.3" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -491,17 +491,19 @@ check(
     "static let tabContentBottomClearance: CGFloat = 132" in theme
     and ".padding(.bottom, LumiLayout.tabContentBottomClearance)" in today_source
     and (APP / "PlanViews.swift").read_text(encoding="utf-8").count(".padding(.bottom, LumiLayout.tabContentBottomClearance)") == 2
-    and "padding(.bottom, asTab ? LumiLayout.tabContentBottomClearance : 34)" in photo_source
+    and "padding(.bottom, LumiLayout.tabContentBottomClearance)" in photo_source
     and "padding(.bottom, LumiLayout.tabContentBottomClearance)" in (APP / "FocusView.swift").read_text(encoding="utf-8")
     and "for candidate in eligible where requests.count < eventBudget" in store,
     "all root tab scroll views share the 132pt bottom clearance token to clear the overlaying glass bar",
 )
 check(
-    ".safeAreaInset(edge: .bottom, spacing: 0)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
-    and "Color.clear.frame(height: LumiLayout.tabContentBottomClearance).allowsHitTesting(false)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
-    and "every pushed Tools page (Sleep, Grades," in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
-    and ".padding(.bottom, 130)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8"),
-    "tools pages inherit the same 132pt glass-bar runway, fixing Sleep/Grades/Milestones without touching Event Library's own runway",
+    (APP / "SettingsSheet.swift").read_text(encoding="utf-8").count(".padding(.bottom, LumiLayout.tabContentBottomClearance)") == 5
+    and (APP / "LumiHealthViews.swift").read_text(encoding="utf-8").count(".padding(.bottom, LumiLayout.tabContentBottomClearance)") == 2
+    and ".padding(.bottom, LumiLayout.tabContentBottomClearance)" in (APP / "TodoView.swift").read_text(encoding="utf-8")
+    and "padding(.bottom, LumiLayout.tabContentBottomClearance)" in photo_source
+    and "Each pushed Tools page owns its bottom runway inside its ScrollView." in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
+    and ".safeAreaInset(edge: .bottom, spacing: 0)" not in (APP / "SettingsSheet.swift").read_text(encoding="utf-8"),
+    "4.3 every pushed Tools page owns explicit 132pt bottom padding inside its ScrollView (safeAreaInset on NavigationStack was unreliable)",
 )
 
 check(".supportedFamilies([.systemSmall, .systemMedium, .systemLarge])" in widgets and "smallContent" in widgets and "private var visibleCount: Int { family == .systemLarge ? 5 : (family == .systemMedium ? 3 : 1) }" in widgets and "widgetBackdrop(backdropColor)" in widgets, "the anniversary + countdown list widget now has a compact 2x2 small layout with the first day as a hero")

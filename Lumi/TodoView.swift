@@ -256,7 +256,7 @@ struct TodoListView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
-            .padding(.bottom, 40)
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(LumiTheme.background.ignoresSafeArea())

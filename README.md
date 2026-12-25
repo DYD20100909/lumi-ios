@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.2（build 77）
+> 版本：4.3（build 78）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,13 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.3（build 78）· 小工具页底部空白真正进入每个 ScrollView 内容
+
+- 4.1/4.2 把 `ToolsTabView` 的 `.safeAreaInset` 从 84 提到 132，但用户 4.2 截图里「睡眠记录」最后一张卡仍被悬浮 TabBar 挡住：证明包在 `NavigationStack` 外层的 safeAreaInset 没有可靠传给 `NavigationLink` push 出来的页面。
+- **4.3 把 132pt 直接放进每个 Tool 子页自己的 ScrollView 内容底部**：睡眠记录、成绩记录、待办、日期计算器、里程碑、倒数日相册、事件库、照片时间轴（非 tab 的 Tools 入口）全部补齐；Tools 首页也显式加。移除无效的 NavigationStack 外层 safeAreaInset，避免“有时有效”造成双倍留白。
+- 睡眠/成绩页在原来 `.padding(20)` 之外再加 `LumiLayout.tabContentBottomClearance`（净底 152pt）；其它页底 padding 统一132pt。最后一张记录可以滚到玻璃条上方约一个完整 TabBar 高度，段落真正可滚动。
+- 版本 4.3/78；`verify-15.py` **420 checks / 0 errors**（en 1205 / zh-Hant 1205），新增每页明显 padding 的静态契约，并禁止 SettingsSheet 再出现 `.safeAreaInset(edge:.bottom, spacing:0)`。
 
 ### 4.2（build 77）· 更清楚的 AI 发送前确认（可拒绝并继续用本机小光）+ 桌面小组件选日 + DeepSeek 余额
 

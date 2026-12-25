@@ -738,7 +738,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v4.2 · 为 iOS 18 打造")
+            Text("v4.3 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -825,6 +825,7 @@ struct DateCalculatorView: View {
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
             .padding(20)
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("日期计算器")
@@ -913,6 +914,7 @@ struct MilestonesView: View {
                     .padding(.top, 4)
             }
             .padding(20)
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("里程碑")
@@ -999,6 +1001,7 @@ struct AlbumGalleryView: View {
                 }
             }
             .padding(20)
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("倒数日相册")
@@ -1120,10 +1123,9 @@ struct EventLibraryView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
-            // The glass tab bar floats above the scroll view. Give the last
-            // template a deliberate runway so it can be pulled clear of the
-            // bar and there is visible breathing room at the end of the list.
-            .padding(.bottom, 130)
+            // This page has its own centered VStack, so the shared 132pt
+            // runway lives directly inside its ScrollView content.
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("事件库")
@@ -1231,7 +1233,7 @@ struct ToolsListView: View {
                 }.buttonStyle(LumiPressStyle(scale: 0.985))
             }
             .padding(20)
-                .padding(.bottom, 20)
+            .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .lumiScrollMemory(scrollKey)
         .background(LumiTheme.background.ignoresSafeArea())
@@ -1268,13 +1270,9 @@ struct ToolsTabView: View {
                 .navigationTitle("小工具")
                 .navigationBarTitleDisplayMode(.inline)
         }
-        // The glass tab bar floats over content; reserve the same 132pt runway
-        // as the five root tabs so every pushed Tools page (Sleep, Grades,
-        // Milestones, Album, Event Library...) can scroll its last row clear
-        // of the bar and still have comfortable breathing room below it.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: LumiLayout.tabContentBottomClearance).allowsHitTesting(false)
-        }
+        // Each pushed Tools page owns its bottom runway inside its ScrollView.
+        // A safeAreaInset on this NavigationStack did not reliably propagate
+        // into NavigationLink destinations (Sleep/Grades stayed behind the bar).
     }
 }
 
