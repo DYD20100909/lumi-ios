@@ -30,6 +30,8 @@
 - 新增 `LumiLayout.tabContentBottomClearance = 132`；Today、倒数日、纪念日、时间轴、专注、**整个 Tools NavigationStack** 全部共用同一底部留白。`ToolsTabView.safeAreaInset` 从 84pt 提升到 132pt，因此睡眠记录、成绩记录、里程碑、相册、事件库等所有子页面一起修复。
 - 这是底部缓冲区调整，不改变任何数据、倒计时或纪念日逻辑；iOS 的 `verify-15.py` 413 checks / 0 errors，新增针对共用 token 与 Tools 子页面继承的静态断言。
 
+**验证（4.1）**：`verify-15.py` **413 checks / 0 errors**（en 1172 / zh-Hant 1172 keys）；GitHub Actions run `51804721453`（commit `e795411`）在 macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 **4.1 / build 76**；未签名 IPA 4,114,701 bytes，SHA-256 `5FBC9682B6DAFDB02800CCA616DF73D9BA223E1E924ABC3B02A3D139CA8B1488`。
+
 ### 4.0（build 75）· 倒数日到了，自动变成纪念日
 
 - 一次性倒数日到日期/时间后自动把 `kind` 改成 `.anniversary`，原日期、时间、备注、照片、提醒与当天记录全部保留；马上以「已经 N 天 / 第 N 周年」继续显示，并出现在纪念日页。
