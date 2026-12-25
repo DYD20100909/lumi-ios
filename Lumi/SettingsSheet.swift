@@ -738,7 +738,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v4.0 · 为 iOS 18 打造")
+            Text("v4.1 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -1268,11 +1268,12 @@ struct ToolsTabView: View {
                 .navigationTitle("小工具")
                 .navigationBarTitleDisplayMode(.inline)
         }
-        // The glass tab bar floats over content; reserve its height so every
-        // tools page (Event Library, Milestones, Album...) can scroll its last
-        // row above the bar.
+        // The glass tab bar floats over content; reserve the same 132pt runway
+        // as the five root tabs so every pushed Tools page (Sleep, Grades,
+        // Milestones, Album, Event Library...) can scroll its last row clear
+        // of the bar and still have comfortable breathing room below it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: 84).allowsHitTesting(false)
+            Color.clear.frame(height: LumiLayout.tabContentBottomClearance).allowsHitTesting(false)
         }
     }
 }

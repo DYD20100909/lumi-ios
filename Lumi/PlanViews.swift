@@ -162,7 +162,7 @@ struct CountdownsView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 4)
-            .padding(.bottom, 118)
+        .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .lumiScrollMemory("days.countdowns")
         .lumiScrollClock()
@@ -281,7 +281,7 @@ struct AnniversariesView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 4)
-            .padding(.bottom, 118)
+        .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
         .lumiScrollMemory("days.anniversaries")
         .lumiScrollClock()

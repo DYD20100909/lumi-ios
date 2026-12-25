@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.0（build 75）
+> 版本：4.1（build 76）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,12 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.1（build 76）· 小工具页面底部缓冲修复，底部留白统一 132pt
+
+- 反馈截图里的「睡眠记录」属于小工具导航栈：此前 `ToolsTabView` 只预留 84pt，而悬浮玻璃 TabBar + 底部安全区约需 126pt，导致最后一张记录/卡片被压在导航下面。
+- 新增 `LumiLayout.tabContentBottomClearance = 132`；Today、倒数日、纪念日、时间轴、专注、**整个 Tools NavigationStack** 全部共用同一底部留白。`ToolsTabView.safeAreaInset` 从 84pt 提升到 132pt，因此睡眠记录、成绩记录、里程碑、相册、事件库等所有子页面一起修复。
+- 这是底部缓冲区调整，不改变任何数据、倒计时或纪念日逻辑；iOS 的 `verify-15.py` 413 checks / 0 errors，新增针对共用 token 与 Tools 子页面继承的静态断言。
 
 ### 4.0（build 75）· 倒数日到了，自动变成纪念日
 

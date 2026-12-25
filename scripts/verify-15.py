@@ -167,11 +167,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.0</string>" in plist and "<string>75</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.0"' in project and 'CURRENT_PROJECT_VERSION: "75"' in project, "project.yml version/build is final")
-check("<string>4.0</string>" in widget_plist and "<string>75</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.1</string>" in plist and "<string>76</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.1"' in project and 'CURRENT_PROJECT_VERSION: "76"' in project, "project.yml version/build is final")
+check("<string>4.1</string>" in widget_plist and "<string>76</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.0" in all_swift, "about page displays final version")
+check("v4.1" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -314,7 +314,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.0" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.1" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -447,8 +447,22 @@ check("@Environment(\\.accessibilityReduceMotion) private var reduceMotion" in t
 check("withAnimation(reduceMotion ? nil : LumiMotion.quick) { shift += 1 }" in today_source and "guard !reduceMotion else { return }" in focus, "editorial rotation and focus celebration respect Reduce Motion")
 check("VStack {\n                Spacer()\n                FloatingTabBar(namespace: tabNamespace)" in root_source and ".ignoresSafeArea(edges: .bottom)" in root_source and ".background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))" in root_source and ".padding(.horizontal, 18)" in root_source and ".shadow(color: .black.opacity(0.15), radius: 20, x: 0, y: 9)" not in root_source, "original floating frosted-glass capsule is restored while page content flows underneath its transparent surround")
 check("Carry a little ambient colour through the home-indicator" in theme and "center: .bottom, startRadius: 24, endRadius: 300" in theme, "bottom safe area continues the page ambient gradient instead of a flat black band")
-check(".padding(.bottom, 118)" in today_source and ".padding(.bottom, 118)" in (APP / "PlanViews.swift").read_text(encoding="utf-8") and "padding(.bottom, asTab ? 118 : 34)" in photo_source and "for candidate in eligible where requests.count < eventBudget" in store, "main tab scroll views keep enough bottom content padding to clear the overlaying glass bar")
-check(".safeAreaInset(edge: .bottom, spacing: 0)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and "Color.clear.frame(height: 84).allowsHitTesting(false)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and "Give the last" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8") and ".padding(.bottom, 130)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8"), "tools pages reserve the glass bar height and Event Library has a 130pt bottom runway so its last row and scrollbar scroll fully clear")
+check(
+    "static let tabContentBottomClearance: CGFloat = 132" in theme
+    and ".padding(.bottom, LumiLayout.tabContentBottomClearance)" in today_source
+    and (APP / "PlanViews.swift").read_text(encoding="utf-8").count(".padding(.bottom, LumiLayout.tabContentBottomClearance)") == 2
+    and "padding(.bottom, asTab ? LumiLayout.tabContentBottomClearance : 34)" in photo_source
+    and "padding(.bottom, LumiLayout.tabContentBottomClearance)" in (APP / "FocusView.swift").read_text(encoding="utf-8")
+    and "for candidate in eligible where requests.count < eventBudget" in store,
+    "all root tab scroll views share the 132pt bottom clearance token to clear the overlaying glass bar",
+)
+check(
+    ".safeAreaInset(edge: .bottom, spacing: 0)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
+    and "Color.clear.frame(height: LumiLayout.tabContentBottomClearance).allowsHitTesting(false)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
+    and "every pushed Tools page (Sleep, Grades," in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
+    and ".padding(.bottom, 130)" in (APP / "SettingsSheet.swift").read_text(encoding="utf-8"),
+    "tools pages inherit the same 132pt glass-bar runway, fixing Sleep/Grades/Milestones without touching Event Library's own runway",
+)
 
 check(".supportedFamilies([.systemSmall, .systemMedium, .systemLarge])" in widgets and "smallContent" in widgets and "private var visibleCount: Int { family == .systemLarge ? 5 : (family == .systemMedium ? 3 : 1) }" in widgets and "widgetBackdrop(backdropColor)" in widgets, "the anniversary + countdown list widget now has a compact 2x2 small layout with the first day as a hero")
 

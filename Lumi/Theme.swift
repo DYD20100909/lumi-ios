@@ -19,6 +19,16 @@ enum LumiMotion {
     static let numericFast = Animation.smooth(duration: 0.2)
 }
 
+// MARK: - Layout tokens
+
+enum LumiLayout {
+    /// The floating glass tab bar is an overlay, so every root tab and every
+    /// page pushed inside the Tools navigation stack must reserve the same
+    /// bottom runway. 132pt covers the bar (~90pt) + bottom safe area (34pt)
+    /// + a small breathing gap, leaving the last card fully readable above it.
+    static let tabContentBottomClearance: CGFloat = 132
+}
+
 // MARK: - Palette
 
 enum LumiTheme {
