@@ -5,6 +5,7 @@ import UIKit
 struct RootView: View {
     @EnvironmentObject private var store: LumiStore
     @EnvironmentObject private var scrollMemory: LumiScrollMemory
+    @EnvironmentObject private var cloud: LumiCloudManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var hostColorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -125,6 +126,12 @@ struct RootView: View {
             if visitedTabs.contains(next) { return }
             visitedTabs.insert(next)
         }
+        .onChange(of: store.state) { _, _ in
+            cloud.localDidChange()
+        }
+        .onChange(of: store.aiMessages) { _, _ in
+            cloud.localDidChange()
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .inactive:
@@ -149,6 +156,7 @@ struct RootView: View {
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
                 .environmentObject(store)
+                .environmentObject(cloud)
                 .environment(\.colorScheme, resolvedSheetScheme)
                 .preferredColorScheme(resolvedSheetScheme)
         }
@@ -184,11 +192,13 @@ struct RootView: View {
             store.tick()
             store.rebaseEventDatesForTimeZoneChange()
             store.refreshWidgets()
+            cloud.foregrounded()
         }
         .onOpenURL { url in
             handleWidgetPickerLink(url)
         }
         .task {
+            cloud.start(with: store)
             try? await Task.sleep(nanoseconds: 280_000_000)
             withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.28)) {
                 showSplash = false

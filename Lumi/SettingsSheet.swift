@@ -9,6 +9,7 @@ private struct PendingStateImport: Identifiable {
 
 struct SettingsSheet: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var cloud: LumiCloudManager
     @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
     @State private var exportShare: ExportShareItem?
@@ -19,7 +20,7 @@ struct SettingsSheet: View {
     @State private var pendingImport: PendingStateImport?
 
     private enum Section: Int, CaseIterable {
-        case appearance, language, feedback, privacy, widgets, data, calendar, online, about
+        case appearance, language, cloud, feedback, privacy, widgets, data, calendar, online, about
     }
 
     var body: some View {
@@ -185,6 +186,7 @@ struct SettingsSheet: View {
         switch section {
         case .appearance: appearanceCard
         case .language: languageCard
+        case .cloud: cloudCard
         case .feedback: feedbackCard
         case .privacy: privacyCard
         case .widgets: widgetsCard
@@ -731,6 +733,60 @@ struct SettingsSheet: View {
         .lumiCard(corner: 24, padding: 16)
     }
 
+    private var cloudCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("拾光云", symbol: "icloud.fill")
+            NavigationLink {
+                LumiCloudView()
+                    .environmentObject(store)
+                    .environmentObject(cloud)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "cloud.fill")
+                        .font(LumiTheme.font(size: 18, weight: .semibold))
+                        .foregroundStyle(LumiTheme.accentForeground)
+                        .frame(width: 40, height: 40)
+                        .background(
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(LumiTheme.accent.opacity(0.12))
+                        )
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(cloud.isSignedIn ? L10n("拾光云已登录") : L10n("登录拾光云"))
+                            .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
+                        Text(cloud.isSignedIn
+                             ? (cloud.currentUser?.email ?? "")
+                             : L10n("邮箱验证码登录 · 自选八类内容同步"))
+                            .font(LumiTheme.font(size: 11.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    Spacer(minLength: 4)
+                    if !cloud.conflicts.isEmpty {
+                        Text(L10nFormat("%lld 项待确认", cloud.conflicts.count))
+                            .font(LumiTheme.font(size: 10.5, weight: .bold))
+                            .foregroundStyle(.orange)
+                    } else if cloud.isSignedIn {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(LumiTheme.accentForeground)
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(LumiTheme.font(size: 11, weight: .bold))
+                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                }
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("拾光云")
+            Text("可选。不登录也可以继续使用，记录只留在这台设备。")
+                .font(LumiTheme.font(size: 11.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .lumiCard(corner: 24, padding: 16)
+    }
+
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
@@ -738,7 +794,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v4.4 · 为 iOS 18 打造")
+            Text("v4.5 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
@@ -748,6 +804,39 @@ struct SettingsSheet: View {
                 .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
+            NavigationLink {
+                LumiUpdateView()
+                    .environmentObject(cloud)
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(LumiTheme.font(size: 14, weight: .semibold))
+                        .foregroundStyle(LumiTheme.accentForeground)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("版本与更新")
+                            .font(LumiTheme.font(size: 14, weight: .semibold))
+                        Text("检查新版本并查看更新说明")
+                            .font(LumiTheme.font(size: 10.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    Spacer()
+                    if let update = cloud.updateInfo, update.build > cloud.updateBuildNumber {
+                        Text("有新版本")
+                            .font(LumiTheme.font(size: 10.5, weight: .bold))
+                            .foregroundStyle(LumiTheme.accentForeground)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(LumiTheme.accent.opacity(0.12)))
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(LumiTheme.font(size: 11, weight: .bold))
+                        .foregroundStyle(LumiTheme.tertiaryLabel)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("版本与更新")
             Divider().overlay(LumiTheme.stroke)
             HStack {
                 Label("设计与开发", systemImage: "heart.fill")

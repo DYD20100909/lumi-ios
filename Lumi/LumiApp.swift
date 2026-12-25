@@ -4,6 +4,7 @@ import SwiftUI
 struct LumiApp: App {
     @StateObject private var store = LumiStore()
     @StateObject private var scrollMemory = LumiScrollMemory()
+    @StateObject private var cloud = LumiCloudManager()
 
     var body: some Scene {
         WindowGroup {
@@ -11,6 +12,7 @@ struct LumiApp: App {
                 .environmentObject(store)
                 .environmentObject(scrollMemory)
                 .environmentObject(store.clock)
+                .environmentObject(cloud)
         }
     }
 }

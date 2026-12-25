@@ -191,11 +191,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.4</string>" in plist and "<string>79</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.4"' in project and 'CURRENT_PROJECT_VERSION: "79"' in project, "project.yml version/build is final")
-check("<string>4.4</string>" in widget_plist and "<string>79</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.5</string>" in plist and "<string>80</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.5"' in project and 'CURRENT_PROJECT_VERSION: "80"' in project, "project.yml version/build is final")
+check("<string>4.5</string>" in widget_plist and "<string>80</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.4" in all_swift, "about page displays final version")
+check("v4.5" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -338,7 +338,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.4" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.5" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -545,6 +545,107 @@ check(
     and "let promotedCountdowns = LumiLogic.promotePassedCountdowns(in: &promotionCandidate, at: current)" in store
     and "if daysSegment == .countdowns { daysSegment = .anniversaries }" in store,
     "old/imported state and the live clock both promote expired countdowns; the Days segment follows them",
+)
+
+# --- 4.5: Lumi Cloud account, eight-category sync and in-app updates --------
+cloud_service = (APP / "LumiCloudService.swift").read_text(encoding="utf-8")
+cloud_codec = (APP / "LumiCloudCodec.swift").read_text(encoding="utf-8")
+cloud_view = (APP / "LumiCloudView.swift").read_text(encoding="utf-8")
+health_models = (APP / "LumiHealthModels.swift").read_text(encoding="utf-8")
+check(
+    "https://lumi.dyd20100909.online" in cloud_service
+    and '"/auth/code"' in cloud_service and '"/auth/register"' in cloud_service
+    and '"/auth/login"' in cloud_service and '"/auth/refresh"' in cloud_service
+    and '"/auth/logout"' in cloud_service and '"/auth/password/reset"' in cloud_service
+    and '"/sync/settings"' in cloud_service and '"/sync/manifest"' in cloud_service
+    and '"/sync/" + category.rawValue' in cloud_service,
+    "4.5 cloud client targets the shipped HTTPS service and the real auth/sync endpoints",
+)
+check(
+    "enum LumiCloudCategory: String, CaseIterable, Identifiable" in cloud_codec
+    and all('case ' + name in cloud_codec for name in ["days", "sleep", "grades", "todos", "notes", "focus", "preferences", "ai_chats"])
+    and "enum LumiCloudCodec" in cloud_codec
+    and "JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes])" in cloud_codec
+    and "SHA256.hash(data: data)" in cloud_codec,
+    "4.5 the eight canonical categories, sorted JSON and SHA-256 baseline hashes match the shared wire format",
+)
+check(
+    "var syncID: String? = nil" in models
+    and models.count("var syncID: String? = nil") == 4
+    and "var syncID: String? = nil" in health_models
+    and health_models.count("var syncID: String? = nil") == 3,
+    "4.5 optional syncID fields are added to legacy-codable models without breaking old data",
+)
+check(
+    "static func wireID" in cloud_codec and "syncID ?? id.uuidString" in cloud_codec
+    and "if let uuid = UUID(uuidString: wire) { return (uuid, nil) }" in cloud_codec
+    and "return (UUID(), wire)" in cloud_codec,
+    "4.5 UUID-origin records keep their id while Windows/Android string ids round-trip via syncID",
+)
+check(
+    "photoFileName: existingEntry?.photoFileName" in cloud_codec
+    and "photoAssetID: existingEntry?.photoAssetID" in cloud_codec
+    and "for entry in local where (entry.photoFileName != nil || entry.photoAssetID != nil)" in cloud_codec
+    and "Photos are never uploaded." in cloud_codec,
+    "4.5 days pull retains local photo references and photo-only diary entries; no photo bytes cross the wire",
+)
+check(
+    "LumiCloudKeychain" in cloud_service
+    and "kSecAttrAccessibleWhenUnlockedThisDeviceOnly" in cloud_service
+    and "LumiCloudKeychain.save(next)" in cloud_service
+    and "LumiCloudKeychain.load()" in cloud_service
+    and "private static let profilesKey = \"LumiCloudProfilesV1\"" in cloud_service,
+    "4.5 rotating access/refresh tokens live in Keychain; only non-secret revision/hash profiles use UserDefaults",
+)
+check(
+    "catch let error as LumiCloudRequestError where error.status == 401" in cloud_service
+    and "error.status == 409, error.code == \"revision_conflict\"" in cloud_service
+    and "server[" in cloud_service and "error.status == 404 && error.code == \"not_found\"" in cloud_service,
+    "4.5 401 triggers a single refresh/retry, 404 means no cloud copy, and 409 uses the server document for a user choice",
+)
+check(
+    "if remoteRev == knownRev" in cloud_service and "if remoteRev > knownRev" in cloud_service
+    and "let isFirst = knownHash == nil" in cloud_service
+    and "conflicts = foundConflicts" in cloud_service
+    and "resolveConflict" in cloud_service and "useCloud: Bool" in cloud_service,
+    "4.5 sync compares revision and hash per category and stops on local+cloud changes instead of overwriting",
+)
+check(
+    "func clearCloudData(_ categories: Set<LumiCloudCategory>)" in cloud_service
+    and "json: [\"baseRevision\": latest.revision, \"enabled\": changes]" in cloud_service
+    and "method: \"DELETE\", ifMatch: String(revision)" in cloud_service
+    and "profile.categories[category.rawValue] = LumiCloudCategoryMeta(revision: 0, updatedAt: nil, bytes: 0, hash: nil)" in cloud_service
+    and "struct LumiCloudClearView" in cloud_view
+    and "只删云端，不动这台设备。" in cloud_view,
+    "4.5 clear-cloud flow disables the chosen categories, deletes with If-Match, clears meta but keeps local data",
+)
+check(
+    "func start(with store: LumiStore)" in cloud_service and "NWPathMonitor" in cloud_service
+    and ".onChange(of: store.state)" in root and "cloud.localDidChange()" in root
+    and "cloud.start(with: store)" in root and "cloud.foregrounded()" in root
+    and "func localDidChange()" in cloud_service,
+    "4.5 startup, state changes, foreground and network recovery all feed the debounced sync engine",
+)
+check(
+    "struct LumiUpdateView" in cloud_view
+    and "cloud.checkForUpdates()" in cloud_view
+    and "UIApplication.shared.open(url)" in cloud_view
+    and "/lumi/releases/ios/latest.json" in cloud_service
+    and "where error.status == 404" in cloud_service
+    and "updateBuildNumber: Int { 80 }" in cloud_service
+    and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 80 and only opens the download URL",
+)
+check(
+    "LumiCloudView()" in settings_source and "cloudCard" in settings_source
+    and "LumiUpdateView()" in settings_source and 'Text("版本与更新")' in settings_source
+    and "var cloud: LumiCloudManager" in root and "environmentObject(cloud)" in root
+    and "LumiCloudManager()" in (APP / "LumiApp.swift").read_text(encoding="utf-8"),
+    "4.5 Settings has both 拾光云 and 版本与更新 navigation entries with the manager injected",
+)
+check(
+    "accessToken" not in models and "refreshToken" not in models,
+    "4.5 cloud tokens are not part of AppState/models",
 )
 
 print()

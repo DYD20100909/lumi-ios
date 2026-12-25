@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.4（build 79）
+> 版本：4.5（build 80）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,17 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.5（build 80）· 拾光云账号、自选八类同步、清除云端副本与版本更新
+
+- **账号**：接入 `https://lumi.dyd20100909.online`（独立拾光云服务）。Settings →「拾光云」支持邮箱+密码+6 位邮箱验证码注册/登录、60 秒重发冷却、忘记密码验证码重置、退出登录；不要求用户名。access/refresh token 只存 Keychain（`WhenUnlockedThisDeviceOnly`），不在 UserDefaults、AppState 或备份里；access 1h、refresh 30d，自动刷新且旋转；401 会刷新后重试一次，网络/业务错误按 `error.code` 显示短句，不展示 JSON。
+- **8 个可选类别**：日子与日记文字、睡眠记录、成绩记录、待办、每日小记、专注统计、偏好设置（白名单）、AI 聊天文字。账号级开关走 `/sync/settings`，`/sync/preferences` 只是数据类别；关掉不删已有云端副本。`/sync/manifest` 的 revision + 每类 SHA-256 baseline 驱动：只有本机改→上传；只有云改→拉取；两边都改→停在冲突页由用户选「使用云端」/「使用本机」；首次无 baseline 两边都有数据也必须选，绝不静默覆盖。state 保存、AI 消息变化、前台、网络恢复都会触发 debounce 同步。
+- **跨端格式**：`LumiCloudCodec` 使用与 Windows/Android `cloud-model.js` 相同的字节字段。旧模型加 optional `syncID`（DayEvent/DiaryEntry/LumiTodo/LumiDailyNote/LumiSleepRecord/LumiGradeRecord/AIMessage），导出 `syncID ?? uuidString`；拉取按 syncID 或 UUID 找本地记录，非 UUID 字符串 ID 生成随机 UUID 并保存 syncID。旧 state.json、旧备份与 Codable 兼容。
+- **照片保护**：`days` 只导出有文字的日记；不导出 `photoFileName`/`photoAssetID`/内嵌图片；拉取时同一 event.id + entry.id 的本地照片引用保留，且仅本机有照片的日记条目也保留。API Key、锁屏密码、Face ID、系统相册/照片备注、设备设置、运行中计时和联网缓存永不出现在 wire 数据中。
+- **清除云端数据**：同步中心 →「清除云端数据」→ 只列出云端 rev>0 的类别 → 可多选/全选 → 二次确认。按 If-Match 删除；同时把所选类别同步开关设为 false（防止下一次自动再上传），本机记录保留；meta revision→0、hash→nil，重新打开开关后会再次上传。
+- **版本与更新**：Settings →「版本与更新」读取 `https://lumi.dyd20100909.online/lumi/releases/ios/latest.json`；无缓存，按 `build > 80` 判断；404 `release_not_published` 视为暂无更新，不报错。有新版本时展示本地化更新说明、大小、日期；按钮「获取更新」只调用 UIApplication.open 打开 IPA 下载链接并说明未签名 IPA 不能由 App 自装，不写“已安装”。不做强制更新。
+- **页面**：沿用 LumiTheme 卡片与字阶；Settings 新增「拾光云」与「版本与更新」入口；登录/注册/找回、同步中心、冲突选择、清除云端选择、更新页都有加载/错误/空态/成功态与 44pt 可点区域，新增字符串均已补 en / zh-Hant。
+- **验证**：`verify-15.py` **452 checks / 0 errors**（en 1319 / zh-Hant 1319 keys）。**本轮尚未触发 GitHub Actions 构建，暂无 4.5 IPA/安装包；等主代理统一推送后补构建记录。**
 
 ### 4.4（build 79）· 桌面小组件选日：把入口做在眼前，并修复点按后可能不弹选日页
 

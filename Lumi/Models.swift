@@ -11,6 +11,10 @@ struct DiaryEntry: Identifiable, Codable, Equatable {
     var date: Date = Date()
     var photoFileName: String? = nil
     var photoAssetID: String? = nil
+    /// Stable cross-platform cloud identifier. The local UUID remains the
+    /// SwiftUI identity; this lets a Windows / Android string id survive a
+    /// round trip without turning old saves or backups invalid.
+    var syncID: String? = nil
 }
 
 /// A private note that lives only inside Lumi. It is keyed by the system
@@ -33,6 +37,7 @@ struct LumiTodo: Identifiable, Codable, Equatable {
     var completedAt: Date? = nil
     /// 0 = ordinary, 1 = important. Kept as an Int so future data can evolve.
     var priority: Int = 0
+    var syncID: String? = nil
 }
 
 /// The wall-clock calendar fields of a day. Storing these beside the absolute
@@ -351,6 +356,7 @@ struct AIMessage: Identifiable, Codable, Equatable {
     /// Optional for backward compatibility with chat history saved before
     /// 1.5.21. `nil` means the source was not recorded (legacy DeepSeek chat).
     var engine: LumiAIEngine? = nil
+    var syncID: String? = nil
 }
 
 /// A human-readable description of one data-changing tool call. 小光 never
@@ -538,6 +544,10 @@ struct DayEvent: Identifiable, Codable, Equatable {
     /// Wall-clock stamp for time-zone stable calendar dates. Optional for
     /// backward-compatible decoding of 1.5.20 and earlier saves.
     var dateStamp: LumiDateStamp? = nil
+    /// Fields shared with the cross-platform cloud wire format. Optional so
+    /// every existing state.json / backup keeps decoding unchanged.
+    var syncID: String? = nil
+    var remind: Bool? = nil
 
     var primaryColor: Color {
         if let hex = customColorHex, let custom = Color(hex: hex) { return custom }

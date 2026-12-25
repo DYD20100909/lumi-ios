@@ -1124,7 +1124,7 @@ final class LumiStore: ObservableObject {
         return sections.joined(separator: "\n")
     }
 
-    private func persistAIHistory() {
+    func persistAIHistory() {
         if let data = try? JSONEncoder().encode(Array(aiMessages.suffix(60))) {
             UserDefaults.standard.set(data, forKey: "LumiAIHistoryV1")
         }

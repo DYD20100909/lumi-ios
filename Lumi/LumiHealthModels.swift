@@ -8,6 +8,7 @@ struct LumiDailyNote: Identifiable, Codable, Equatable {
     var dayKey: String
     var text: String
     var createdAt: Date = Date()
+    var syncID: String? = nil
 }
 
 struct LumiSleepRecord: Identifiable, Codable, Equatable {
@@ -24,6 +25,7 @@ struct LumiSleepRecord: Identifiable, Codable, Equatable {
     var awakeMinutes: Int? = nil
     var wakeCount: Int? = nil
     var awakePeriods: String? = nil
+    var syncID: String? = nil
 
     var durationMinutes: Int {
         max(0, Int(wakeTime.timeIntervalSince(bedtime) / 60.0))
@@ -75,6 +77,7 @@ struct LumiGradeRecord: Identifiable, Codable, Equatable {
     var score: Double = 0
     var fullScore: Double = 100
     var note: String = ""
+    var syncID: String? = nil
 
     var percentage: Double {
         guard fullScore > 0 else { return 0 }
