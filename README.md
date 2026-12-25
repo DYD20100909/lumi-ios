@@ -31,7 +31,7 @@
 - **没有设置每年重复的倒数日才会转换**；`annual == true`（如新年）和 `isAnnualCountdown` 的示例继续按年滚动，仍是倒数日。未来倒数日不变。
 - 新增 `LumiLogic.promotePassedCountdowns(in:at:)`；`preparedState`/`tick` 调用同一函数；`verify-15.py` 增加 2 条契约检查。
 
-**验证（4.0）**：`verify-15.py` **413 checks / 0 errors**（en 1172 / zh-Hant 1172 keys）；本机无 macOS/Xcode，使用 GitHub Actions macOS-15 编译，构建结果见下方 4.0 build 记录。
+**验证（4.0）**：`verify-15.py` **413 checks / 0 errors**（en 1172 / zh-Hant 1172 keys）；本机无 macOS/Xcode，GitHub Actions run `51799245371`（commit `de76ea0`）在 macOS-15 编译 **BUILD SUCCEEDED**；App 与 Widget 均 **4.0 / build 75**；未签名 IPA 4,114,033 bytes，SHA-256 `35386D87D60B59F91A98740AD4C698AC38FC9956D70C1045203C9E03880CC8E6`。`.github/workflows/build-unsigned-ipa.yml` 的 checkout/xcodegen/build/package/upload 全部通过。
 
 ### 3.9（build 74）· 睡眠截图代填 + 夜醒记录 + 旧睡眠不再被默认筛选藏起来
 
