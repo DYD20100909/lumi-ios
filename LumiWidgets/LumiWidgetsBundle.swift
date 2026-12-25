@@ -726,6 +726,7 @@ struct LumiCountdownWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: LumiCountdownStaticProvider()) { entry in
             LumiCountdownWidgetView(entry: entry)
+                .widgetURL(URL(string: "lumi://widget-pick"))
         }
         .configurationDisplayName("拾光 · 那一天")
         .description("把 App 当前主卡日子放在桌面，自动更新倒数或纪念日。设计与开发：Daniel。")
@@ -1065,6 +1066,7 @@ struct LumiDaysWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: LumiDaysStaticProvider()) { entry in
             LumiDaysWidgetView(entry: entry)
+                .widgetURL(URL(string: "lumi://widget-pick"))
         }
         .configurationDisplayName("拾光 · 日子清单")
         .description("显示 App 内「日子清单」选中的日子：小号大数字，中号和大号显示多个日子。设计与开发：Daniel。")

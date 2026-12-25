@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.1（build 76）
+> 版本：4.2（build 77）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,17 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.2（build 77）· 更清楚的 AI 发送前确认（可拒绝并继续用本机小光）+ 桌面小组件选日 + DeepSeek 余额
+
+- **AI 知情同意改为更清楚的「发送前确认」**：标题不再像一整页法律条款，改成清楚的小节——由你决定是否附带、**一定会发送**、**不会发送**、预览摘要。
+- **不再“不同意就用不了”**：新增「先用本机小光（不上传）」按钮。点后会切到本地模式（`LumiAIModeV1` 持久保存）、保留输入草稿、不记录云端同意、不发网络请求；重开 App 后仍保持本地模式。下次想用 DeepSeek 可随时切换。
+- 同意仅在**实际发送**时记录；从小光工具栏进入「范围」并点「保存范围」不再被当成同意发送。确认文案明确：确认只出现一次，本地小光无需同意、不上传；额外补了英文 / 繁體中文。
+- **桌面小组件「那一天」/「日子清单」直接轻点即可进入 App 内的选日页**：新增 `lumi://widget-pick` URL scheme、`RootView.onOpenURL`、从小组件 `.widgetURL` 直达 `WidgetSelectionView`；选定后立即刷新桌面组件，并给出「那一天将显示：X」反馈。设置里的「选择小组件显示的日子」仍然可用。
+- **没有把静态小组件切回 AppIntentConfiguration**：3.3 已在真机上确认当前签名下 AppIntent 会让桌面组件空白，所以继续使用 StaticConfiguration（能显示），用点按直达 App 内选日来补上选择入口，避免再次白屏。
+- **显示 DeepSeek 剩余余额**：保存 Key 后自动查询官方 `GET https://api.deepseek.com/user/balance`（Authorization: Bearer Key），在小光聊天顶部的「DeepSeek 余额」一行显示 `¥xx.xx` / `$xx.xx`，并带刷新按钮；余额查询只发 Key，不带任何拾光记录。Key 改动/清除会取消旧请求并清空余额；错误可点刷新重试，余额只在内存中，不写入备份。
+
+**验证（4.2）**：`verify-15.py` **420 checks / 0 errors**（en 1205 / zh-Hant 1205 keys）；新增同意勾选只在实际发送时记录、拒绝切本地、深链/URL scheme/两个组件 widgetURL、官方余额接口与刷新按钮等契约检查。GitHub Actions 构建结果见 4.2 build 记录。
 
 ### 4.1（build 76）· 小工具页面底部缓冲修复，底部留白统一 132pt
 

@@ -16,7 +16,7 @@ struct WidgetGuideView: View {
                 Text("把重要的日子，放在抬眼就能看见的地方")
                     .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-        Text("添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。小组件会显示下面这里选中的默认日子；想更换日子，请回到这个页面选择。")
+        Text("添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。小组件会显示这里选中的默认日子；想换日子，直接轻点「那一天」或「日子清单」小组件，就会打开选日页。也可以从设置进入。")
                     .font(LumiTheme.font(size: 13))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
@@ -113,7 +113,7 @@ struct WidgetSelectionView: View {
                 Text("桌面小组件显示哪些日子")
                     .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("这里设置的是桌面组件显示的内容；修改后回到桌面就会更新。")
+                Text("这里设置的是桌面组件显示的内容；修改后会立即刷新小组件，回到桌面就能看到。轻点「那一天」或「日子清单」小组件也会直接打开这一页。")
                     .font(LumiTheme.font(size: 13))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
@@ -247,7 +247,13 @@ struct WidgetSelectionView: View {
 
     private func selectSingle(_ id: UUID) {
         if store.state.settings.haptics { LumiFeedback.selection() }
-        store.state.widgetFeaturedEventID = activeSingleID == id ? nil : id
+        let deselect = activeSingleID == id
+        store.state.widgetFeaturedEventID = deselect ? nil : id
+        if deselect {
+            store.showToast("「那一天」已恢复自动选择。", symbol: "hourglass")
+        } else if let event = events.first(where: { $0.id == id }) {
+            store.showToast(L10nFormat("「那一天」将显示：%@", event.title), symbol: "hourglass")
+        }
     }
 
     private func toggleList(_ event: DayEvent) {
@@ -263,6 +269,11 @@ struct WidgetSelectionView: View {
             if store.state.settings.haptics { LumiFeedback.selection() }
         }
         store.state.widgetEventIDs = ids
+        if ids.isEmpty {
+            store.showToast("日子清单未选日子时会自动显示全部；也可以再点一个日子。", symbol: "checklist")
+        } else {
+            store.showToast(L10nFormat("日子清单已更新：%lld 个日子。", ids.count), symbol: "checklist")
+        }
     }
 
     private func resetSelections() {

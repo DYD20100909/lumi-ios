@@ -80,6 +80,15 @@ check(widget_swift.count("Daniel") >= 5 and "Daniel" in all_swift, "Daniel credi
 check("widgetEventIDs" in all_swift and "widgetFeaturedEventID" in all_swift and "var pinnedEventIDs" in widget_swift and "var defaultEventID" in widget_swift, "widget selections persist in app state and in the shared snapshot")
 check("var preferredEvents" in widget_swift and "snapshot.preferredEvents" in widget_swift and "if let defaultEventID, let picked = allEvents.first(where: { $0.id == defaultEventID })" in widget_swift, "widget providers honor in-app default days and the default single day")
 check("struct WidgetSelectionView" in all_swift and "选择小组件显示的日子" in all_swift and "在 App 里选择小组件显示的日子" in all_swift and "恢复自动选择" in all_swift, "in-app widget day selection screen is reachable from settings and guide")
+check(
+    widget_swift.count(".widgetURL(URL(string: \"lumi://widget-pick\"))") >= 2
+    and "CFBundleURLSchemes" in (APP / "Info.plist").read_text(encoding="utf-8")
+    and "<string>lumi</string>" in (APP / "Info.plist").read_text(encoding="utf-8")
+    and ".onOpenURL" in (APP / "RootView.swift").read_text(encoding="utf-8")
+    and "showWidgetPicker = true" in (APP / "RootView.swift").read_text(encoding="utf-8")
+    and "WidgetSelectionView()" in (APP / "RootView.swift").read_text(encoding="utf-8"),
+    "tapping That Day or Days List opens the in-app day picker directly; the stable StaticConfiguration widgets stay intact",
+)
 check("        startClock()\n        rescheduleEventNotifications()\n        // Always refresh" in all_swift, "widget snapshot is refreshed at app launch")
 
 check("photoNotes" in all_swift and "struct LumiPhotoNote" in all_swift, "private photo note model exists")
@@ -167,11 +176,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.1</string>" in plist and "<string>76</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.1"' in project and 'CURRENT_PROJECT_VERSION: "76"' in project, "project.yml version/build is final")
-check("<string>4.1</string>" in widget_plist and "<string>76</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.2</string>" in plist and "<string>77</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.2"' in project and 'CURRENT_PROJECT_VERSION: "77"' in project, "project.yml version/build is final")
+check("<string>4.2</string>" in widget_plist and "<string>77</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.1" in all_swift, "about page displays final version")
+check("v4.2" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -314,7 +323,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.1" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.2" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -416,6 +425,37 @@ check("@AppStorage(\"LumiAIDataConsentV1\")" in root_source and "if store.aiMode
 check("if aiShareEvents {" in store and "事件、日记与首页主卡：用户已关闭自动附带" in store and "if aiShareTodos {" in store and "if aiSharePhotoNotes {" in store and "if aiShareSettings {" in store and "setAIShareEvents(" in store, "P1: automatic context has independent event, todo, photo-note and settings toggles")
 check("struct AIDataScopeSheet" in root_source and "scopeToggle(title: \"日子、日记与主卡\"" in root_source and "scopeToggle(title: \"待办\"" in root_source and "scopeToggle(title: \"照片备注\"" in root_source and "scopeToggle(title: \"设置、专注与联网摘要\"" in root_source, "P1: the scope sheet exposes all four context categories")
 check("store.aiMode == .local" in root_source and "发送时会一并上传这张压缩图" in root_source and "这张照片没能准备好发送" in store and "\"type\": \"image_url\"" in store and "\"detail\": \"high\"" in store and "deepseek-flash" in store and "照片原图不会上传" not in root_source, "P1: attached photos become direct image_url input for deepseek-flash; the composer and privacy copy say the compressed image is uploaded")
+check(
+    "} onDecline: {" in root_source
+    and "store.setAIMode(.local)" in root_source
+    and "先用本机小光（不上传）" in root_source
+    and "这次确认只出现一次" in root_source
+    and "发送到 DeepSeek 前，确认一下" in root_source,
+    "4.2 consent sheet explains itself in plain sections and lets the user decline into local mode without blocking the app",
+)
+check(
+    "if isSending { aiDataConsent = true }" in root_source
+    and "let isSending = pendingSendText != nil" in root_source
+    and "保存范围" in root_source,
+    "4.2 opening or saving Scope is not treated as send consent; consent is recorded only when an actual send is confirmed",
+)
+check(
+    "func refreshAIBalance(force: Bool = false)" in store
+    and "https://api.deepseek.com/user/balance" in store
+    and "request.setValue(\"Bearer \" + key, forHTTPHeaderField: \"Authorization\")" in store
+    and "nonisolated private static func parseAIBalance" in store
+    and "if !trimmed.isEmpty { refreshAIBalance(force: true) }" in store
+    and "if trimmed.isEmpty || keyChanged { resetAIBalanceState() }" in store,
+    "4.2 DeepSeek balance uses the official user/balance endpoint with the Keychain key and resets when the key changes",
+)
+check(
+    "DeepSeek 余额" in root_source
+    and "refresh-ai-balance" not in root_source
+    and "store.refreshAIBalance(force: true)" in root_source
+    and "aiBalanceLoading" in root_source
+    and "查询失败，点刷新重试" in root_source,
+    "4.2 the DeepSeek chat shows the remaining balance and a retryable refresh control",
+)
 check("value.count > 4000" in root_source and "String(value.prefix(4000))" in root_source and "Text(\"\\(draft.count)/4000\")" in root_source and "guard text.count <= 4000" in root_source, "P1: message input is capped at 4,000 characters with a visible counter and no silent send")
 check("备注最多 180 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "今日纸条最多 160 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "照片备注最多 1000 个字符；请缩短后再试，不会悄悄截断。" in ai_tools and "待办说明最多 500 个字符；请缩短后再试，不会悄悄截断。" in ai_tools, "P1: AI note/sticky/photo-note/todo writes reject overlong input before confirmation")
 check("let rawTime = aiApprovalText(args, \"due_time\")" in approval_source and "let effectiveTime = rawTime.isEmpty" in approval_source and "截止时间：\\(old) → \\(raw)" in approval_source, "P1: update_todo approval shows the effective old time when only due_date is supplied")

@@ -44,6 +44,11 @@ final class LumiStore: ObservableObject {
     @Published var aiMode: LumiAIEngine = .local
     @Published var aiError: String?
     @Published var aiPendingApproval: AIApprovalRequest?
+    @Published var aiBalanceSummary: String?
+    @Published var aiBalanceError: String?
+    @Published var aiBalanceLoading = false
+    @Published var aiBalanceUpdatedAt: Date?
+    private var aiBalanceRequestID = 0
     /// Automatic context categories for DeepSeek. Stored outside AppState so
     /// changing a scope never touches the user's day data; all default on.
     @Published var aiShareEvents = UserDefaults.standard.object(forKey: "LumiAIShareEventsV1") as? Bool ?? true
@@ -910,8 +915,83 @@ final class LumiStore: ObservableObject {
             UserDefaults.standard.set(false, forKey: "LumiAIDataConsentV1")
         }
         if trimmed.isEmpty, aiMode == .deepSeek { setAIMode(.local) }
+        if trimmed.isEmpty || keyChanged { resetAIBalanceState() }
         let changedNote = keyChanged && !trimmed.isEmpty ? "已开始新的对话，旧聊天不会发给新的 Key。" : ""
         showToast((trimmed.isEmpty ? "已清除 DeepSeek API Key。" : "DeepSeek API Key 已保存在本机钥匙串里。") + changedNote, symbol: trimmed.isEmpty ? "key.slash" : "checkmark.seal.fill")
+        if !trimmed.isEmpty { refreshAIBalance(force: true) }
+    }
+
+    private func resetAIBalanceState() {
+        aiBalanceRequestID += 1
+        aiBalanceLoading = false
+        aiBalanceSummary = nil
+        aiBalanceError = nil
+        aiBalanceUpdatedAt = nil
+    }
+
+    /// Queries DeepSeek's official GET /user/balance endpoint with the user's
+    /// own Key. It sends no Lumi records. Called after saving a Key and when
+    /// the user taps the refresh button in the AI chat.
+    func refreshAIBalance(force: Bool = false) {
+        let key = LumiKeychain.apiKey()
+        guard aiKeyConfigured, !key.isEmpty else {
+            resetAIBalanceState()
+            return
+        }
+        if aiBalanceLoading { return }
+        if !force, let updated = aiBalanceUpdatedAt, Date().timeIntervalSince(updated) < 60 { return }
+        guard let url = URL(string: "https://api.deepseek.com/user/balance") else { return }
+        aiBalanceRequestID += 1
+        let requestID = aiBalanceRequestID
+        aiBalanceLoading = true
+        aiBalanceError = nil
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 12
+        request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        Task { @MainActor [weak self] in
+            defer {
+                if let self, self.aiBalanceRequestID == requestID { self.aiBalanceLoading = false }
+            }
+            guard let self else { return }
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard self.aiBalanceRequestID == requestID else { return }
+                let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                if status == 401 || status == 403 {
+                    self.aiBalanceError = L10n("DeepSeek API Key 没有通过验证，请检查或换一个 Key。")
+                    self.aiBalanceUpdatedAt = Date()
+                    return
+                }
+                guard status == 200 else { throw URLError(.badServerResponse) }
+                self.aiBalanceSummary = try LumiStore.parseAIBalance(data)
+                self.aiBalanceError = nil
+                self.aiBalanceUpdatedAt = Date()
+            } catch {
+                guard self.aiBalanceRequestID == requestID else { return }
+                self.aiBalanceError = L10n("余额查询失败，请稍后重试。")
+                self.aiBalanceUpdatedAt = Date()
+            }
+        }
+    }
+
+    nonisolated private static func parseAIBalance(_ data: Data) throws -> String {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let infos = root["balance_infos"] as? [[String: Any]] else {
+            throw URLError(.cannotParseResponse)
+        }
+        let parts: [String] = infos.compactMap { info in
+            let currency = (info["currency"] as? String ?? "").uppercased()
+            let raw = info["total_balance"].map { String(describing: $0) } ?? ""
+            guard let amount = Double(raw) else { return nil }
+            let value = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), amount)
+            if currency == "CNY" { return "¥" + value }
+            if currency == "USD" { return "$" + value }
+            return currency.isEmpty ? value : currency + " " + value
+        }
+        guard !parts.isEmpty else { throw URLError(.cannotParseResponse) }
+        return parts.joined(separator: " · ")
     }
 
     func clearAPIKey() {
@@ -1900,6 +1980,7 @@ final class LumiStore: ObservableObject {
         LumiKeychain.setAPIKey("")
         aiKeyConfigured = false
         aiMode = .local
+        resetAIBalanceState()
         aiMessages = []
         aiPendingApproval = nil
         aiError = nil

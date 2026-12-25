@@ -1057,7 +1057,7 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v4.1 · 为 iOS 18 打造" = "v4.1 · Made for iOS 18";
+"v4.2 · 为 iOS 18 打造" = "v4.2 · Made for iOS 18";
 "那一天 · 显示主卡日子" = "That Day · Main day";
 "小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
 "日子清单 · 多日展示" = "Day List · Multi-day display";
@@ -1243,3 +1243,40 @@
 "已记下这一晚的睡眠。" = "Sleep for this night saved.";
 "倒数日「%@」已到，已自动转为纪念日。" = "Countdown “%@” has arrived and was automatically changed to an anniversary.";
 "有 %lld 个倒数日已到，已自动转为纪念日。" = "%lld countdowns have arrived and were automatically changed to anniversaries.";
+
+"发送到 DeepSeek 前，确认一下" = "Before sending to DeepSeek, take a look";
+"小光能读取哪些内容" = "What Xiaoguang can access";
+"只在你点「发送」时联网。这是第一次向 DeepSeek 发送消息，先请你确认；不同意也能继续用本机小光，本地记录不会上传。" = "The app connects only when you tap Send. This is your first message to DeepSeek, so please confirm first. You can keep using local Xiaoguang without agreeing, and your local records will not be uploaded.";
+"这四类摘要由你决定是否随消息附带。关闭的类别不会自动发送；修改只影响之后的消息，不会改动你的日子、待办、照片或设置。" = "You choose which of these four summaries to include. Anything switched off is not sent automatically. Changes apply only to later messages and never modify your events, todos, photos, or settings.";
+"由你决定是否附带" = "Choose what to include";
+"可附带的摘要" = "Optional summaries";
+"一定会发送" = "Always sent";
+"你输入的文字、最近的聊天上下文和日期时间。若你主动附上照片，还会发送本机压缩后的图片给 DeepSeek 识图；不附照片就不会上传图片，也不会读取相册原图。" = "The text you type, recent chat context, and the date and time. If you attach a photo, the compressed image is sent to DeepSeek for reading. Without an attachment, no image is sent, and your photo library is never read.";
+"DeepSeek API Key、锁屏密码、面容 ID；不会在后台自动上传，也不会自动读取相册。" = "Your DeepSeek API Key, passcode, or Face ID. Nothing is uploaded in the background, and your photo library is never read automatically.";
+"保存范围" = "Save scopes";
+"先用本机小光（不上传）" = "Use local Xiaoguang (no upload)";
+"这次确认只出现一次；以后可在聊天里的「范围」改变。本机小光不需要同意，也不会上传。" = "You will only see this confirmation once. You can change it later in Scope in the chat. Local Xiaoguang needs no consent and never uploads.";
+"修改只影响之后发送的消息；可在聊天里的「范围」再调整。" = "Changes apply only to later messages. You can adjust them again in Scope in the chat.";
+"发送前确认" = "Confirm before sending";
+"小光的数据范围" = "Xiaoguang's data scope";
+"已切回本机小光，不会上传。" = "Switched to local Xiaoguang. Nothing will be uploaded.";
+"已切回本机小光，不会上传。照片没有发送，文字已保留。" = "Switched to local Xiaoguang. Nothing will be uploaded. The photo was not sent; your text is kept.";
+
+"不会发送" ="Never sent";
+
+"添加方法：在 iPhone 主屏幕或锁屏长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择尺寸并添加。小组件会显示这里选中的默认日子；想换日子，直接轻点「那一天」或「日子清单」小组件，就会打开选日页。也可以从设置进入。" = "How to add: touch and hold an empty area on the Home Screen or Lock Screen → Edit / + at the top left → search for Lumi → choose a size and add it. The widget shows the default days selected here. To change the day, just tap the That Day or Days List widget to open the day picker. You can also open it from Settings.";
+"这里设置的是桌面组件显示的内容；修改后会立即刷新小组件，回到桌面就能看到。轻点「那一天」或「日子清单」小组件也会直接打开这一页。" = "These choices set what the Home Screen widgets show. Changes refresh the widgets immediately, so you can see them as soon as you return to the Home Screen. Tapping the That Day or Days List widget also opens this page directly.";
+"「那一天」已恢复自动选择。" = "That Day is back to automatic selection.";
+"「那一天」将显示：%@" = "That Day will show: %@";
+"日子清单未选日子时会自动显示全部；也可以再点一个日子。" = "With no days selected, Days List shows all days. Tap a day to choose one.";
+"日子清单已更新：%lld 个日子。" = "Days List updated: %lld days.";
+
+"DeepSeek 余额" = "DeepSeek balance";
+"刷新 DeepSeek 余额" = "Refresh DeepSeek balance";
+"查询中…" = "Checking…";
+"查询失败，点刷新重试" = "Check failed — tap refresh to retry";
+"点刷新查询" = "Tap refresh to check";
+"余额查询失败，请稍后重试。" = "Balance check failed. Please try again later.";
+"余额查询：保存 Key 或点刷新时，会用 API Key 向 DeepSeek 读取账户剩余余额，不会附带任何拾光记录。" = "Balance check: when you save a Key or tap refresh, the app reads your remaining DeepSeek account balance using the API Key. No Lumi records are included.";
+"你的聊天记录只在你点「发送」时才会发给 DeepSeek。余额查询只发送 API Key。这是第一次发送消息，先请你确认；不同意也能继续用本机小光。" = "Your chat history is sent to DeepSeek only when you tap Send. The balance check sends only the API Key. This is your first message, so please confirm first. You can also keep using local Xiaoguang without agreeing.";
+"只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要、对话，以及你主动附上的照片发给 DeepSeek；保存 Key 或点刷新余额时，会用 API Key 读取账户余额，不附带任何记录。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地缩小并用 Vision 提取场景与文字；发送时压缩图会上传，供小光直接查看截图中的文字和数据。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。" = "Xiaoguang reads your Lumi records only when you send a message or photo yourself. Local mode answers entirely on this iPhone without uploading or modifying anything. DeepSeek mode sends the text summary, conversation, and any photo you attach to DeepSeek. Saving a Key or tapping refresh reads your account balance using the API Key and includes no records. Every create, edit, or delete first appears on a locally generated confirmation card and runs only after you confirm. Photos are first resized on the iPhone and their scene and text are extracted with Vision; when sent, the compressed image is uploaded so Xiaoguang can directly read the text and data in screenshots. Your passcode, Face ID, and API Key are not shared with Xiaoguang. AI can still make mistakes — check the details before confirming.";

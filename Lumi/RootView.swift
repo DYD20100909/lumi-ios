@@ -10,6 +10,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Namespace private var tabNamespace
     @State private var showSettings = false
+    @State private var showWidgetPicker = false
     @State private var showSplash = true
     /// Opaque cover shown the moment the app stops being active, before iOS
     /// takes its app-switcher snapshot. It hides diary content behind sheets
@@ -144,6 +145,23 @@ struct RootView: View {
                 .environment(\.colorScheme, resolvedSheetScheme)
                 .preferredColorScheme(resolvedSheetScheme)
         }
+        .sheet(isPresented: $showWidgetPicker) {
+            NavigationStack {
+                WidgetSelectionView()
+                    .environmentObject(store)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            LumiToolbarAction(title: "完成", symbol: "checkmark", kind: .primary) {
+                                showWidgetPicker = false
+                            }
+                        }
+                    }
+            }
+            .environmentObject(store)
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(32)
+        }
         .alert(
             "数据恢复提示",
             isPresented: Binding(
@@ -159,6 +177,11 @@ struct RootView: View {
             store.tick()
             store.rebaseEventDatesForTimeZoneChange()
             store.refreshWidgets()
+        }
+        .onOpenURL { url in
+            if url.scheme == "lumi", url.host == "widget-pick" {
+                showWidgetPicker = true
+            }
         }
         .task {
             try? await Task.sleep(nanoseconds: 280_000_000)
@@ -522,7 +545,7 @@ struct AIChatSheet: View {
             pendingSendClearComposer = false
         }) {
             AIDataScopeSheet(isForSending: pendingSendText != nil) {
-                aiDataConsent = true
+                let isSending = pendingSendText != nil
                 let text = pendingSendText
                 let image = pendingSendImage
                 let clearComposer = pendingSendClearComposer
@@ -530,9 +553,23 @@ struct AIChatSheet: View {
                 pendingSendImage = nil
                 pendingSendClearComposer = false
                 showDataScope = false
+                if isSending { aiDataConsent = true }
                 if let text {
                     beginSend(text: text, image: image, clearComposer: clearComposer)
                 }
+            } onDecline: {
+                let droppedPhoto = pendingSendImage != nil
+                store.setAIMode(.local)
+                pendingSendText = nil
+                pendingSendImage = nil
+                pendingSendClearComposer = false
+                showDataScope = false
+                store.showToast(
+                    droppedPhoto
+                        ? "已切回本机小光，不会上传。照片没有发送，文字已保留。"
+                        : "已切回本机小光，不会上传。",
+                    symbol: "iphone.gen3"
+                )
             }
             .environmentObject(store)
         }
@@ -637,7 +674,7 @@ struct AIChatSheet: View {
                         .font(LumiTheme.font(size: 13, weight: .semibold))
                         .foregroundStyle(LumiTheme.accentForeground)
                 }
-            Text("只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要、对话，以及你主动附上的照片发给 DeepSeek。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地缩小并用 Vision 提取场景与文字；发送时压缩图会上传，供小光直接查看截图中的文字和数据。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
+            Text("只有你主动发送消息或照片时，小光才会读取你的拾光数据。本地模式完全在本机回答，不上传，也不会修改数据；DeepSeek 模式会把文字摘要、对话，以及你主动附上的照片发给 DeepSeek；保存 Key 或点刷新余额时，会用 API Key 读取账户余额，不附带任何记录。所有新增、修改、删除都会先显示由本机生成的确认卡片，只有你点确认才会执行。照片先在 iPhone 本地缩小并用 Vision 提取场景与文字；发送时压缩图会上传，供小光直接查看截图中的文字和数据。锁屏密码、面容 ID 与 API Key 不对小光开放。AI 仍可能出错，请在确认前看清内容。")
                     .font(LumiTheme.font(size: 10.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
@@ -730,6 +767,54 @@ struct AIChatSheet: View {
                  : "联网发送文字 · 修改前由你确认"))
                 .font(LumiTheme.font(size: 10, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
+            if store.aiMode == .deepSeek, store.aiKeyConfigured {
+                HStack(spacing: 7) {
+                    Image(systemName: "creditcard")
+                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .foregroundStyle(LumiTheme.accentForeground)
+                    Text(L10n("DeepSeek 余额"))
+                        .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                    if store.aiBalanceLoading {
+                        ProgressView().controlSize(.mini)
+                        Text(L10n("查询中…"))
+                            .font(LumiTheme.font(size: 11))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    } else if let summary = store.aiBalanceSummary {
+                        Text(summary)
+                            .font(LumiTheme.font(size: 11.5, weight: .semibold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                    } else if store.aiBalanceError != nil {
+                        Text(L10n("查询失败，点刷新重试"))
+                            .font(LumiTheme.font(size: 11, weight: .medium))
+                            .foregroundStyle(Color.red)
+                    } else {
+                        Text(L10n("点刷新查询"))
+                            .font(LumiTheme.font(size: 11))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    Spacer(minLength: 4)
+                    Button {
+                        if store.state.settings.haptics { LumiFeedback.selection() }
+                        store.refreshAIBalance(force: true)
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accentForeground)
+                            .frame(width: 30, height: 30)
+                    }
+                    .buttonStyle(LumiPressStyle(scale: 0.9))
+                    .disabled(store.aiBalanceLoading)
+                    .accessibilityLabel(L10n("刷新 DeepSeek 余额"))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .frame(maxWidth: .infinity)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LumiTheme.card))
+                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                .padding(.top, 2)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
@@ -1065,13 +1150,15 @@ struct AIChatSheet: View {
 }
 
 /// First-send consent and always-available "what will be sent" preview for
-/// DeepSeek. The raw photo never leaves the phone; only the local Vision
-/// summary (shown in the composer) is attached to the user's own message.
+/// DeepSeek. The original photo never leaves the phone; when the user taps
+/// send with an attachment, the compressed copy is uploaded for reading and
+/// the local Vision summary stays visible in the composer.
 struct AIDataScopeSheet: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
     let isForSending: Bool
     let onConfirm: () -> Void
+    let onDecline: () -> Void
     @State private var showPreview = true
 
     var body: some View {
@@ -1079,17 +1166,22 @@ struct AIDataScopeSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label(L10n(isForSending ? "发送前，确认将发送的数据" : "将自动附带的数据范围"), systemImage: "hand.raised.fill")
+                        Label(L10n(isForSending ? "发送到 DeepSeek 前，确认一下" : "小光能读取哪些内容"), systemImage: "hand.raised.fill")
                             .font(LumiTheme.font(size: 20, weight: .bold, design: .rounded))
                             .foregroundStyle(.primary)
                         Text(L10n(isForSending
-                             ? "你即将向 DeepSeek 发送这条消息。下面只是自动附带的 App 摘要范围，可以选择只发送必要内容。点“同意并发送”之前不会发出网络请求。"
-                             : "这些开关只控制自动附带的摘要，不会修改你的日子、待办或照片。你仍可在对话里明确请小光查看某一类数据。"))
+                             ? "你的聊天记录只在你点「发送」时才会发给 DeepSeek。余额查询只发送 API Key。这是第一次发送消息，先请你确认；不同意也能继续用本机小光。"
+                             : "这四类摘要由你决定是否随消息附带。关闭的类别不会自动发送；修改只影响之后的消息，不会改动你的日子、待办、照片或设置。"))
                             .font(LumiTheme.font(size: 12))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .lumiCard(corner: 22, padding: 16)
+
+                    Text(L10n(isForSending ? "由你决定是否附带" : "可附带的摘要"))
+                        .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(LumiTheme.accentForeground)
+                        .padding(.horizontal, 4)
 
                     VStack(spacing: 0) {
                         scopeToggle(title: "日子、日记与主卡", detail: "标题、日期、备注和最近 8 条日记摘要（最多 50 个日子）", isOn: Binding(get: { store.aiShareEvents }, set: { store.setAIShareEvents($0) }))
@@ -1102,10 +1194,21 @@ struct AIDataScopeSheet: View {
                     }
                     .lumiCard(corner: 22, padding: 4)
 
-                    VStack(alignment: .leading, spacing: 5) {
-                        Label(L10n("每条消息都会发送"), systemImage: "paperplane.fill")
+                    VStack(alignment: .leading, spacing: 7) {
+                        Label(L10n("一定会发送"), systemImage: "paperplane.fill")
                             .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
-                        Text(L10n("你输入的文字、最近的聊天上下文、日期时间，以及你主动附上的图片。图片会先在本机缩小，并在你点发送后随消息上传给 DeepSeek，供小光直接读取；本机模式不上传。不会发送 DeepSeek API Key；锁屏密码和面容信息从未交给小光。"))
+                        Text(L10n("你输入的文字、最近的聊天上下文和日期时间。若你主动附上照片，还会发送本机压缩后的图片给 DeepSeek 识图；不附照片就不会上传图片，也不会读取相册原图。"))
+                            .font(LumiTheme.font(size: 11.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Divider().opacity(0.45)
+                        Label(L10n("不会发送"), systemImage: "lock.fill")
+                            .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                        Text(L10n("DeepSeek API Key、锁屏密码、面容 ID；不会在后台自动上传，也不会自动读取相册。"))
+                            .font(LumiTheme.font(size: 11.5))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(L10n("余额查询：保存 Key 或点刷新时，会用 API Key 向 DeepSeek 读取账户剩余余额，不会附带任何拾光记录。"))
                             .font(LumiTheme.font(size: 11.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1131,11 +1234,22 @@ struct AIDataScopeSheet: View {
                     Button {
                         onConfirm()
                     } label: {
-                        Label(L10n(isForSending ? "同意并发送" : "完成"), systemImage: isForSending ? "checkmark.shield.fill" : "checkmark")
+                        Label(L10n(isForSending ? "同意并发送" : "保存范围"), systemImage: isForSending ? "checkmark.shield.fill" : "checkmark")
                     }
                     .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
 
-                    Text(L10n("摘要只随你主动发送的消息使用。DeepSeek 模式会联网；如果暂时不想上传，可关闭本页并切回本机模式。"))
+                    if isForSending {
+                        Button {
+                            onDecline()
+                        } label: {
+                            Label(L10n("先用本机小光（不上传）"), systemImage: "iphone.gen3")
+                        }
+                        .buttonStyle(LumiSecondaryButtonStyle(fullWidth: true))
+                    }
+
+                    Text(L10n(isForSending
+                         ? "这次确认只出现一次；以后可在聊天里的「范围」改变。本机小光不需要同意，也不会上传。"
+                         : "修改只影响之后发送的消息；可在聊天里的「范围」再调整。"))
                         .font(LumiTheme.font(size: 10.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1143,7 +1257,7 @@ struct AIDataScopeSheet: View {
                 .padding(20)
             }
             .background(LumiTheme.background.ignoresSafeArea())
-            .navigationTitle("将发送的数据")
+            .navigationTitle(L10n(isForSending ? "发送前确认" : "小光的数据范围"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
