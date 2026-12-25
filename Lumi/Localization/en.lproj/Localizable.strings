@@ -1057,9 +1057,10 @@
 
 "v1.5.27 · 为 iOS 18 打造" = "v1.5.27 · Made for iOS 18";
 
-"v4.3 · 为 iOS 18 打造" = "v4.3 · Made for iOS 18";
-"那一天 · 显示主卡日子" = "That Day · Main day";
-"小号、中号、锁屏圆形 / 矩形 / 行内。显示 App 里当前的主卡日子；在 App 内切换主卡后回到桌面刷新即可。" = "Small, medium, Lock Screen circular / rectangular / inline. Shows the app's current main day. Switch the main day in the app and return to the Home Screen to refresh.";
+"v4.4 · 为 iOS 18 打造" = "v4.4 · Made for iOS 18";
+"那一天 · 显示选定的日子" = "That Day · Chosen day";
+"小号、中号、锁屏圆形 / 矩形 / 行内。显示这里选定的默认日子；不选时自动挑最近一个未过的日子。" = "Small, medium and Lock Screen circular / rectangular / inline. Shows the default day chosen here. With no selection, it automatically picks the nearest upcoming day.";
+"长按菜单里不会出现「编辑小组件」：当前签名使用静态小组件。要换日子，直接轻点组件右上角的「换日子」，就会回到选日页。" = "The long-press menu won't show Edit Widget: this signed build uses static widgets. To change the day, tap \"Change day\" at the top right of the widget — it opens the day picker.";
 "日子清单 · 多日展示" = "Day List · Multi-day display";
 "小号显示第 1 个，中号显示前 3 个，大号显示前 5 个。显示下面「在 App 里选择小组件显示的日子」里设置的第 1～5 个日子；只选一个日子时，中号和大号会自动放大成焦点排版。" = "Small shows the first day, medium the first three and large the first five. Shows Days 1–5 chosen below in “Choose days for your widgets in the app”. When only one day is chosen, Medium and Large automatically switch to a larger focal layout.";
 "专注 · 计时与今日积累" = "Focus · Timer & today's total";

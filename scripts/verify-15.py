@@ -81,13 +81,28 @@ check("widgetEventIDs" in all_swift and "widgetFeaturedEventID" in all_swift and
 check("var preferredEvents" in widget_swift and "snapshot.preferredEvents" in widget_swift and "if let defaultEventID, let picked = allEvents.first(where: { $0.id == defaultEventID })" in widget_swift, "widget providers honor in-app default days and the default single day")
 check("struct WidgetSelectionView" in all_swift and "选择小组件显示的日子" in all_swift and "在 App 里选择小组件显示的日子" in all_swift and "恢复自动选择" in all_swift, "in-app widget day selection screen is reachable from settings and guide")
 check(
-    widget_swift.count(".widgetURL(URL(string: \"lumi://widget-pick\"))") >= 2
+    widget_swift.count(".widgetURL(LumiDeepLink.widgetPickerURL)") >= 2
+    and "enum LumiDeepLink" in read_tree(SHARED)
+    and "static let widgetPickerURLString = \"lumi://widget-pick\"" in read_tree(SHARED)
+    and "url.host?.lowercased() == widgetPickerHost" in read_tree(SHARED)
     and "CFBundleURLSchemes" in (APP / "Info.plist").read_text(encoding="utf-8")
     and "<string>lumi</string>" in (APP / "Info.plist").read_text(encoding="utf-8")
     and ".onOpenURL" in (APP / "RootView.swift").read_text(encoding="utf-8")
-    and "showWidgetPicker = true" in (APP / "RootView.swift").read_text(encoding="utf-8")
+    and "handleWidgetPickerLink(url)" in (APP / "RootView.swift").read_text(encoding="utf-8")
+    and "pendingWidgetPicker = true" in (APP / "RootView.swift").read_text(encoding="utf-8")
+    and "presentWidgetPickerIfPossible()" in (APP / "RootView.swift").read_text(encoding="utf-8")
+    and "guard pendingWidgetPicker, !store.isLocked, !showSplash else { return }" in (APP / "RootView.swift").read_text(encoding="utf-8")
     and "WidgetSelectionView()" in (APP / "RootView.swift").read_text(encoding="utf-8"),
-    "tapping That Day or Days List opens the in-app day picker directly; the stable StaticConfiguration widgets stay intact",
+    "tapping That Day or Days List opens the in-app picker through one shared URL route; the request waits through splash, passcode and an open Settings sheet instead of being dropped",
+)
+check(
+    "var changeDay: String { pick(\"换日子\", \"換日子\", \"Change day\") }" in widget_swift
+    and widget_swift.count("showsChangeDay: true") >= 2
+    and widget_swift.count("entry.strings.changeDay") >= 3
+    and "Text(strings.changeDay)" in widget_swift
+    and "轻点组件右上角「换日子」即可选择" in widget_swift
+    and "长按菜单里不会出现「编辑小组件」：当前签名使用静态小组件。要换日子，直接轻点组件右上角的「换日子」，就会回到选日页。" in all_swift,
+    "widgets now show a visible Change day affordance and the guide explains the static-widget long-press limitation",
 )
 check("        startClock()\n        rescheduleEventNotifications()\n        // Always refresh" in all_swift, "widget snapshot is refreshed at app launch")
 
@@ -176,11 +191,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.3</string>" in plist and "<string>78</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.3"' in project and 'CURRENT_PROJECT_VERSION: "78"' in project, "project.yml version/build is final")
-check("<string>4.3</string>" in widget_plist and "<string>78</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.4</string>" in plist and "<string>79</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.4"' in project and 'CURRENT_PROJECT_VERSION: "79"' in project, "project.yml version/build is final")
+check("<string>4.4</string>" in widget_plist and "<string>79</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.3" in all_swift, "about page displays final version")
+check("v4.4" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -323,7 +338,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.3" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.4" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 

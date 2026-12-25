@@ -62,6 +62,7 @@ struct LumiWidgetStrings {
     var focusMinutes: String { pick("分钟专注", "分鐘專注", "minutes") }
     var daysTogether: String { pick("相伴的日子", "相伴的日子", "days together") }
     var upcoming: String { pick("接下来的日子", "接下來的日子", "Coming up") }
+    var changeDay: String { pick("换日子", "換日子", "Change day") }
 
     func modeName(for token: String?, fallback: String) -> String {
         switch token {
@@ -212,16 +213,21 @@ private func secondsClock(_ seconds: Int) -> String {
     return String(format: "%02d:%02d", value / 60, value % 60)
 }
 
-private func brandFooter(_ strings: LumiWidgetStrings) -> some View {
+private func brandFooter(_ strings: LumiWidgetStrings, showsChangeDay: Bool = false) -> some View {
     HStack(spacing: 4) {
         Image(systemName: "sparkles")
             .font(.system(size: 9, weight: .semibold))
         Text("Lumi")
             .font(.system(size: 10, weight: .bold, design: .rounded))
         Spacer(minLength: 0)
-        Text("Daniel")
-            .font(.system(size: 9, weight: .medium, design: .rounded))
-            .opacity(0.72)
+        if showsChangeDay {
+            Text(strings.changeDay)
+                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+        } else {
+            Text("Daniel")
+                .font(.system(size: 9, weight: .medium, design: .rounded))
+                .opacity(0.72)
+        }
     }
     .foregroundStyle(.secondary)
 }
@@ -546,7 +552,7 @@ struct LumiCountdownWidgetView: View {
         if family == .systemSmall {
             VStack(alignment: .leading, spacing: 3) {
                 if entry.layout != .minimal {
-                    brandFooter(entry.strings)
+                    brandFooter(entry.strings, showsChangeDay: true)
                 } else {
                     Spacer(minLength: 0)
                 }
@@ -600,7 +606,7 @@ struct LumiCountdownWidgetView: View {
         } else {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
-                    brandFooter(entry.strings)
+                    brandFooter(entry.strings, showsChangeDay: true)
                     Spacer(minLength: 2)
                     if showsToday {
                         Text(entry.strings.today)
@@ -726,10 +732,10 @@ struct LumiCountdownWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: LumiCountdownStaticProvider()) { entry in
             LumiCountdownWidgetView(entry: entry)
-                .widgetURL(URL(string: "lumi://widget-pick"))
+                .widgetURL(LumiDeepLink.widgetPickerURL)
         }
         .configurationDisplayName("拾光 · 那一天")
-        .description("把 App 当前主卡日子放在桌面，自动更新倒数或纪念日。设计与开发：Daniel。")
+        .description("把选定的日子放在桌面，自动更新倒数或纪念日。轻点组件右上角「换日子」即可选择。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -861,9 +867,9 @@ struct LumiDaysWidgetView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Spacer(minLength: 2)
-                    Text("Lumi")
+                    Text(entry.strings.changeDay)
                         .font(.system(size: 9, weight: .bold, design: .rounded))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(event.tint)
                 }
                 Spacer(minLength: 2)
                 if diff == 0 && (elapsed == nil || elapsed == 0) {
@@ -938,9 +944,9 @@ struct LumiDaysWidgetView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.68)
                     Spacer(minLength: 2)
-                    Text("Lumi")
+                    Text(entry.strings.changeDay)
                         .font(.system(size: isLarge ? 10 : 9, weight: .bold, design: .rounded))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(event.tint)
                 }
                 Spacer(minLength: 0)
                 if today {
@@ -1007,7 +1013,7 @@ struct LumiDaysWidgetView: View {
                 Text(entry.strings.upcoming)
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                 Spacer(minLength: 0)
-                Text("Lumi · Daniel")
+                Text("Lumi · \(entry.strings.changeDay)")
                     .font(.system(size: 9, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
             }
@@ -1066,10 +1072,10 @@ struct LumiDaysWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: LumiDaysStaticProvider()) { entry in
             LumiDaysWidgetView(entry: entry)
-                .widgetURL(URL(string: "lumi://widget-pick"))
+                .widgetURL(LumiDeepLink.widgetPickerURL)
         }
         .configurationDisplayName("拾光 · 日子清单")
-        .description("显示 App 内「日子清单」选中的日子：小号大数字，中号和大号显示多个日子。设计与开发：Daniel。")
+        .description("显示 App 内「日子清单」选中的日子：小号大数字，中号和大号显示多个日子。轻点组件右上角「换日子」即可选择。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

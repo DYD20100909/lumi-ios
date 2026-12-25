@@ -11,6 +11,7 @@ struct RootView: View {
     @Namespace private var tabNamespace
     @State private var showSettings = false
     @State private var showWidgetPicker = false
+    @State private var pendingWidgetPicker = false
     @State private var showSplash = true
     /// Opaque cover shown the moment the app stops being active, before iOS
     /// takes its app-switcher snapshot. It hides diary content behind sheets
@@ -114,6 +115,12 @@ struct RootView: View {
         .onChange(of: showSettings) { _, presented in
             store.setSettingsPresented(presented)
         }
+        .onChange(of: showSplash) { _, showing in
+            if !showing { presentWidgetPickerIfPossible() }
+        }
+        .onChange(of: store.isLocked) { _, locked in
+            if !locked { presentWidgetPickerIfPossible() }
+        }
         .onChange(of: store.tab) { _, next in
             if visitedTabs.contains(next) { return }
             visitedTabs.insert(next)
@@ -179,9 +186,7 @@ struct RootView: View {
             store.refreshWidgets()
         }
         .onOpenURL { url in
-            if url.scheme == "lumi", url.host == "widget-pick" {
-                showWidgetPicker = true
-            }
+            handleWidgetPickerLink(url)
         }
         .task {
             try? await Task.sleep(nanoseconds: 280_000_000)
@@ -217,6 +222,32 @@ struct RootView: View {
         case .light: return .light
         case .system: return hostColorScheme
         }
+    }
+
+    /// A widget tap can arrive while the launch splash is visible, the
+    /// passcode cover is still locking the app, or Settings is already
+    /// presenting a sheet. Try to present another sheet in any of those states
+    /// and SwiftUI can drop the request. Keep it pending until the picker can
+    /// actually come to the front.
+    private func handleWidgetPickerLink(_ url: URL) {
+        guard LumiDeepLink.isWidgetPicker(url) else { return }
+        pendingWidgetPicker = true
+        presentWidgetPickerIfPossible()
+    }
+
+    private func presentWidgetPickerIfPossible() {
+        guard pendingWidgetPicker, !store.isLocked, !showSplash else { return }
+        if showSettings {
+            showSettings = false
+            pendingWidgetPicker = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 420_000_000)
+                presentWidgetPickerIfPossible()
+            }
+            return
+        }
+        pendingWidgetPicker = false
+        if !showWidgetPicker { showWidgetPicker = true }
     }
 }
 
