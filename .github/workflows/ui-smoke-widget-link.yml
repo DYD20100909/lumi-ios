@@ -43,6 +43,13 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          # The committed device-build Info.plist carries device platform
+          # metadata. Strip it for this throwaway Simulator build so Xcode
+          # writes the correct iPhoneSimulator values for the app; otherwise
+          # embeddedBinaryValidationUtility rejects the widget extension.
+          for key in CFBundleSupportedPlatforms DTPlatformName DTPlatformVersion DTSDKName DTXcode DTXcodeBuild DTCompiler BuildMachineOSBuild DTPlatformBuild DTSDKBuild; do
+            /usr/libexec/PlistBuddy -c "Delete :$key" Lumi/Info.plist 2>/dev/null || true
+          done
           xcodebuild \
             -project Lumi.xcodeproj \
             -scheme Lumi \
