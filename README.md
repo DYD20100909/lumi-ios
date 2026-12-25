@@ -35,6 +35,8 @@
 
 **验证（4.2）**：`verify-15.py` **420 checks / 0 errors**（en 1205 / zh-Hant 1205 keys）；新增同意勾选只在实际发送时记录、拒绝切本地、深链/URL scheme/两个组件 widgetURL、官方余额接口与刷新按钮等契约检查。GitHub Actions 构建结果见 4.2 build 记录。
 
+**构建（4.2）**：GitHub Actions run `51811278001`（commit `c1b3b71`）在 macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 **4.2 / build 77**；未签名 IPA 4,146,776 bytes，SHA-256 `86FE2435FD587F4D0A641D8AE4F088E16896D88448E07F1ED465A9BDFE3E9047`。
+
 ### 4.1（build 76）· 小工具页面底部缓冲修复，底部留白统一 132pt
 
 - 反馈截图里的「睡眠记录」属于小工具导航栈：此前 `ToolsTabView` 只预留 84pt，而悬浮玻璃 TabBar + 底部安全区约需 126pt，导致最后一张记录/卡片被压在导航下面。
