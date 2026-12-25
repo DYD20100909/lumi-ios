@@ -1,0 +1,93 @@
+name: Widget picker link smoke test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec project.yml
+
+      - name: Choose and boot an iPhone simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for runtime, devices in data.items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devices:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      print(d["udid"])
+                      sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+
+      - name: Build the app for Simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Lumi.xcodeproj \
+            -scheme Lumi \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "id=$SIMULATOR_UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee "$RUNNER_TEMP/sim-build.log"
+
+      - name: Install, open widget link warm, then cold
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name 'Lumi.app' -print -quit)
+          test -d "$APP"
+          xcrun simctl install "$SIMULATOR_UDID" "$APP"
+          mkdir -p "$RUNNER_TEMP/smoke"
+          xcrun simctl launch "$SIMULATOR_UDID" com.lumi.moments
+          sleep 3
+          xcrun simctl openurl "$SIMULATOR_UDID" "lumi://widget-pick"
+          sleep 2
+          xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/smoke/widget-picker-warm.png"
+          xcrun simctl terminate "$SIMULATOR_UDID" com.lumi.moments || true
+          sleep 1
+          xcrun simctl openurl "$SIMULATOR_UDID" "lumi://widget-pick"
+          sleep 3
+          xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/smoke/widget-picker-cold.png"
+          ls -lh "$RUNNER_TEMP/smoke"
+
+      - name: Upload smoke screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-picker-smoke
+          path: ${{ runner.temp }}/smoke
+          if-no-files-found: warn
+
+      - name: Upload Simulator build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-build-log
+          path: ${{ runner.temp }}/sim-build.log
+          if-no-files-found: warn
