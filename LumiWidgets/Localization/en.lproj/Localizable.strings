@@ -50,3 +50,8 @@
 "第 1 个日子（必选）" = "Day 1 (Required)";
 
 "第 1 个日子必选，第 2–5 个日子可选「不显示」；每一块组件分别保存。只选一个日子时，中号和大号会自动放大成焦点排版。由 Daniel 设计开发。" = "Day 1 is required; Days 2–5 each have a “Don't show” option. Each widget stores its own choices. With only one day selected, Medium and Large switch to a larger focal layout. Designed and developed by Daniel.";
+
+"拾光 · 那一天（可编辑）" = "Lumi · That Day (Editable)";
+"为这一块单独选日子、日期来源和样式。长按组件 →「编辑小组件」即可更改，每一块都不同。设计与开发：Daniel。" = "Choose the day, date source and style for this widget. Touch and hold → Edit Widget to change it; each widget is independent. Designed and developed by Daniel.";
+"拾光 · 日子清单（可编辑）" = "Lumi · Our Days (Editable)";
+"为这一块单独选最多五个日子，长按组件 →「编辑小组件」即可更改；每一块都不同。设计与开发：Daniel。" = "Choose up to five days for this widget. Touch and hold → Edit Widget to change them; each widget is independent. Designed and developed by Daniel.";

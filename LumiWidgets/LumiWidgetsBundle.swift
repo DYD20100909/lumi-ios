@@ -8,6 +8,8 @@ import WidgetKit
 struct LumiWidgetsBundle: WidgetBundle {
     var body: some Widget {
         LumiFocusLiveActivity()
+        LumiCountdownEditableWidget()
+        LumiDaysEditableWidget()
         LumiCountdownWidget()
         LumiDaysWidget()
         LumiFocusWidget()
@@ -740,6 +742,24 @@ struct LumiCountdownWidget: Widget {
     }
 }
 
+/// Fresh-kind AppIntent configuration for per-widget day selection. The
+/// original static widgets stay registered so already-placed instances keep
+/// rendering; this new descriptor is the one that exposes WidgetKit's
+/// system editor (long press → Edit Widget) for every individual instance.
+struct LumiCountdownEditableWidget: Widget {
+    let kind: String = "LumiCountdownWidgetEditable"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: kind, intent: LumiCountdownConfiguration.self, provider: LumiCountdownProvider()) { entry in
+            LumiCountdownWidgetView(entry: entry)
+                .widgetURL(LumiDeepLink.widgetPickerURL)
+        }
+        .configurationDisplayName("拾光 · 那一天（可编辑）")
+        .description("为这一块单独选日子、日期来源和样式。长按组件 →「编辑小组件」即可更改，每一块都不同。设计与开发：Daniel。")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
 // MARK: - Upcoming days list widget
 
 struct LumiDaysEntry: TimelineEntry {
@@ -1076,6 +1096,22 @@ struct LumiDaysWidget: Widget {
         }
         .configurationDisplayName("拾光 · 日子清单")
         .description("显示 App 内「日子清单」选中的日子：小号大数字，中号和大号显示多个日子。轻点组件右上角「换日子」即可选择。设计与开发：Daniel。")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
+/// Per-widget editable list. Keeps its own kind so existing Static instances
+/// remain valid while the system editor can be offered for new instances.
+struct LumiDaysEditableWidget: Widget {
+    let kind: String = "LumiDaysWidgetEditable"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: kind, intent: LumiDaysConfiguration.self, provider: LumiDaysProvider()) { entry in
+            LumiDaysWidgetView(entry: entry)
+                .widgetURL(LumiDeepLink.widgetPickerURL)
+        }
+        .configurationDisplayName("拾光 · 日子清单（可编辑）")
+        .description("为这一块单独选最多五个日子，长按组件 →「编辑小组件」即可更改；每一块都不同。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
