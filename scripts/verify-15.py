@@ -167,11 +167,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>3.9</string>" in plist and "<string>74</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "3.9"' in project and 'CURRENT_PROJECT_VERSION: "74"' in project, "project.yml version/build is final")
-check("<string>3.9</string>" in widget_plist and "<string>74</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.0</string>" in plist and "<string>75</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.0"' in project and 'CURRENT_PROJECT_VERSION: "75"' in project, "project.yml version/build is final")
+check("<string>4.0</string>" in widget_plist and "<string>75</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v3.9" in all_swift, "about page displays final version")
+check("v4.0" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -314,7 +314,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v3.9" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.0" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -460,6 +460,21 @@ check("AIChatSheet(initialDraft: L10n(\"帮我记一条成绩：\"))" in all_swi
 check("var deepMinutes: Int? = nil" in all_swift and "var lightMinutes: Int? = nil" in all_swift and "var remMinutes: Int? = nil" in all_swift and "var awakeMinutes: Int? = nil" in all_swift and "var sleepScore: Int? {" in all_swift and "睡眠阶段（手表 / 手环，选填）" in all_swift, "sleep records accept optional deep, light, REM and awake minutes and compute a local reference score without breaking older saved records")
 check("\"list_sleep_records\"" in all_swift and "aiListSleepRecords" in all_swift and "小光解读睡眠" in all_swift and "AIChatSheet(initialDraft: aiSleepDraft)" in all_swift and "aiSleepScreenshotCard" in all_swift and "睡眠结构" in all_swift, "sleep stages feed the 小光解读睡眠 and sleep-screenshot entries plus the list_sleep_records read tool")
 check("\"create_sleep_record\"" in all_swift and "aiCreateSleepRecord" in all_swift and "wakeCount: Int?" in all_swift and "awakePeriods: String?" in all_swift and "传睡眠截图，我帮你填" in all_swift and "case \"create_sleep_record\":" in all_swift and "@State private var range = 2" in all_swift, "sleep screenshots can be recorded through a confirmation-gated create_sleep_record tool, with night-wake fields and an all-records default")
+
+# --- 4.0: expired one-off countdown becomes a real anniversary -------------
+check(
+    "static func promotePassedCountdowns(in state: inout AppState, at now: Date = Date()) -> [DayEvent]" in models
+    and "event.kind == .countdown, !event.isAnnualCountdown" in models
+    and "event.kind = .anniversary" in models
+    and "state.events[index] = event" in models,
+    "one-off countdowns that reached their date/time become anniversaries; annual countdowns are exempt",
+)
+check(
+    "LumiLogic.promotePassedCountdowns(in: &state, at: now)" in store
+    and "let promotedCountdowns = LumiLogic.promotePassedCountdowns(in: &promotionCandidate, at: current)" in store
+    and "if daysSegment == .countdowns { daysSegment = .anniversaries }" in store,
+    "old/imported state and the live clock both promote expired countdowns; the Days segment follows them",
+)
 
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")

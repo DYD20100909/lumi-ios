@@ -925,6 +925,25 @@ enum LumiLogic {
         return cachedCalendar
     }
 
+    /// A one-off countdown becomes a memorial day once its date/time has
+    /// actually arrived. The existing date, notes, photos, reminders and
+    /// colour stay untouched; only the kind changes. Annual countdowns
+    /// (New Year and other repeating dates) keep rolling and stay countdowns.
+    @discardableResult
+    static func promotePassedCountdowns(in state: inout AppState, at now: Date = Date()) -> [DayEvent] {
+        var promoted: [DayEvent] = []
+        for index in state.events.indices {
+            var event = state.events[index]
+            guard event.kind == .countdown, !event.isAnnualCountdown else { continue }
+            guard moment(for: event, at: now).state == .passed else { continue }
+            event.kind = .anniversary
+            event.annual = false
+            state.events[index] = event
+            promoted.append(event)
+        }
+        return promoted
+    }
+
     static func moment(for event: DayEvent, at now: Date) -> Moment {
         let cal = calendar
         let target = event.date

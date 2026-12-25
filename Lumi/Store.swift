@@ -183,7 +183,7 @@ final class LumiStore: ObservableObject {
     /// time zone changed since the last launch, rebuilds each event's Date
     /// from its saved year/month/day/hour/minute so the calendar day doesn't
     /// drift. This does not touch timestamps of stories or photos.
-    private static func preparedState(_ input: AppState, forceRebase: Bool) -> AppState {
+    private static func preparedState(_ input: AppState, forceRebase: Bool, at now: Date = Date()) -> AppState {
         var state = input
         let zone = TimeZone.current.identifier
         let previousZone = UserDefaults.standard.string(forKey: eventZoneDefaultsKey)
@@ -209,6 +209,10 @@ final class LumiStore: ObservableObject {
             }
             state.dailyNotes = notes
         }
+        // Older builds showed a passed countdown in a muted "passed" state
+        // forever. Promote one-off countdowns to anniversaries when loading
+        // old or imported state as well as when the date passes in real time.
+        LumiLogic.promotePassedCountdowns(in: &state, at: now)
         return state
     }
 
@@ -668,6 +672,19 @@ final class LumiStore: ObservableObject {
 
     func tick() {
         let current = Date()
+        var promotionCandidate = state
+        let promotedCountdowns = LumiLogic.promotePassedCountdowns(in: &promotionCandidate, at: current)
+        if !promotedCountdowns.isEmpty {
+            state = promotionCandidate
+            if daysSegment == .countdowns { daysSegment = .anniversaries }
+            showToast(
+                promotedCountdowns.count == 1
+                    ? L10nFormat("倒数日「%@」已到，已自动转为纪念日。", promotedCountdowns[0].title)
+                    : L10nFormat("有 %lld 个倒数日已到，已自动转为纪念日。", promotedCountdowns.count),
+                symbol: "heart.fill"
+            )
+            rescheduleEventNotifications()
+        }
         // Tick the isolated LumiClock object only. Views that don't show
         // live seconds no longer invalidate when the second changes.
         // While Settings is covering the app, keep timers accurate without

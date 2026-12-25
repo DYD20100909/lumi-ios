@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：3.9（build 74）
+> 版本：4.0（build 75）
 
 ## 已实现的 iOS 功能
 
@@ -24,6 +24,15 @@
 
 ## 1.5 最终版新增与修复（2026-12-19）
 
+### 4.0（build 75）· 倒数日到了，自动变成纪念日
+
+- 一次性倒数日到日期/时间后自动把 `kind` 改成 `.anniversary`，原日期、时间、备注、照片、提醒与当天记录全部保留；马上以「已经 N 天 / 第 N 周年」继续显示，并出现在纪念日页。
+- App 冷启动/导入备份时自动迁移旧数据；App 开着时 `tick()` 每次检查并迁移，切到纪念日分段并显示「倒数日「…」已到，已自动转为纪念日。」toast，同时重新排程通知。
+- **没有设置每年重复的倒数日才会转换**；`annual == true`（如新年）和 `isAnnualCountdown` 的示例继续按年滚动，仍是倒数日。未来倒数日不变。
+- 新增 `LumiLogic.promotePassedCountdowns(in:at:)`；`preparedState`/`tick` 调用同一函数；`verify-15.py` 增加 2 条契约检查。
+
+**验证（4.0）**：`verify-15.py` **413 checks / 0 errors**（en 1172 / zh-Hant 1172 keys）；本机无 macOS/Xcode，使用 GitHub Actions macOS-15 编译，构建结果见下方 4.0 build 记录。
+
 ### 3.9（build 74）· 睡眠截图代填 + 夜醒记录 + 旧睡眠不再被默认筛选藏起来
 
 - 睡眠页新增「传睡眠截图，我帮你填」：打开小光并预填识别要求，选一张手表 / 手环的睡眠截图后由 `deepseek-flash` 读图；新增确认卡片保护的 `create_sleep_record` 工具，支持 `date + total_minutes`（只知道总时长时按 07:00 起床估算）或 `bedtime + wake_time`，并支持深睡、浅睡、快速眼动、清醒、半夜醒了几次、醒着的时间段、质量、备注。读不清或没有的数字不编造，先问用户。
@@ -31,7 +40,7 @@
 - **修复「小工具卡片显示有 1 条旧睡眠，打开后记录数却是 0」**：睡眠时间范围默认改为「全部」；当已有记录但当前 7 / 30 天筛选没有结果时，提示切到「全部」查看更早的记录，不再像数据消失。
 - 睡眠表单显示根据入睡 / 起床时间算出的「总时长」；仍保留原始入睡、起床时间与睡眠质量输入。
 
-**验证（3.9）**：`verify-15.py` **409 checks / 0 errors**（en 1170 / zh-Hant 1170 keys）；App 与 Widget 均 **3.9 / build 74**；GitHub Actions / IPA 待回填。
+**验证（3.9）**：`verify-15.py` **409 checks / 0 errors**（en 1170 / zh-Hant 1170 keys）；GitHub Actions run `51040453242`（commit `faebed3` → 远程 `2ec07b3`）**BUILD SUCCEEDED**；App 与 Widget 均 **3.9 / build 74**；IPA 4,113,021 bytes，SHA-256 `C03320BD3D68DDA9B2E63ED8F62EB1D330B647416230C809A11020A76BD3BD4A`。
 
 ### 3.8（build 73）· 小光真正识图：睡眠 / 成绩截图可直接读
 
