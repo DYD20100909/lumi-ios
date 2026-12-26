@@ -465,13 +465,21 @@ struct LumiCountdownProvider: AppIntentTimelineProvider {
     /// Static slot widgets can't receive an AppIntent. Read the day chosen for
     /// that slot from the app snapshot, falling back to the normal primary day.
     func makeSlotEntry(eventID: String?) -> LumiCountdownEntry {
+        let now = Date()
         let snapshot = LumiWidgetStore.load()
-        if let eventID, let event = snapshot.allEvents.first(where: { $0.id == eventID }) {
-            var configuration = LumiCountdownConfiguration()
-            configuration.event = LumiWidgetEntity(event: event)
-            return makeEntry(configuration: configuration)
-        }
-        return makeEntry(configuration: LumiCountdownConfiguration())
+        let strings = LumiWidgetStrings(language: snapshot.language ?? LumiWidgetStrings.deviceLanguageCode)
+        let event = eventID.flatMap { id in
+            snapshot.allEvents.first(where: { $0.id == id })
+        } ?? snapshot.primaryEvent
+        return LumiCountdownEntry(
+            date: now,
+            snapshot: snapshot,
+            event: event,
+            layout: .classic,
+            strings: strings,
+            isFixedDate: false,
+            displayMode: .automatic
+        )
     }
 }
 
@@ -783,7 +791,7 @@ struct LumiCountdownSlotWidget: Widget {
     let slot: Int
     var kind: String { "LumiCountdownWidgetSlot\(slot)" }
 
-    private var displayName: LocalizedStringResource {
+    private var displayName: LocalizedStringKey {
         switch slot {
         case 2: return "拾光 · 那一天 · 第 2 块"
         case 3: return "拾光 · 那一天 · 第 3 块"
