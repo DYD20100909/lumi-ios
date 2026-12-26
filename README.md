@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.10（build 85）
+> 版本：4.11（build 86）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,15 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.11（build 86）· 应用锁宽限、注册状态保留与设置可读性
+
+- **锁屏宽限**：`.inactive`（Face ID 弹层、控制中心、App 切换器短暂离开）只盖 `LumiPrivacyCover`，不再调用 `lockIfNeeded()`。只有真正 `.background` 才开始计时；普通使用 **120 秒**，登录/注册/找回密码界面 **300 秒**。超时后仍正常锁定。`Store` 新增 `automaticLockGrace` / `cloudAuthLockGrace` 两个常量，RootView 用可取消的 `backgroundLockTask` 并核验真实后台时长。这修复了「切到别的 App 取邮箱验证码 1–2 秒，回来马上重锁」。
+- **保留注册页与输入**：锁屏 `fullScreenCover` 在设置 sheet 打开时让 SettingsSheet 自己呈现，不再由 RootView 覆盖并重建 sheet/NavigationStack；解锁后邮箱、验证码、密码、注册/找回 tab 都留在原处。SettingsSheet 内部也有 `LumiPrivacyCover`，宽限期间 App 切换器不泄露表单。锁屏在根视图显示时仍保留；切到多任务返回小于宽限不再弹出锁屏。
+- **Face ID 白屏/二次 splash**：解锁成功时 `onChange(of: store.isLocked)` 立即清 `hideForPrivacy`；启动时已锁定则直接结束 `showSplash`，避免 Face ID 后露出 64pt Logo 遮罩和第二遍 splash。系统 Face ID 自身的白色提示层约 0.8 秒（系统控制）没有、也无法由 App 改色。
+- **设置可读性**：SettingSheet 内 10.5/11/11.5pt 小字统一调大（10.5→12.5、11→12、9.5→11），设置组间距 16→19；字体选择的横向 ScrollView 改为 3×2 LazyVGrid，六个字体全部可见，不再裁掉最右「圆体」。
+- **邮箱占位**：`TextField("", text:)` + 显式 `Text(verbatim: "name@example.com")` + `tertiaryLabel` 覆盖层，输入前是灰色示例，不再被系统 tint 渲染成蓝色已填值；VoiceOver 仍有「邮箱」标签。
+- **验证**：`verify-15.py` **486 checks / 0 errors**（en / zh-Hant 各 **1421** keys）；tree-sitter-swift **35 个 Swift 文件 0 syntax errors**；GitHub Actions run **51900152012**（commit `7cfb533`）macOS-15 **BUILD SUCCEEDED**；App/Widget 均 **4.11 / build 86**；IPA **4,916,820 bytes**，SHA-256 `1F2D15EACFC5B823ADFC50362E91F236D8E40B5423EF7563CBAEFDEA1337A71B`。仍缺 iPhone 上对 Face ID、系统遮罩和邮件 App 往返的真机复验。
 
 ### 4.10（build 85）· 睡眠记录页适配 + 小光多图附件
 
