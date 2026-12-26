@@ -196,11 +196,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.7</string>" in plist and "<string>82</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.7"' in project and 'CURRENT_PROJECT_VERSION: "82"' in project, "project.yml version/build is final")
-check("<string>4.7</string>" in widget_plist and "<string>82</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.8</string>" in plist and "<string>83</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.8"' in project and 'CURRENT_PROJECT_VERSION: "83"' in project, "project.yml version/build is final")
+check("<string>4.8</string>" in widget_plist and "<string>83</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.7" in all_swift, "about page displays final version")
+check("v4.8" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -343,7 +343,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.7" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.8" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -637,9 +637,9 @@ check(
     and "UIApplication.shared.open(url)" in cloud_view
     and "/lumi/releases/ios/latest.json" in cloud_service
     and "where error.status == 404" in cloud_service
-    and "updateBuildNumber: Int { 82 }" in cloud_service
+    and "updateBuildNumber: Int { 83 }" in cloud_service
     and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
-    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 82 and only opens the download URL",
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 83 and only opens the download URL",
 )
 check(
     "LumiCloudView()" in settings_source and "cloudCard" in settings_source
@@ -651,6 +651,64 @@ check(
 check(
     "accessToken" not in models and "refreshToken" not in models,
     "4.5 cloud tokens are not part of AppState/models",
+)
+
+# --- 4.8: user support, in-app notifications and 15/60-day deletion -------
+support_view = (APP / "LumiSupportView.swift").read_text(encoding="utf-8")
+check(
+    '"/support/thread?limit=\\(safeLimit)"' in cloud_service
+    and '"&before=" + queryEncoded(before)' in cloud_service
+    and '"/support/messages", method: "POST"' in cloud_service
+    and '"clientMessageId": clientMessageId' in cloud_service
+    and '"/support/read", method: "POST"' in cloud_service
+    and '"upToMessageId": upToMessageId' in cloud_service
+    and "struct LumiSupportThreadPage: Decodable" in cloud_service
+    and "struct LumiSupportMessage" in cloud_service,
+    "4.8 support client uses the shipped thread, send and read endpoints with limit/before and clientMessageId",
+)
+check(
+    "struct LumiSupportView: View" in support_view
+    and "loadSupportThread()" in support_view
+    and "loadSupportThread(before: firstID)" in support_view
+    and "markSupportRead(upToMessageId: latest.id)" in support_view
+    and "clientMessageId: clientID" in support_view
+    and "pendingClientID = UUID().uuidString" in support_view
+    and "messages.append(contentsOf: fresh)" in support_view
+    and "Task.sleep(nanoseconds: 20_000_000_000)" in support_view
+    and "text.count > 2000" in support_view
+    and "有问题可以给拾光留言" in support_view,
+    "4.8 support view has bubbles, old-message before paging, stable client id retry, 2000-char cap and a 20s foreground poll",
+)
+check(
+    "struct LumiNotificationsView" in support_view
+    and "markNotificationsRead(ids: [id])" in support_view
+    and "markAllNotificationsRead()" in support_view
+    and "cloud.notificationUnreadCount" in support_view
+    and 'Image(systemName: "bell")' in root
+    and "showNotifications = true" in root
+    and "cloud.isSignedIn" in root
+    and "restartNotificationPolling()" in cloud_service
+    and "25_000_000_000" in cloud_service
+    and '"/notifications?limit=30"' in cloud_service
+    and '"/notifications/read", method: "POST"' in cloud_service
+    and "LumiCloudWireDate.date" in support_view
+    and '"unreadCount"' in cloud_service,
+    "4.8 notification list + top-bar badge poll only while signed in, mark one/all read and keep the server unread count",
+)
+check(
+    "func requestAccountDeletion(password: String)" in cloud_service
+    and '"/auth/account", method: "DELETE", json: ["password": password]' in cloud_service
+    and 'result.status == "pending_deletion"' in cloud_service
+    and "deletionNotice = deletion" in cloud_service
+    and "let deletionCancelled: Bool?" in cloud_service
+    and "if payload.deletionCancelled == true" in cloud_service
+    and 'case "account_deleted"' in cloud_service
+    and "struct LumiCloudDeletionOutcomeView" in support_view
+    and "LumiAccountDeletionView()" in cloud_view
+    and "LumiCloudDeletionOutcomeView(deletion: deletion)" in cloud_view
+    and "15 天内" in support_view
+    and "60 天" in support_view,
+    "4.8 DELETE /auth/account uses the 200 pending_deletion result, auto-cancellation notice, account_deleted copy and a password-confirmed 15/60-day outcome page",
 )
 
 print()

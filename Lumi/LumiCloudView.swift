@@ -75,7 +75,9 @@ struct LumiCloudView: View {
 
     var body: some View {
         Group {
-            if cloud.isSignedIn {
+            if let deletion = cloud.deletionNotice {
+                LumiCloudDeletionOutcomeView(deletion: deletion)
+            } else if cloud.isSignedIn {
                 LumiCloudCenterView()
             } else {
                 LumiCloudAuthView()
@@ -322,6 +324,7 @@ private struct LumiCloudCenterView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
     @State private var showClear = false
     @State private var showLogout = false
+    @State private var showDeleteAccount = false
 
     var body: some View {
         ScrollView {
@@ -346,6 +349,13 @@ private struct LumiCloudCenterView: View {
             NavigationStack {
                 LumiCloudClearView()
                     .environmentObject(cloud)
+            }
+            .environmentObject(store)
+            .environmentObject(cloud)
+        }
+        .sheet(isPresented: $showDeleteAccount) {
+            NavigationStack {
+                LumiAccountDeletionView()
             }
             .environmentObject(store)
             .environmentObject(cloud)
@@ -555,6 +565,19 @@ private struct LumiCloudCenterView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(LumiSecondaryButtonStyle(fullWidth: true))
+            .disabled(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings)
+            .opacity(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings ? 0.55 : 1)
+            Button {
+                showDeleteAccount = true
+            } label: {
+                Label(L10n("注销账号"), systemImage: "person.crop.circle.badge.xmark")
+                    .font(LumiTheme.font(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.red)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Capsule().fill(Color.red.opacity(0.07)))
+                    .overlay(Capsule().strokeBorder(Color.red.opacity(0.18), lineWidth: 0.8))
+            }
+            .buttonStyle(.plain)
             .disabled(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings)
             .opacity(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings ? 0.55 : 1)
             Button {

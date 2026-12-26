@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.7（build 82）
+> 版本：4.8（build 83）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,16 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.8（build 83）· 用户端客服、站内通知与 15/60 天注销生命周期
+
+- 新增 `Lumi/LumiSupportView.swift`。登录拾光云后，设置多出「消息与客服」卡片：**帮助与客服**打开一条用户唯一的纯文字客服线程，**消息与通知**打开站内通知；未登录时只显示登录入口，不拉数据。
+- **客服**：`GET /support/thread?limit=50&before=` 读取并升序显示消息，支持 `hasMore` / `before` 向顶部分页；发送 `POST /support/messages` 使用 trim 后 1–2000 字文本，稳定 `clientMessageId` 重试复用（改字则换新 id），发送中禁用、失败保留草稿并可重试。进入/刷新后若有最新 `from:"support"` 消息，调用 `POST /support/read`（空线程不调用）并用服务端 `unreadForUser` 刷新，同时刷新通知未读。
+- 客服消息只在当前线程；用户必须登录云账号。每 20 秒前台轮询最新一页，网络失败不动已显示的消息。所有消息气泡用现有主题/卡片，用户右、客服左，本地时间显示，危险信息提示和 44pt 触控。
+- **站内通知**：`GET /notifications?limit=30` 存到 `LumiCloudManager.notifications`，`notificationUnreadCount` 驱动顶栏铃铛红点和设置「消息与通知」行。启动、登录后与前台均重启 25 秒轮询（只登录后；静默失败不骚扰）。通知列表有加载/空/错误重试、单行点按标已读（`POST /notifications/read {ids}`）、全部标已读（`{all:true}`），用服务端返回的 `unreadCount` 更新；`/support/read` 与通知已读以服务端联动为准。为保留草稿/焦点，轮询只用发布态和生成号合并最新列表，不重排用户正在编辑的页面。
+- **注销生命周期**：云端中心底部新增危险「注销账号」，进入 `LumiAccountDeletionView`，先看 15/60 天说明，输入当前密码，再在系统确认框二次确认。`DELETE /auth/account` 按新契约 200 `pending_deletion` 解析；成功后只清本地会话/通知，不删 App 本机数据，显示 `LumiCloudDeletionOutcomeView` 列出 15 天用户恢复截止与 60 天永久删除时间（服务器时间为准）。`login` 解码顶层 `deletionCancelled` 并提示「已取消注销，账号已恢复。」；`403 account_deleted` 映射成短句，不再当密码错。旧的 15 天内自动恢复仍是服务端行为，客户端未拦截。
+- **本地提醒审计（未改调度）**：iOS 现有 `rescheduleEventNotifications()` 会排：日子/纪念日当日 09:00 + 7/3/1 天前（强提醒再加 14/5/2 天）；有截止时间且未完成待办在截止前 10 分钟/到点/逾期 5 分钟（开启 Apple 日历同步后前两项由日历负责）；「每日一句」在每周一至周日 08:30 的 7 条重复通知；专注完成另有 `UNTimeIntervalNotificationTrigger`。请求权限只在 `.notDetermined` 时发起，并由「消息提醒」开关、启动重排触发。**发现/风险**：没有独立的「每日纸条 / 每日内容」定时提醒，只有「每日一句」；开关打开但用户已在系统里关闭权限时，启动路径不会把开关改回 off，也不提示（只有切换开关时才回写）；`scheduleTimerNotification()` 不复查权限。此次未改这些调度以免碰坏已有日期提醒。
+- 静态检查：`verify-15.py` **463 checks / 0 errors**，en/zh-Hant 各 **1395** keys。新增 4.8 检查锁定客服分页/幂等/已读、通知红点与轮询、注销新语义。**尚未由我 push / 触发 GitHub Actions 构建；按分工由主代理统一构建。**
 
 ### 4.7（build 82）· 不用 AppIntent：多块「那一天」用静态槽位分开选日子
 

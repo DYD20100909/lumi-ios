@@ -20,7 +20,7 @@ struct SettingsSheet: View {
     @State private var pendingImport: PendingStateImport?
 
     private enum Section: Int, CaseIterable {
-        case appearance, language, cloud, feedback, privacy, widgets, data, calendar, online, about
+        case appearance, language, cloud, support, feedback, privacy, widgets, data, calendar, online, about
     }
 
     var body: some View {
@@ -187,6 +187,7 @@ struct SettingsSheet: View {
         case .appearance: appearanceCard
         case .language: languageCard
         case .cloud: cloudCard
+        case .support: supportCard
         case .feedback: feedbackCard
         case .privacy: privacyCard
         case .widgets: widgetsCard
@@ -787,6 +788,93 @@ struct SettingsSheet: View {
         .lumiCard(corner: 24, padding: 16)
     }
 
+    private var supportCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("消息与客服", symbol: "bubble.left.and.bubble.right.fill")
+            if cloud.isSignedIn {
+                NavigationLink {
+                    LumiSupportView()
+                        .environmentObject(store)
+                        .environmentObject(cloud)
+                } label: {
+                    supportEntry(symbol: "bubble.left.and.bubble.right.fill",
+                                 title: L10n("帮助与客服"),
+                                 detail: L10n("有疑问可以给拾光留言"))
+                }
+                .buttonStyle(.plain)
+                Divider().overlay(LumiTheme.stroke)
+                NavigationLink {
+                    LumiNotificationsView()
+                        .environmentObject(cloud)
+                } label: {
+                    supportEntry(symbol: "bell.fill",
+                                 title: L10n("消息与通知"),
+                                 detail: cloud.notificationUnreadCount > 0
+                                    ? L10nFormat("有 %lld 条未读", cloud.notificationUnreadCount)
+                                    : L10n("暂时没有未读消息"),
+                                 badge: cloud.notificationUnreadCount)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(cloud.notificationUnreadCount > 0
+                                    ? L10nFormat("消息与通知，%lld 条未读", cloud.notificationUnreadCount)
+                                    : L10n("消息与通知"))
+                Text("客服回复和站内通知只在登录拾光云后拉取。")
+                    .font(LumiTheme.font(size: 11.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("登录拾光云后，可以给拾光客服留言，并在这里查看回复通知。")
+                    .font(LumiTheme.font(size: 12))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
+                NavigationLink {
+                    LumiCloudView()
+                        .environmentObject(store)
+                        .environmentObject(cloud)
+                } label: {
+                    Label(L10n("登录拾光云"), systemImage: "icloud.fill")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(LumiSecondaryButtonStyle(fullWidth: true))
+            }
+        }
+        .lumiCard(corner: 24, padding: 16)
+    }
+
+    private func supportEntry(symbol: String, title: String, detail: String, badge: Int = 0) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(LumiTheme.font(size: 16, weight: .semibold))
+                .foregroundStyle(LumiTheme.accentForeground)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+                Text(detail)
+                    .font(LumiTheme.font(size: 11.5))
+                    .foregroundStyle(LumiTheme.secondaryLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+            }
+            Spacer(minLength: 4)
+            if badge > 0 {
+                Text(badge > 99 ? "99+" : "\(badge)")
+                    .font(LumiTheme.font(size: 10.5, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .frame(minHeight: 24)
+                    .background(Capsule().fill(Color.red))
+            }
+            Image(systemName: "chevron.right")
+                .font(LumiTheme.font(size: 11, weight: .bold))
+                .foregroundStyle(LumiTheme.tertiaryLabel)
+        }
+        .frame(minHeight: 52)
+        .contentShape(Rectangle())
+    }
+
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
@@ -794,7 +882,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v4.7 · 为 iOS 18 打造")
+            Text("v4.8 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

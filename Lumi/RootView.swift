@@ -263,9 +263,11 @@ struct RootView: View {
 
 struct TopBar: View {
     @EnvironmentObject private var store: LumiStore
+    @EnvironmentObject private var cloud: LumiCloudManager
     @Environment(\.colorScheme) private var hostColorScheme
     @Binding var showSettings: Bool
     @State private var showAIChat = false
+    @State private var showNotifications = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -299,6 +301,37 @@ struct TopBar: View {
             }
             .buttonStyle(LumiPressStyle(scale: 0.9))
             .accessibilityLabel("打开小光 AI 聊天")
+
+            if cloud.isSignedIn {
+                Button {
+                    if store.state.settings.haptics { LumiFeedback.tap() }
+                    showNotifications = true
+                } label: {
+                    ZStack(alignment: .topTrailing) {
+                        Image(systemName: "bell")
+                            .font(LumiTheme.font(size: 15, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(LumiTheme.card.opacity(0.86)))
+                            .overlay(Circle().strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                        if cloud.notificationUnreadCount > 0 {
+                            Text(cloud.notificationUnreadCount > 99 ? "99+" : "\(cloud.notificationUnreadCount)")
+                                .font(LumiTheme.font(size: 9.5, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 5)
+                                .frame(minHeight: 18)
+                                .background(Capsule().fill(Color.red))
+                                .offset(x: 9, y: -5)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(width: 44, height: 44)
+                }
+                .buttonStyle(LumiPressStyle(scale: 0.9))
+                .accessibilityLabel(cloud.notificationUnreadCount > 0
+                                    ? L10nFormat("消息，%lld 条未读", cloud.notificationUnreadCount)
+                                    : L10n("消息"))
+            }
 
             Menu {
                 ForEach(LumiAppearance.allCases) { appearance in
@@ -345,6 +378,20 @@ struct TopBar: View {
                 .environmentObject(store)
                 .environment(\.colorScheme, resolvedTopScheme)
                 .preferredColorScheme(resolvedTopScheme)
+        }
+        .sheet(isPresented: $showNotifications) {
+            NavigationStack {
+                LumiNotificationsView()
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            LumiToolbarAction(title: "关闭", symbol: "xmark", kind: .neutral) {
+                                showNotifications = false
+                            }
+                        }
+                    }
+            }
+            .environmentObject(store)
+            .environmentObject(cloud)
         }
     }
 

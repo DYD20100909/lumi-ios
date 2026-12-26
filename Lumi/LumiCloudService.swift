@@ -66,6 +66,7 @@ private struct LumiCloudAuthPayload: Decodable, Sendable {
     let refreshToken: String
     let accessExpiresIn: Int
     let refreshExpiresIn: Int
+    let deletionCancelled: Bool?
 }
 
 struct LumiCloudReleaseDownload: Decodable {
@@ -86,6 +87,75 @@ struct LumiCloudRelease: Decodable {
     let mandatory: Bool?
 }
 
+struct LumiCloudDeletion: Decodable, Equatable, Sendable {
+    let requestedAt: String?
+    let requestedBy: String?
+    let adminId: String?
+    let reason: String?
+    let userRecoverUntil: String?
+    let purgeAt: String?
+}
+
+struct LumiCloudDeletionResult: Decodable {
+    let status: String
+    let deletion: LumiCloudDeletion?
+}
+
+struct LumiSupportMessage: Identifiable, Decodable, Equatable, Sendable {
+    let id: String
+    let from: String
+    let text: String
+    let createdAt: String
+
+    var isFromUser: Bool { from == "user" }
+}
+
+struct LumiSupportThreadPage: Decodable {
+    let messages: [LumiSupportMessage]
+    let hasMore: Bool
+    let unreadForUser: Int
+    let lastReadAt: String?
+    let updatedAt: String?
+}
+
+struct LumiSupportSendResult: Decodable {
+    let message: LumiSupportMessage
+    let unreadForUser: Int?
+    let unreadForAdmin: Int?
+}
+
+struct LumiNotificationPayload: Decodable, Equatable, Sendable {
+    let messageId: String?
+    let userId: String?
+}
+
+struct LumiNotification: Identifiable, Decodable, Equatable, Sendable {
+    let id: String
+    let kind: String
+    let title: String
+    let body: String
+    let createdAt: String
+    var readAt: String?
+    let payload: LumiNotificationPayload?
+
+    var isUnread: Bool { readAt == nil || readAt?.isEmpty == true }
+}
+
+struct LumiNotificationList: Decodable {
+    let unreadCount: Int
+    let items: [LumiNotification]
+}
+
+enum LumiCloudWireDate {
+    static func date(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let value = fractional.date(from: raw) { return value }
+        return ISO8601DateFormatter().date(from: raw)
+    }
+}
+
 // MARK: - Errors
 
 struct LumiCloudRequestError: Error {
@@ -102,6 +172,10 @@ private func cloudInt(_ value: Any?) -> Int? {
 }
 
 private func cloudText(_ value: Any?) -> String? { value as? String }
+
+private func invalidCloudResponse(_ data: Data) -> LumiCloudRequestError {
+    LumiCloudRequestError(status: 0, code: "invalid_response", message: "", retryAfter: nil, body: data)
+}
 
 // MARK: - API client
 
@@ -239,6 +313,13 @@ final class LumiCloudManager: ObservableObject {
     @Published private(set) var updateChecking = false
     @Published private(set) var updateError: String?
     @Published private(set) var updateCheckedAt: Date?
+    @Published private(set) var notifications: [LumiNotification] = []
+    @Published private(set) var notificationUnreadCount = 0
+    @Published private(set) var notificationsLoading = false
+    @Published var notificationsError: String?
+    /// Set after DELETE /auth/account succeeds. LumiCloudView shows the
+    /// recovery timeline before returning to the sign-in screen.
+    @Published private(set) var deletionNotice: LumiCloudDeletion?
 
     private weak var store: LumiStore?
     private var started = false
@@ -248,6 +329,8 @@ final class LumiCloudManager: ObservableObject {
     private var refreshTask: Task<LumiCloudSession, Error>?
     private let networkMonitor = NWPathMonitor()
     private var monitorStarted = false
+    private var notificationLoop: Task<Void, Never>?
+    private var notificationGeneration = 0
 
     init() {
         session = LumiCloudKeychain.load()
@@ -263,7 +346,7 @@ final class LumiCloudManager: ObservableObject {
         return profiles[id]
     }
     var currentUser: LumiCloudUser? { session?.user }
-    var updateBuildNumber: Int { 82 }
+    var updateBuildNumber: Int { 83 }
 
     // MARK: Lifecycle
 
@@ -274,6 +357,7 @@ final class LumiCloudManager: ObservableObject {
         startNetworkMonitor()
         Task { [weak self] in await self?.checkForUpdates() }
         guard session != nil else { return }
+        restartNotificationPolling()
         Task { [weak self] in
             guard let self else { return }
             await self.syncAll(firstRun: false, announce: false)
@@ -282,6 +366,8 @@ final class LumiCloudManager: ObservableObject {
 
     func foregrounded() {
         guard session != nil else { return }
+        restartNotificationPolling()
+        Task { [weak self] in await self?.refreshNotifications(silent: true) }
         scheduleSync(after: 0.25)
     }
 
@@ -308,6 +394,110 @@ final class LumiCloudManager: ObservableObject {
             try? await Task.sleep(nanoseconds: UInt64(max(0.01, seconds) * 1_000_000_000))
             guard !Task.isCancelled, let self else { return }
             await self.syncAll(firstRun: false, announce: false)
+        }
+    }
+
+    // MARK: Notifications
+
+    private func stopNotificationPolling() {
+        notificationLoop?.cancel()
+        notificationLoop = nil
+    }
+
+    private func restartNotificationPolling() {
+        stopNotificationPolling()
+        guard session != nil else { return }
+        notificationLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.refreshNotifications(silent: true)
+                do { try await Task.sleep(nanoseconds: 25_000_000_000) } catch { return }
+            }
+        }
+    }
+
+    /// Pull the signed-in user's notification list. The quiet path is used by
+    /// the 25-second foreground poll and never surfaces transient network
+    /// errors over whatever the user is editing.
+    func refreshNotifications(silent: Bool = false) async {
+        guard let userID = session?.user.id else { return }
+        notificationGeneration += 1
+        let generation = notificationGeneration
+        if !silent {
+            notificationsLoading = true
+            notificationsError = nil
+        }
+        defer { if generation == notificationGeneration { notificationsLoading = false } }
+        do {
+            let data = try await authorizedRequest("/notifications?limit=30")
+            guard session?.user.id == userID, generation == notificationGeneration else { return }
+            let page = try JSONDecoder().decode(LumiNotificationList.self, from: data)
+            notifications = page.items
+            notificationUnreadCount = page.unreadCount
+            notificationsError = nil
+        } catch {
+            guard session?.user.id == userID, generation == notificationGeneration else { return }
+            if !silent { notificationsError = message(for: error) }
+        }
+    }
+
+    private func readCount(from data: Data, key: String) -> Int? {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return cloudInt(root[key])
+    }
+
+    private func isoNow() -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: Date())
+    }
+
+    @discardableResult
+    func markNotificationsRead(ids: Set<String>) async -> Bool {
+        guard let userID = session?.user.id, !ids.isEmpty else { return false }
+        do {
+            let data = try await authorizedRequest("/notifications/read", method: "POST", json: ["ids": Array(ids)])
+            guard session?.user.id == userID, let unread = readCount(from: data, key: "unreadCount") else { return false }
+            notificationGeneration += 1
+            let stamp = isoNow()
+            notifications = notifications.map { item in
+                guard ids.contains(item.id) else { return item }
+                var copy = item
+                if copy.readAt == nil { copy.readAt = stamp }
+                return copy
+            }
+            notificationUnreadCount = unread
+            notificationsError = nil
+            // The server also marks the linked support message(s) read. Pull
+            // the authoritative list so the thread unread and badge agree.
+            await refreshNotifications(silent: true)
+            return true
+        } catch {
+            notificationsError = message(for: error)
+            return false
+        }
+    }
+
+    @discardableResult
+    func markAllNotificationsRead() async -> Bool {
+        guard let userID = session?.user.id else { return false }
+        do {
+            let data = try await authorizedRequest("/notifications/read", method: "POST", json: ["all": true])
+            guard session?.user.id == userID, let unread = readCount(from: data, key: "unreadCount") else { return false }
+            notificationGeneration += 1
+            let stamp = isoNow()
+            notifications = notifications.map { item in
+                var copy = item
+                if copy.readAt == nil { copy.readAt = stamp }
+                return copy
+            }
+            notificationUnreadCount = unread
+            notificationsError = nil
+            await refreshNotifications(silent: true)
+            return true
+        } catch {
+            notificationsError = message(for: error)
+            return false
         }
     }
 
@@ -379,7 +569,7 @@ final class LumiCloudManager: ObservableObject {
                 return next
             } catch {
                 if let cloud = error as? LumiCloudRequestError,
-                   cloud.status == 401 || cloud.code == "invalid_refresh_token" || cloud.code == "account_disabled" {
+                   cloud.status == 401 || cloud.code == "invalid_refresh_token" || cloud.code == "account_disabled" || cloud.code == "account_deleted" {
                     self.clearLocalSession()
                 }
                 throw error
@@ -409,6 +599,13 @@ final class LumiCloudManager: ObservableObject {
     private func clearLocalSession() {
         session = nil
         conflicts = []
+        notifications = []
+        notificationUnreadCount = 0
+        notificationsError = nil
+        notificationsLoading = false
+        notificationGeneration += 1
+        deletionNotice = nil
+        stopNotificationPolling()
         LumiCloudKeychain.clear()
     }
 
@@ -432,6 +629,9 @@ final class LumiCloudManager: ObservableObject {
             case "email_send_failed": return L10n("验证码邮件这次没发出去，请稍后重试。")
             case "payload_too_large", "quota_exceeded": return L10n("这次要同步的内容太大了，先精简一些再试。")
             case "account_disabled": return L10n("这个账号目前被停用了。")
+            case "account_deleted": return L10n("这个账号已注销，无法登录了。")
+            case "invalid_message": return L10n("消息要在 1 到 2000 字之间，检查一下再发送吧。")
+            case "idempotency_conflict": return L10n("这条消息刚才已经发过，请刷新后再试。")
             case "revision_conflict": return L10n("云端和本机都有新改动，需要你选一份保留。")
             default: break
             }
@@ -453,10 +653,15 @@ final class LumiCloudManager: ObservableObject {
 
     func login(email: String, password: String) async throws {
         let data = try await client.request("/auth/login", method: "POST", json: ["email": email, "password": password])
-        storeSession(try decodeAuth(data))
+        let payload = try decodeAuth(data)
+        storeSession(payload)
         errorMessage = nil
         noticeMessage = nil
         await afterSignIn()
+        if payload.deletionCancelled == true {
+            noticeMessage = L10n("已取消注销，账号已恢复。")
+            errorMessage = nil
+        }
     }
 
     func register(email: String, code: String, password: String) async throws {
@@ -476,6 +681,8 @@ final class LumiCloudManager: ObservableObject {
         guard session != nil else { return }
         conflicts = []
         noticeMessage = nil
+        deletionNotice = nil
+        restartNotificationPolling()
         do { _ = try await reloadSettings() } catch { setError(error) }
         await syncAll(firstRun: true, announce: true)
     }
@@ -500,6 +707,57 @@ final class LumiCloudManager: ObservableObject {
     }
 
     func clearMessages() { errorMessage = nil; noticeMessage = nil }
+
+    // MARK: Support thread
+
+    private func queryEncoded(_ value: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=?")
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+
+    func loadSupportThread(before: String? = nil, limit: Int = 50) async throws -> LumiSupportThreadPage {
+        let safeLimit = min(max(limit, 1), 100)
+        var path = "/support/thread?limit=\(safeLimit)"
+        if let before { path += "&before=" + queryEncoded(before) }
+        let data = try await authorizedRequest(path)
+        do { return try JSONDecoder().decode(LumiSupportThreadPage.self, from: data) }
+        catch { throw invalidCloudResponse(data) }
+    }
+
+    func sendSupportMessage(text: String, clientMessageId: String) async throws -> LumiSupportSendResult {
+        let data = try await authorizedRequest("/support/messages", method: "POST",
+                                                 json: ["text": text, "clientMessageId": clientMessageId])
+        do { return try JSONDecoder().decode(LumiSupportSendResult.self, from: data) }
+        catch { throw invalidCloudResponse(data) }
+    }
+
+    func markSupportRead(upToMessageId: String) async throws -> Int {
+        let data = try await authorizedRequest("/support/read", method: "POST",
+                                                 json: ["upToMessageId": upToMessageId])
+        guard let unread = readCount(from: data, key: "unreadForUser") else { throw invalidCloudResponse(data) }
+        return unread
+    }
+
+    // MARK: Account deletion lifecycle
+
+    @discardableResult
+    func requestAccountDeletion(password: String) async throws -> LumiCloudDeletion {
+        let data = try await authorizedRequest("/auth/account", method: "DELETE", json: ["password": password])
+        let result: LumiCloudDeletionResult
+        do { result = try JSONDecoder().decode(LumiCloudDeletionResult.self, from: data) }
+        catch { throw invalidCloudResponse(data) }
+        guard result.status == "pending_deletion", let deletion = result.deletion else {
+            throw invalidCloudResponse(data)
+        }
+        clearLocalSession()
+        deletionNotice = deletion
+        noticeMessage = nil
+        errorMessage = nil
+        return deletion
+    }
+
+    func dismissDeletionNotice() { deletionNotice = nil }
 
     // MARK: Settings
 
