@@ -870,6 +870,10 @@ struct AppState: Codable, Equatable {
     /// widget instances can still override these from the system widget editor.
     var widgetEventIDs: [UUID]? = nil
     var widgetFeaturedEventID: UUID? = nil
+    /// Extra single-day slots for the signature-independent static widgets.
+    /// Keys are "2"…"5" (slot 1 uses widgetFeaturedEventID above). Optional so
+    /// older state files keep decoding without migration.
+    var widgetSlotEventIDs: [String: UUID]? = nil
     var stickyNote: String? = nil
     var online = OnlineState()
     var photoNotes: [String: LumiPhotoNote]? = nil

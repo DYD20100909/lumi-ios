@@ -68,8 +68,8 @@ check("struct LumiDaysWidget" in widget_swift, "multi-day widget exists")
 check("struct LumiFocusWidget" in widget_swift, "focus widget exists")
 check("LumiCountdownConfiguration" in widget_swift, "countdown widget is configurable")
 check("LumiDaysConfiguration" in widget_swift, "multi-day widget is configurable")
-check(widget_swift.count("StaticConfiguration(kind: kind, provider: Lumi") >= 3 and "StaticConfiguration(kind: kind, provider: LumiCountdownStaticProvider())" in widget_swift and "StaticConfiguration(kind: kind, provider: LumiDaysStaticProvider())" in widget_swift and "StaticConfiguration(kind: kind, provider: LumiFocusStaticProvider())" in widget_swift and widget_swift.count("AppIntentConfiguration(kind: kind, intent: LumiCountdownConfiguration.self, provider: LumiCountdownProvider())") == 1 and widget_swift.count("AppIntentConfiguration(kind: kind, intent: LumiDaysConfiguration.self, provider: LumiDaysProvider())") == 1, "static widgets stay registered and the new editable widgets use AppIntentConfiguration with the existing providers")
-check('let kind: String = "LumiCountdownWidgetEditable"' in widget_swift and 'let kind: String = "LumiDaysWidgetEditable"' in widget_swift and "LumiCountdownEditableWidget()" in widget_swift and "LumiDaysEditableWidget()" in widget_swift and "LumiWidgetsBundle" in widget_swift and "LumiWidgets/LumiWidgetIntents.swift" in (ROOT / "project.yml").read_text(encoding="utf-8") and "拾光 · 那一天（可编辑）" in widget_swift and "拾光 · 日子清单（可编辑）" in widget_swift, "new editable widget kinds are registered, share the AppIntent providers and compile the intent file into the app target")
+check(widget_swift.count("StaticConfiguration(kind: kind, provider: Lumi") >= 3 and "StaticConfiguration(kind: kind, provider: LumiCountdownStaticProvider())" in widget_swift and "StaticConfiguration(kind: kind, provider: LumiDaysStaticProvider())" in widget_swift and "StaticConfiguration(kind: kind, provider: LumiFocusStaticProvider())" in widget_swift and widget_swift.count("AppIntentConfiguration(kind: kind, intent: LumiCountdownConfiguration.self, provider: LumiCountdownProvider())") == 1 and widget_swift.count("AppIntentConfiguration(kind: kind, intent: LumiDaysConfiguration.self, provider: LumiDaysProvider())") == 1, "static widgets stay registered and the AppIntent definitions remain available for signed builds")
+check('let kind: String = "LumiCountdownWidgetEditable"' in widget_swift and 'let kind: String = "LumiDaysWidgetEditable"' in widget_swift and "LumiCountdownEditableWidget()" not in widget_swift and "LumiDaysEditableWidget()" not in widget_swift and "LumiCountdownSlotWidget(slot: 2)" in widget_swift and "LumiCountdownSlotWidget(slot: 3)" in widget_swift and "LumiCountdownSlotWidget(slot: 4)" in widget_swift and "LumiCountdownSlotWidget(slot: 5)" in widget_swift and "LumiCountdownWidgetSlot" in widget_swift and "makeSlotEntry(eventID:" in widget_swift and "snapshot.slotEventIDs?[String(slot)]" in widget_swift and "var widgetSlotEventIDs: [String: UUID]? = nil" in all_swift and "var slotEventIDs: [String: String]?" in widget_swift and "slotEventIDs: slotEventIDs" in all_swift, "signature-independent static slots 2-5 are registered and read their own in-app day; the broken AppIntent descriptors are no longer in the bundle")
 check('let kind: String = "LumiCountdownWidget"' in widget_swift and 'let kind: String = "LumiDaysWidget"' in widget_swift and 'let kind: String = "LumiFocusWidget"' in widget_swift and "StaticV2" not in widget_swift, "widgets keep the original kind names so already-placed widgets bind to the descriptor and do not turn white")
 check("LumiWidgetStore: appGroup=%d keychain=%d pasteboard=%d shared=%d groups=%ld keychainGroups=%ld" in widget_swift, "widget snapshot transport diagnostics log which transport is readable")
 check("signedEntitlementArray(\"com.apple.security.application-groups\")" in widget_swift and "private static let availableAppGroups: [String]" in widget_swift and "for group in availableAppGroups" in widget_swift and "signedEntitlementArray(\"keychain-access-groups\")" in widget_swift and "sharedKeychainGroupCandidates" in widget_swift and "forResource: \"embedded\", withExtension: \"mobileprovision\"" in widget_swift, "widget sharing discovers the actual signed app-group / keychain-access-group entitlements from the signed profile instead of assuming the paid team's group")
@@ -102,10 +102,12 @@ check(
     and widget_swift.count("entry.strings.changeDay") >= 3
     and "Text(strings.changeDay)" in widget_swift
     and "轻点组件右上角「换日子」即可选择" in widget_swift
-    and "「编辑小组件」只在名字带「可编辑」的新版组件上出现" in all_swift
+    and "上一版带「可编辑」字样的 AppIntent 组件在「全能签」等签名下可能选完变空白" in all_swift
+    and "4.7 已把它们从组件画廊移除" in all_swift
+    and "多块『那一天』" in all_swift
     and "长按菜单里不会出现「编辑小组件」" not in all_swift
-    and "拾光 · 那一天（可编辑）" in all_swift and "拾光 · 日子清单（可编辑）" in all_swift,
-    "widgets keep the Change day tap path and the guide now explains the editable widget gallery entries",
+    and "拾光 · 那一天 · 第 2 块" in all_swift,
+    "widgets keep the Change day tap path and the guide explains static per-slot fallback after editable AppIntents turned blank",
 )
 check("        startClock()\n        rescheduleEventNotifications()\n        // Always refresh" in all_swift, "widget snapshot is refreshed at app launch")
 
@@ -194,11 +196,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.6</string>" in plist and "<string>81</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.6"' in project and 'CURRENT_PROJECT_VERSION: "81"' in project, "project.yml version/build is final")
-check("<string>4.6</string>" in widget_plist and "<string>81</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.7</string>" in plist and "<string>82</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.7"' in project and 'CURRENT_PROJECT_VERSION: "82"' in project, "project.yml version/build is final")
+check("<string>4.7</string>" in widget_plist and "<string>82</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.6" in all_swift, "about page displays final version")
+check("v4.7" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -341,7 +343,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.6" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.7" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -635,9 +637,9 @@ check(
     and "UIApplication.shared.open(url)" in cloud_view
     and "/lumi/releases/ios/latest.json" in cloud_service
     and "where error.status == 404" in cloud_service
-    and "updateBuildNumber: Int { 81 }" in cloud_service
+    and "updateBuildNumber: Int { 82 }" in cloud_service
     and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
-    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 81 and only opens the download URL",
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 82 and only opens the download URL",
 )
 check(
     "LumiCloudView()" in settings_source and "cloudCard" in settings_source

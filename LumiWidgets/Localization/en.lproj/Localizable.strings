@@ -55,3 +55,9 @@
 "为这一块单独选日子、日期来源和样式。长按组件 →「编辑小组件」即可更改，每一块都不同。设计与开发：Daniel。" = "Choose the day, date source and style for this widget. Touch and hold → Edit Widget to change it; each widget is independent. Designed and developed by Daniel.";
 "拾光 · 日子清单（可编辑）" = "Lumi · Our Days (Editable)";
 "为这一块单独选最多五个日子，长按组件 →「编辑小组件」即可更改；每一块都不同。设计与开发：Daniel。" = "Choose up to five days for this widget. Touch and hold → Edit Widget to change them; each widget is independent. Designed and developed by Daniel.";
+
+"拾光 · 那一天 · 第 2 块" = "Lumi · That Day · Block 2";
+"拾光 · 那一天 · 第 3 块" = "Lumi · That Day · Block 3";
+"拾光 · 那一天 · 第 4 块" = "Lumi · That Day · Block 4";
+"拾光 · 那一天 · 第 5 块" = "Lumi · That Day · Block 5";
+"多块「那一天」的固定槽位：在 App「小组件选日 → 多块『那一天』」里为第 2–5 块各选一个日子。不需要长按编辑，任何签名都能显示。设计与开发：Daniel。" = "A fixed slot for multiple That Day widgets: pick a day for blocks 2–5 in App → Widget days → Multiple That Day. No long-press editing and no AppIntent signing requirement. Designed and developed by Daniel.";

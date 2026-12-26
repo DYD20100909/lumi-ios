@@ -1389,7 +1389,7 @@
 "还有 %lld 个类别等着你决定。" = "%lld more categories are waiting for your decision.";
 "重新发送（%lld 秒）" = "Resend in %llds";
 "验证码已发送到 %@，10 分钟内有效。" = "Code sent to %@. It's valid for 10 minutes.";
-"v4.6 · 为 iOS 18 打造" = "v4.6 · Made for iOS 18";
+"v4.7 · 为 iOS 18 打造" = "v4.7 · Made for iOS 18";
 "可选。不登录也可以继续使用，记录只留在这台设备。" = "Optional. You can keep using Lumi without signing in; records stay on this device.";
 "拾光云" = "Lumi Cloud";
 "有新版本" = "Update available";
@@ -1404,3 +1404,11 @@
 "添加方法：主屏幕长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择「那一天（可编辑）」或「日子清单（可编辑）」并添加。长按每一块新组件 →「编辑小组件」，就能为它单独选日子、日期来源和样式；每一块互不影响。旧的「那一天」「日子清单」是固定兼容版，只读取下面的默认选择。" = "To add one: touch and hold an empty area on the Home Screen → Edit / + at the top left → search for Lumi → choose That Day (Editable) or Our Days (Editable) and add it. Touch and hold each new widget → Edit Widget to choose its day, date source and style independently. The older That Day and Our Days widgets are fixed compatibility versions that read the shared defaults below.";
 "「编辑小组件」只在名字带「可编辑」的新版组件上出现。如果长按旧组件没有这个菜单，请在主屏幕删除旧组件，再从组件画廊添加「拾光 · 那一天（可编辑）」或「拾光 · 日子清单（可编辑）」。" = "Edit Widget appears only on the new editable widgets whose names include “Editable”. If an older widget has no Edit Widget menu, remove it from the Home Screen, then add Lumi · That Day (Editable) or Lumi · Our Days (Editable) from the widget gallery.";
 "这里设置的是旧版「那一天」「日子清单」组件共用的默认日子；修改后会立即刷新。要让每一块显示不同的日子，请添加名字带「可编辑」的新组件，在桌面长按它 →「编辑小组件」里单独选择。轻点桌面组件打开的就是这一页。" = "These are the shared defaults for the older That Day and Our Days widgets; changes refresh immediately. To show a different day on each widget, add a new widget whose name includes “Editable”, then touch and hold it → Edit Widget to choose separately. Tapping a widget opens this page.";
+
+"添加方法：主屏幕长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 第 1 块添加原来的「那一天」，第 2–5 块添加「拾光 · 那一天 · 第 N 块」。添加后回到本页「多块『那一天』」，给每一块各选一个日子；第 1 块用上面的「那一天 · 默认显示」。这些是普通静态组件，不需要长按编辑，也不受 AppIntent 签名限制。" = "To add one: touch and hold an empty area on the Home Screen → Edit / + at the top left → search for Lumi → add the original That Day for block 1, and That Day · Block N for blocks 2–5. Then choose a day for each block in Multiple That Day below. Block 1 uses That Day · Default above. These are ordinary static widgets: no long-press editing and no AppIntent signing requirement.";
+"上一版带「可编辑」字样的 AppIntent 组件在「全能签」等签名下可能选完变空白；4.7 已把它们从组件画廊移除。要多块不同日子，请添加「拾光 · 那一天 · 第 2 块」到「第 5 块」这些静态槽位。" = "The editable AppIntent widgets from the previous version can turn blank after selection under some signing services such as Quannengqian; 4.7 removes them from the gallery. For multiple different days, add the static slots Lumi · That Day · Block 2 through Block 5.";
+"下面的「那一天 · 默认显示」是第 1 块的；「多块『那一天』」给第 2–5 块分别选日子，「日子清单 · 一起显示」仍供所有旧版日子清单共用。改完会立即刷新；轻点桌面组件打开的就是本页。" = "That Day · Default below is for block 1; Multiple That Day sets blocks 2–5 separately, and Our Days · Together still applies to all older Our Days widgets. Changes refresh immediately; tapping a widget opens this page.";
+"多块「那一天」· 第 2–5 块" = "Multiple That Day · Blocks 2–5";
+"每块都是普通静态组件：在桌面添加「拾光 · 那一天 · 第 2 块」到「第 5 块」，再在这里给它们各选一个日子。第 1 块仍是上面的「那一天 · 默认显示」。不受 AppIntent 签名限制。" = "Each block is an ordinary static widget: add Lumi · That Day · Block 2 through Block 5, then choose one day for each below. Block 1 is still That Day · Default above. No AppIntent signing requirement.";
+"第 %lld 块" = "Block %lld";
+"这一块已恢复自动选择。" = "This block now uses automatic selection.";

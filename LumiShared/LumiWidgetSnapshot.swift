@@ -58,6 +58,9 @@ struct LumiWidgetSnapshot: Codable, Equatable {
     /// Default days chosen in the app for new / unconfigured widget instances.
     var pinnedEventIDs: [String]?
     var defaultEventID: String?
+    /// Extra in-app chosen days for the static per-slot widgets. Optional for
+    /// reading snapshots written before those widgets existed.
+    var slotEventIDs: [String: String]?
 
     init(
         title: String,
@@ -70,7 +73,8 @@ struct LumiWidgetSnapshot: Codable, Equatable {
         stickyNote: String? = nil,
         language: String? = nil,
         pinnedEventIDs: [String]? = nil,
-        defaultEventID: String? = nil
+        defaultEventID: String? = nil,
+        slotEventIDs: [String: String]? = nil
     ) {
         self.title = title
         self.targetDate = targetDate
@@ -83,6 +87,7 @@ struct LumiWidgetSnapshot: Codable, Equatable {
         self.language = language
         self.pinnedEventIDs = pinnedEventIDs
         self.defaultEventID = defaultEventID
+        self.slotEventIDs = slotEventIDs
     }
 
     var allEvents: [LumiWidgetEvent] {

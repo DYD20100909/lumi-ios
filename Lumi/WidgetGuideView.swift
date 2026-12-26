@@ -16,12 +16,12 @@ struct WidgetGuideView: View {
                 Text("把重要的日子，放在抬眼就能看见的地方")
                     .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-        Text("添加方法：主屏幕长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 选择「那一天（可编辑）」或「日子清单（可编辑）」并添加。长按每一块新组件 →「编辑小组件」，就能为它单独选日子、日期来源和样式；每一块互不影响。旧的「那一天」「日子清单」是固定兼容版，只读取下面的默认选择。")
+        Text("添加方法：主屏幕长按空白处 → 左上角「编辑 / +」→ 搜索「拾光 Lumi」→ 第 1 块添加原来的「那一天」，第 2–5 块添加「拾光 · 那一天 · 第 N 块」。添加后回到本页「多块『那一天』」，给每一块各选一个日子；第 1 块用上面的「那一天 · 默认显示」。这些是普通静态组件，不需要长按编辑，也不受 AppIntent 签名限制。")
                     .font(LumiTheme.font(size: 13))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("「编辑小组件」只在名字带「可编辑」的新版组件上出现。如果长按旧组件没有这个菜单，请在主屏幕删除旧组件，再从组件画廊添加「拾光 · 那一天（可编辑）」或「拾光 · 日子清单（可编辑）」。")
+                Text("上一版带「可编辑」字样的 AppIntent 组件在「全能签」等签名下可能选完变空白；4.7 已把它们从组件画廊移除。要多块不同日子，请添加「拾光 · 那一天 · 第 2 块」到「第 5 块」这些静态槽位。")
                     .font(LumiTheme.font(size: 12.5, weight: .semibold))
                     .foregroundStyle(LumiTheme.accentForeground)
                     .lineSpacing(2)
@@ -121,14 +121,15 @@ struct WidgetSelectionView: View {
                 Text("桌面小组件显示哪些日子")
                     .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
-                Text("这里设置的是旧版「那一天」「日子清单」组件共用的默认日子；修改后会立即刷新。要让每一块显示不同的日子，请添加名字带「可编辑」的新组件，在桌面长按它 →「编辑小组件」里单独选择。轻点桌面组件打开的就是这一页。")
+                Text("下面的「那一天 · 默认显示」是第 1 块的；「多块『那一天』」给第 2–5 块分别选日子，「日子清单 · 一起显示」仍供所有旧版日子清单共用。改完会立即刷新；轻点桌面组件打开的就是本页。")
                     .font(LumiTheme.font(size: 13))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                 singleCard
+                slotCard
                 listCard
-                if !selectedIDs.isEmpty || activeSingleID != nil {
+                if !selectedIDs.isEmpty || activeSingleID != nil || !(store.state.widgetSlotEventIDs ?? [:]).isEmpty {
                     Button(action: resetSelections) {
                         Label("恢复自动选择", systemImage: "arrow.counterclockwise")
                             .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
@@ -166,6 +167,43 @@ struct WidgetSelectionView: View {
                     ForEach(events) { event in
                         singleChip(title: event.title, selected: activeSingleID == event.id) {
                             selectSingle(event.id)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lumiCard(corner: 24, padding: 16)
+    }
+
+    private func activeSlotID(_ slot: Int) -> UUID? {
+        guard let id = store.state.widgetSlotEventIDs?[String(slot)], events.contains(where: { $0.id == id }) else { return nil }
+        return id
+    }
+
+    private var slotCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label("多块「那一天」· 第 2–5 块", systemImage: "square.stack.3d.up.fill")
+                .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
+            Text("每块都是普通静态组件：在桌面添加「拾光 · 那一天 · 第 2 块」到「第 5 块」，再在这里给它们各选一个日子。第 1 块仍是上面的「那一天 · 默认显示」。不受 AppIntent 签名限制。")
+                .font(LumiTheme.font(size: 11.5))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(2...5, id: \.self) { slot in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10nFormat("第 %lld 块", slot))
+                        .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            singleChip(title: L10n("自动"), selected: activeSlotID(slot) == nil) {
+                                selectSlot(slot, nil)
+                            }
+                            ForEach(events) { event in
+                                singleChip(title: event.title, selected: activeSlotID(slot) == event.id) {
+                                    selectSlot(slot, event.id)
+                                }
+                            }
                         }
                     }
                 }
@@ -284,9 +322,27 @@ struct WidgetSelectionView: View {
         }
     }
 
+    private func selectSlot(_ slot: Int, _ id: UUID?) {
+        if store.state.settings.haptics { LumiFeedback.selection() }
+        var slots = store.state.widgetSlotEventIDs ?? [:]
+        let key = String(slot)
+        if let id {
+            if slots[key] == id { slots.removeValue(forKey: key) } else { slots[key] = id }
+        } else {
+            slots.removeValue(forKey: key)
+        }
+        store.state.widgetSlotEventIDs = slots.isEmpty ? nil : slots
+        if let event = events.first(where: { $0.id == id }) {
+            store.showToast(L10nFormat("「那一天」将显示：%@", event.title), symbol: "hourglass")
+        } else {
+            store.showToast("这一块已恢复自动选择。", symbol: "hourglass")
+        }
+    }
+
     private func resetSelections() {
         store.state.widgetEventIDs = nil
         store.state.widgetFeaturedEventID = nil
+        store.state.widgetSlotEventIDs = nil
         store.showToast("已恢复为自动选择。", symbol: "arrow.counterclockwise")
     }
 }

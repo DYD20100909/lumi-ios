@@ -8,8 +8,10 @@ import WidgetKit
 struct LumiWidgetsBundle: WidgetBundle {
     var body: some Widget {
         LumiFocusLiveActivity()
-        LumiCountdownEditableWidget()
-        LumiDaysEditableWidget()
+        LumiCountdownSlotWidget(slot: 2)
+        LumiCountdownSlotWidget(slot: 3)
+        LumiCountdownSlotWidget(slot: 4)
+        LumiCountdownSlotWidget(slot: 5)
         LumiCountdownWidget()
         LumiDaysWidget()
         LumiFocusWidget()
@@ -459,6 +461,18 @@ struct LumiCountdownProvider: AppIntentTimelineProvider {
         }
         return "\(year)年\(month)月\(day)日"
     }
+
+    /// Static slot widgets can't receive an AppIntent. Read the day chosen for
+    /// that slot from the app snapshot, falling back to the normal primary day.
+    func makeSlotEntry(eventID: String?) -> LumiCountdownEntry {
+        let snapshot = LumiWidgetStore.load()
+        if let eventID, let event = snapshot.allEvents.first(where: { $0.id == eventID }) {
+            var configuration = LumiCountdownConfiguration()
+            configuration.event = LumiWidgetEntity(event: event)
+            return makeEntry(configuration: configuration)
+        }
+        return makeEntry(configuration: LumiCountdownConfiguration())
+    }
 }
 
 struct LumiCountdownWidgetView: View {
@@ -738,6 +752,53 @@ struct LumiCountdownWidget: Widget {
         }
         .configurationDisplayName("拾光 · 那一天")
         .description("把选定的日子放在桌面，自动更新倒数或纪念日。轻点组件右上角「换日子」即可选择。设计与开发：Daniel。")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+/// Signature-independent fallback for multiple single-day widgets: each slot
+/// is its own static kind, so WidgetKit never needs to resolve an AppIntent.
+/// The day is chosen in App → 小组件 → 多块「那一天」.
+struct LumiCountdownSlotProvider: TimelineProvider {
+    let slot: Int
+
+    private func entry() -> LumiCountdownEntry {
+        let snapshot = LumiWidgetStore.load()
+        return LumiCountdownProvider().makeSlotEntry(eventID: snapshot.slotEventIDs?[String(slot)])
+    }
+
+    func placeholder(in context: Context) -> LumiCountdownEntry { entry() }
+
+    func getSnapshot(in context: Context, completion: @escaping (LumiCountdownEntry) -> Void) {
+        completion(entry())
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LumiCountdownEntry>) -> Void) {
+        let entry = entry()
+        completion(Timeline(entries: [entry], policy: .after(nextRefresh(entry.date))))
+    }
+}
+
+struct LumiCountdownSlotWidget: Widget {
+    let slot: Int
+    var kind: String { "LumiCountdownWidgetSlot\(slot)" }
+
+    private var displayName: LocalizedStringResource {
+        switch slot {
+        case 2: return "拾光 · 那一天 · 第 2 块"
+        case 3: return "拾光 · 那一天 · 第 3 块"
+        case 4: return "拾光 · 那一天 · 第 4 块"
+        default: return "拾光 · 那一天 · 第 5 块"
+        }
+    }
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: LumiCountdownSlotProvider(slot: slot)) { entry in
+            LumiCountdownWidgetView(entry: entry)
+                .widgetURL(LumiDeepLink.widgetPickerURL)
+        }
+        .configurationDisplayName(displayName)
+        .description("多块「那一天」的固定槽位：在 App「小组件选日 → 多块『那一天』」里为第 2–5 块各选一个日子。不需要长按编辑，任何签名都能显示。设计与开发：Daniel。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
