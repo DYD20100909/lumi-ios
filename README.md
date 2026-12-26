@@ -31,6 +31,8 @@
 - 既有 iOS 通知继续保留：日子/纪念日 09:00 与 7/3/1 天前、强提醒额外 14/5/2、待办 10 分钟前/到点/逾期 5 分钟、每日一句每周 7 条 08:30、专注完成 `UNTimeIntervalNotificationTrigger`。
 - `verify-15.py` **465 checks / 0 errors**（en / zh-Hant 各 1401 keys）；新增对每日纸条、权限状态、系统设置按钮及前台刷新的静态断言。
 
+**构建（4.9）**：GitHub Actions run `51877218781`（commit `9afd095`）macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 4.9 / build 84；未签名 IPA 4,849,151 bytes，SHA-256 `2273F7FF92610B5E53D29FC9EE8A59F1BC85749A7020835D5BA2D4CC949437BC`。真机通知权限/每日纸条触发仍需你 iPhone 上确认。
+
 ### 4.8（build 83）· 用户端客服、站内通知与 15/60 天注销生命周期
 
 - 新增 `Lumi/LumiSupportView.swift`。登录拾光云后，设置多出「消息与客服」卡片：**帮助与客服**打开一条用户唯一的纯文字客服线程，**消息与通知**打开站内通知；未登录时只显示登录入口，不拉数据。
