@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.8（build 83）
+> 版本：4.9（build 84）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,13 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.9（build 84）· 每日纸条提醒 + 通知权限可见性
+
+- 新增「每日纸条」独立提醒：默认开，UserDefaults `LumiDailyNoteReminderEnabledV1`；`rescheduleEventNotifications()` 每天 **20:30** 加 1 条 repeating `UNCalendarNotificationTrigger`（identifier `lumi.dailyNote.1`，标题「今日纸条」，正文「停一下，写下今天的一句吧。」）；重新排程的删除前缀、guard 与 `eventBudget = 42 + requests.count` 预算都包含它，仍给日子/待办留额度且不超 63 + 专注 1 = 64。设置里放在「每日一句」旁边，关掉立即重排；重置全部设置时恢复默认 true。
+- 新增 `LumiNotificationPermissionState`（unknown / notDetermined / allowed / denied）与 `@Published notificationPermissionState`：`requestNotificationPermissionIfNeeded()` 每次读取后写入真实状态；`refreshNotificationPermissionState()` 只读不弹窗，在 Settings `.onAppear`、RootView scenePhase `.active` 时刷新。当 `.denied`，消息提醒卡片显示「系统通知被关闭了」提示和「打开系统设置」按钮（`UIApplication.openSettingsURLString`），不会把被拒状态伪装成已开启；不再额外弹权限请求。
+- 既有 iOS 通知继续保留：日子/纪念日 09:00 与 7/3/1 天前、强提醒额外 14/5/2、待办 10 分钟前/到点/逾期 5 分钟、每日一句每周 7 条 08:30、专注完成 `UNTimeIntervalNotificationTrigger`。
+- `verify-15.py` **465 checks / 0 errors**（en / zh-Hant 各 1401 keys）；新增对每日纸条、权限状态、系统设置按钮及前台刷新的静态断言。
 
 ### 4.8（build 83）· 用户端客服、站内通知与 15/60 天注销生命周期
 

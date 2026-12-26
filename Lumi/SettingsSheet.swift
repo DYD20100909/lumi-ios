@@ -47,6 +47,7 @@ struct SettingsSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(32)
+        .onAppear { store.refreshNotificationPermissionState() }
         .background(LumiInterfaceStyleBridge(style: uiOverrideStyle).frame(width: 0, height: 0))
         .alert("重置所有数据？", isPresented: $confirmReset) {
             Button("取消", role: .cancel) {}
@@ -475,6 +476,59 @@ struct SettingsSheet: View {
             .tint(LumiTheme.accent)
             .disabled(!store.state.settings.notifications)
             .opacity(store.state.settings.notifications ? 1 : 0.55)
+            Toggle(isOn: Binding(
+                get: { store.dailyNoteReminderEnabled },
+                set: { store.setDailyNoteReminderEnabled($0) }
+            )) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("每日纸条")
+                        .font(LumiTheme.font(size: 14, weight: .medium))
+                    Text("每天晚上 20:30 提醒你写下今天的纸条；关掉则无。")
+                        .font(LumiTheme.font(size: 10.5))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+            }
+            .tint(LumiTheme.accent)
+            .disabled(!store.state.settings.notifications)
+            .opacity(store.state.settings.notifications ? 1 : 0.55)
+            if store.notificationPermissionState == .denied {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "bell.slash.fill")
+                            .font(LumiTheme.font(size: 13, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accentForeground)
+                            .padding(.top, 1)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("系统通知被关闭了")
+                                .font(LumiTheme.font(size: 12.5, weight: .semibold))
+                            Text("到 iPhone「设置 → 通知 → 拾光」允许通知，才能收到提醒。")
+                                .font(LumiTheme.font(size: 10.5))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Button {
+                        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                        UIApplication.shared.open(url)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "gear")
+                            Text("打开系统设置")
+                        }
+                        .font(LumiTheme.font(size: 12, weight: .semibold))
+                        .foregroundStyle(LumiTheme.accentForeground)
+                        .frame(minHeight: 44)
+                        .padding(.horizontal, 12)
+                        .background(Capsule().fill(LumiTheme.accent.opacity(0.12)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("打开 iPhone 设置中的拾光通知权限")
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LumiTheme.accent.opacity(0.07)))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.accent.opacity(0.22), lineWidth: 1))
+            }
             Text("未完成且有截止时间的待办会在截止前 10 分钟、到点和逾期 5 分钟后提醒；逾期提醒会告诉你还有几条未办。开启 Apple 日历同步后，提前 / 到点提醒由 Apple 日历负责，拾光保留逾期汇总提醒。")
                 .font(LumiTheme.font(size: 10.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
@@ -882,7 +936,7 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v4.8 · 为 iOS 18 打造")
+            Text("v4.9 · 为 iOS 18 打造")
                         .font(LumiTheme.font(size: 10.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }

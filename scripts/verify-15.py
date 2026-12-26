@@ -196,11 +196,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.8</string>" in plist and "<string>83</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.8"' in project and 'CURRENT_PROJECT_VERSION: "83"' in project, "project.yml version/build is final")
-check("<string>4.8</string>" in widget_plist and "<string>83</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.9</string>" in plist and "<string>84</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.9"' in project and 'CURRENT_PROJECT_VERSION: "84"' in project, "project.yml version/build is final")
+check("<string>4.9</string>" in widget_plist and "<string>84</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.8" in all_swift, "about page displays final version")
+check("v4.9" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -328,6 +328,22 @@ check("NSCalendarsFullAccessUsageDescription" in plist and "import EventKit" in 
 check("todoCalendarEnabled" in all_swift and "setTodoCalendarSyncEnabled" in all_swift and "calendarHandlesTodoReminders" in all_swift and "content.interruptionLevel = .timeSensitive" in all_swift and "content.subtitle = subtitle" in all_swift, "calendar ownership avoids duplicate todo notifications and important to-dos get richer time-sensitive local alerts")
 check("private static let impactGenerator" in all_swift and "impactGenerator.impactOccurred(intensity: 0.82)" in all_swift and "static func prepare()" in all_swift and "LumiFeedback.prepare()" in all_swift, "haptic generators are reused and pre-warmed for lower-latency touch feedback")
 check("dailyQuoteNotificationPrefix" in all_swift and "for weekday in 1...7" in all_swift and "content.body = LumiLogic.quote(at: fireDate, shift: state.quoteShift)" in all_swift and "setDailyQuoteEnabled" in all_swift and "LumiDailyQuoteEnabledV1" in all_swift, "a different local daily quote repeats every weekday at 08:30 and can be switched off independently")
+check(
+    "dailyNoteReminderEnabled" in all_swift and "LumiDailyNoteReminderEnabledV1" in all_swift
+    and "dailyNoteNotificationPrefix" in all_swift and "noteComponents.hour = 20" in all_swift
+    and "setDailyNoteReminderEnabled" in all_swift
+    and "今日纸条" in all_swift and "停一下，写下今天的一句吧。" in all_swift,
+    "a daily note reminder repeats at 20:30, is persisted in UserDefaults and can be switched off independently"
+)
+check(
+    "notificationPermissionState" in all_swift and "LumiNotificationPermissionState" in all_swift
+    and "refreshNotificationPermissionState()" in all_swift
+    and "UIApplication.openSettingsURLString" in all_swift
+    and "系统通知被关闭了" in all_swift and "bell.slash.fill" in all_swift
+    and "refreshNotificationPermissionState()" in (APP / "RootView.swift").read_text(encoding="utf-8"),
+    "Settings shows a visible permission notice and an Open Settings button when system notifications are denied, refreshed on foreground"
+)
+
 check("let overdue = due.addingTimeInterval(5 * 60)" in all_swift and "unfinishedTodoCount" in all_swift and "已经过了截止时间。你还有 %lld 条未办。" in all_swift and "requests.count < 63" in all_swift, "five minutes after a deadline Lumi sends an overdue summary that counts all unfinished to-dos, while respecting the 64-request budget")
 check("忘记密码？" in all_swift and "func resetForForgottenPasscode()" in all_swift and "LumiPasscodeStore.clear()" in all_swift and "重置整个应用" in all_swift, "the lock screen offers a confirmed full-app reset for a forgotten passcode")
 check("func rebuild(from state: AppState) async" in all_swift and "LumiTimelineBuilder.make(assets: assets, state: state, language: language)" in all_swift and '"拍摄时间未知", language: language' in all_swift, "photo timeline snapshots are built off the main actor for large libraries")
@@ -343,7 +359,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.8" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.9" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -637,9 +653,9 @@ check(
     and "UIApplication.shared.open(url)" in cloud_view
     and "/lumi/releases/ios/latest.json" in cloud_service
     and "where error.status == 404" in cloud_service
-    and "updateBuildNumber: Int { 83 }" in cloud_service
+    and "updateBuildNumber: Int { 84 }" in cloud_service
     and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
-    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 83 and only opens the download URL",
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 84 and only opens the download URL",
 )
 check(
     "LumiCloudView()" in settings_source and "cloudCard" in settings_source

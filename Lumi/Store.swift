@@ -13,6 +13,15 @@ enum LumiToggle {
     case autoNext, sound, notifications, haptics
 }
 
+/// Mirrors the real system notification authorization so Settings never
+/// claims reminders will arrive when iOS has denied them.
+enum LumiNotificationPermissionState: Equatable {
+    case unknown
+    case notDetermined
+    case allowed
+    case denied
+}
+
 @MainActor
 final class LumiStore: ObservableObject {
     @Published var state: AppState {
@@ -63,6 +72,10 @@ final class LumiStore: ObservableObject {
     /// A short good-morning line at 08:30. Defaults to on; only takes effect
     /// when the master notification switch and system permission allow it.
     @Published var dailyQuoteEnabled = UserDefaults.standard.object(forKey: "LumiDailyQuoteEnabledV1") as? Bool ?? true
+    /// A gentle reminder to write today's note at 20:30. Stored outside
+    /// AppState like the daily quote setting; defaults to on.
+    @Published var dailyNoteReminderEnabled = UserDefaults.standard.object(forKey: "LumiDailyNoteReminderEnabledV1") as? Bool ?? true
+    @Published private(set) var notificationPermissionState: LumiNotificationPermissionState = .unknown
     @Published var isLocked = false
     /// A one-time message shown after the app recovers from a corrupt or
     /// unreadable state.json. The original file is preserved beside it.
@@ -1567,6 +1580,14 @@ final class LumiStore: ObservableObject {
         if state.settings.haptics { LumiFeedback.selection() }
     }
 
+    func setDailyNoteReminderEnabled(_ enabled: Bool) {
+        guard enabled != dailyNoteReminderEnabled else { return }
+        dailyNoteReminderEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "LumiDailyNoteReminderEnabledV1")
+        rescheduleEventNotifications()
+        if state.settings.haptics { LumiFeedback.selection() }
+    }
+
     /// Coalesce a burst of todo edits into one EventKit pass. Only changes to
     /// todos call this, so the clock ticking never touches the calendar.
     private func scheduleTodoCalendarSync() {
@@ -2006,7 +2027,7 @@ final class LumiStore: ObservableObject {
             "LumiAISharePhotoNotesV1", "LumiAIShareSettingsV1",
             "LumiTabScrollOffsetsV1", LumiTheme.accentDefaultsKey,
             LumiTheme.fontDefaultsKey, Self.eventZoneDefaultsKey,
-            "LumiTodoCalendarSyncEnabledV1", "LumiDailyQuoteEnabledV1",
+            "LumiTodoCalendarSyncEnabledV1", "LumiDailyQuoteEnabledV1", "LumiDailyNoteReminderEnabledV1",
         ] {
             defaults.removeObject(forKey: key)
         }
@@ -2017,6 +2038,7 @@ final class LumiStore: ObservableObject {
         LumiTheme.setAccentHex("")
         LumiTheme.setFontChoice(.system)
         dailyQuoteEnabled = true
+        dailyNoteReminderEnabled = true
         rescheduleEventNotifications()
         showToast("已重置拾光，可以重新开始了。", symbol: "arrow.counterclockwise")
         return true
@@ -2032,7 +2054,28 @@ final class LumiStore: ObservableObject {
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
             settings = await center.notificationSettings()
         }
+        notificationPermissionState = Self.permissionState(for: settings.authorizationStatus)
         return settings.authorizationStatus
+    }
+
+    private static func permissionState(for status: UNAuthorizationStatus) -> LumiNotificationPermissionState {
+        switch status {
+        case .authorized, .provisional, .ephemeral: return .allowed
+        case .denied: return .denied
+        case .notDetermined: return .notDetermined
+        @unknown default: return .unknown
+        }
+    }
+
+    /// Refresh the visible permission hint when Settings opens or the app
+    /// returns from the system Settings app (for example after allowing
+    /// notifications there). This does not show a permission prompt.
+    func refreshNotificationPermissionState() {
+        Task { [weak self] in
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            guard let self else { return }
+            self.notificationPermissionState = Self.permissionState(for: settings.authorizationStatus)
+        }
     }
 
     private func scheduleTimerNotification() {
@@ -2066,6 +2109,7 @@ final class LumiStore: ObservableObject {
     private let eventNotificationPrefix = "lumi.event."
     private let todoNotificationPrefix = "lumi.todo."
     private let dailyQuoteNotificationPrefix = "lumi.daily."
+    private let dailyNoteNotificationPrefix = "lumi.dailyNote."
 
     /// Local reminders for days, anniversaries and dated to-dos. iOS keeps at
     /// most 64 pending notifications, so day reminders stop at 42 and to-dos
@@ -2090,9 +2134,9 @@ final class LumiStore: ObservableObject {
             let pending = await center.pendingNotificationRequests()
             guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
             center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter {
-                $0.hasPrefix(prefix) || $0.hasPrefix(todoPrefix) || $0.hasPrefix(self.dailyQuoteNotificationPrefix)
+                $0.hasPrefix(prefix) || $0.hasPrefix(todoPrefix) || $0.hasPrefix(self.dailyQuoteNotificationPrefix) || $0.hasPrefix(self.dailyNoteNotificationPrefix)
             })
-            guard enabled, !events.isEmpty || !todos.isEmpty || self.dailyQuoteEnabled else { return }
+            guard enabled, !events.isEmpty || !todos.isEmpty || self.dailyQuoteEnabled || self.dailyNoteReminderEnabled else { return }
             let status = await self.requestNotificationPermissionIfNeeded()
             guard !Task.isCancelled, generation == self.eventNotificationGeneration else { return }
             guard status == .authorized || status == .provisional || status == .ephemeral else { return }
@@ -2132,6 +2176,24 @@ final class LumiStore: ObservableObject {
                         trigger: UNCalendarNotificationTrigger(dateMatching: fireComponents, repeats: true)
                     ))
                 }
+            }
+
+            // One repeating reminder at 20:30 to write today's note. The
+            // daily note itself is local content; no cloud request is made.
+            if self.dailyNoteReminderEnabled {
+                var noteComponents = DateComponents()
+                noteComponents.hour = 20
+                noteComponents.minute = 30
+                noteComponents.second = 0
+                let noteContent = UNMutableNotificationContent()
+                noteContent.title = L10n("今日纸条")
+                noteContent.body = L10n("停一下，写下今天的一句吧。")
+                noteContent.sound = .default
+                requests.append(UNNotificationRequest(
+                    identifier: "\(self.dailyNoteNotificationPrefix)1",
+                    content: noteContent,
+                    trigger: UNCalendarNotificationTrigger(dateMatching: noteComponents, repeats: true)
+                ))
             }
             let eventBudget = 42 + requests.count
 

@@ -145,6 +145,7 @@ struct RootView: View {
             case .active:
                 hideForPrivacy = false
                 if store.state.settings.haptics { LumiFeedback.prepare() }
+                store.refreshNotificationPermissionState()
             @unknown default:
                 break
             }

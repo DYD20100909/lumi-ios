@@ -1389,7 +1389,7 @@
 "还有 %lld 个类别等着你决定。" = "%lld more categories are waiting for your decision.";
 "重新发送（%lld 秒）" = "Resend in %llds";
 "验证码已发送到 %@，10 分钟内有效。" = "Code sent to %@. It's valid for 10 minutes.";
-"v4.8 · 为 iOS 18 打造" = "v4.8 · Made for iOS 18";
+"v4.9 · 为 iOS 18 打造" = "v4.9 · Made for iOS 18";
 "可选。不登录也可以继续使用，记录只留在这台设备。" = "Optional. You can keep using Lumi without signing in; records stay on this device.";
 "拾光云" = "Lumi Cloud";
 "有新版本" = "Update available";
@@ -1478,3 +1478,10 @@
 "这条消息刚才已经发过，请刷新后再试。" = "這條訊息剛才已經發過，請重新整理後再試。";
 "重新加载" = "重新載入";
 "重试发送" = "重試傳送";
+
+"每日纸条" = "每日紙條";
+"每天晚上 20:30 提醒你写下今天的纸条；关掉则无。" = "每天晚上 20:30 提醒你寫下今天的紙條；關掉則無。";
+"系统通知被关闭了" = "系統通知已關閉";
+"到 iPhone「设置 → 通知 → 拾光」允许通知，才能收到提醒。" = "到 iPhone「設定 → 通知 → 拾光」允許通知，才能收到提醒。";
+"打开 iPhone 设置中的拾光通知权限" = "開啟 iPhone 設定中的拾光通知權限。";
+"停一下，写下今天的一句吧。" = "停一下，寫下今天的一句吧。";
