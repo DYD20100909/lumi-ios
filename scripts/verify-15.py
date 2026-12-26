@@ -196,11 +196,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.9</string>" in plist and "<string>84</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.9"' in project and 'CURRENT_PROJECT_VERSION: "84"' in project, "project.yml version/build is final")
-check("<string>4.9</string>" in widget_plist and "<string>84</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.10</string>" in plist and "<string>85</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.10"' in project and 'CURRENT_PROJECT_VERSION: "85"' in project, "project.yml version/build is final")
+check("<string>4.10</string>" in widget_plist and "<string>85</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.9" in all_swift, "about page displays final version")
+check("v4.10" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -359,7 +359,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.9" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.10" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -460,7 +460,7 @@ check("struct AIDataScopeSheet: View" in root_source and "查看将发送的文�
 check("@AppStorage(\"LumiAIDataConsentV1\")" in root_source and "if store.aiMode == .deepSeek, !aiDataConsent" in root_source and "showDataScope = true" in root_source and "beginSend(text:" in root_source, "P1: no DeepSeek request is sent before consent and the pending message only sends on confirm")
 check("if aiShareEvents {" in store and "事件、日记与首页主卡：用户已关闭自动附带" in store and "if aiShareTodos {" in store and "if aiSharePhotoNotes {" in store and "if aiShareSettings {" in store and "setAIShareEvents(" in store, "P1: automatic context has independent event, todo, photo-note and settings toggles")
 check("struct AIDataScopeSheet" in root_source and "scopeToggle(title: \"日子、日记与主卡\"" in root_source and "scopeToggle(title: \"待办\"" in root_source and "scopeToggle(title: \"照片备注\"" in root_source and "scopeToggle(title: \"设置、专注与联网摘要\"" in root_source, "P1: the scope sheet exposes all four context categories")
-check("store.aiMode == .local" in root_source and "发送时会一并上传这张压缩图" in root_source and "这张照片没能准备好发送" in store and "\"type\": \"image_url\"" in store and "\"detail\": \"high\"" in store and "deepseek-flash" in store and "照片原图不会上传" not in root_source, "P1: attached photos become direct image_url input for deepseek-flash; the composer and privacy copy say the compressed image is uploaded")
+check("store.aiMode == .local" in root_source and "这次会把 %lld 张本机压缩的图片发给 DeepSeek Flash 识图。" in root_source and "有照片没能准备好发送，请重选后再试。" in store and "\"type\": \"image_url\"" in store and "\"detail\": \"high\"" in store and "deepseek-flash" in store and "照片原图不会上传" not in root_source, "P1: attached photos become direct image_url input for deepseek-flash; the consent and privacy copy say the compressed images are uploaded")
 check(
     "} onDecline: {" in root_source
     and "store.setAIMode(.local)" in root_source
@@ -534,7 +534,7 @@ check(
 )
 check(
     (APP / "SettingsSheet.swift").read_text(encoding="utf-8").count(".padding(.bottom, LumiLayout.tabContentBottomClearance)") == 5
-    and (APP / "LumiHealthViews.swift").read_text(encoding="utf-8").count(".padding(.bottom, LumiLayout.tabContentBottomClearance)") == 2
+    and (APP / "LumiHealthViews.swift").read_text(encoding="utf-8").count(".padding(.bottom, LumiLayout.tabContentBottomClearance)") == 1 and ".padding(.bottom, LumiLayout.sleepScrollBottomClearance)" in (APP / "LumiHealthViews.swift").read_text(encoding="utf-8")
     and ".padding(.bottom, LumiLayout.tabContentBottomClearance)" in (APP / "TodoView.swift").read_text(encoding="utf-8")
     and "padding(.bottom, LumiLayout.tabContentBottomClearance)" in photo_source
     and "Each pushed Tools page owns its bottom runway inside its ScrollView." in (APP / "SettingsSheet.swift").read_text(encoding="utf-8")
@@ -653,9 +653,9 @@ check(
     and "UIApplication.shared.open(url)" in cloud_view
     and "/lumi/releases/ios/latest.json" in cloud_service
     and "where error.status == 404" in cloud_service
-    and "updateBuildNumber: Int { 84 }" in cloud_service
+    and "updateBuildNumber: Int { 85 }" in cloud_service
     and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
-    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 84 and only opens the download URL",
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 85 and only opens the download URL",
 )
 check(
     "LumiCloudView()" in settings_source and "cloudCard" in settings_source
@@ -725,6 +725,68 @@ check(
     and "15 天内" in support_view
     and "60 天" in support_view,
     "4.8 DELETE /auth/account uses the 200 pending_deletion result, auto-cancellation notice, account_deleted copy and a password-confirmed 15/60-day outcome page",
+)
+
+
+# --- 4.10: sleep tracker layout and multi-photo AI attachments ---------------
+health_views = (APP / "LumiHealthViews.swift").read_text(encoding="utf-8")
+sleep_view = health_views.split("struct SleepTrackerView")[1].split("private struct SleepRecordEditor")[0]
+check(
+    "private var sleepChartXAxisDates: [Date]" in sleep_view
+    and "guard days.count > tickLimit else { return days }" in sleep_view
+    and "AxisMarks(values: sleepChartXAxisDates)" in sleep_view
+    and "Text(verbatim: sleepChartTickLabel(date))" in sleep_view
+    and ".chartXScale(domain: sleepChartXDomain)" in sleep_view
+    and "sleepChartTickLabel(_ date: Date) -> String" in sleep_view
+    and ".frame(width: 210)" not in sleep_view
+    and "AxisMarks(values: .automatic(desiredCount: 5))" not in sleep_view,
+    "4.10 sleep chart has short M/D labels, capped sampled ticks, a padded x-domain and no fixed-width header picker",
+)
+check(
+    'Picker("呈现方式", selection: $style)' in sleep_view
+    and ".labelsHidden()" in sleep_view
+    and ".frame(maxWidth: .infinity)" in sleep_view
+    and "LazyVGrid(" in sleep_view
+    and "GridItem(.adaptive(minimum: 118)" in sleep_view
+    and "Text(\"单位：小时\")" in sleep_view
+    and "虚线为所选范围的平均睡眠" in sleep_view
+    and "可选多张手表 / 手环的睡眠截图" in sleep_view
+    and "static let sleepScrollBottomClearance: CGFloat = tabContentBottomClearance + 28" in theme_source
+    and ".padding(.bottom, LumiLayout.sleepScrollBottomClearance)" in sleep_view,
+    "4.10 sleep header flows on two rows, stage tiles reflow on narrow screens, copy says multi-select and the bottom clearance is larger",
+)
+check(
+    "@State private var pickedPhotos: [PhotosPickerItem] = []" in root_source
+    and "maxSelectionCount: lumiAIPhotoLimit" in root_source
+    and "private func addPickedPhotos(_ items: [PhotosPickerItem]) async" in root_source
+    and "let id = assetID ?? \"data:\\(data.hashValue)\"" in root_source
+    and 'Text(L10nFormat("已附 %lld 张", pendingPhotos.count))' in root_source
+    and "最多可选 %lld 张照片，超出的没有添加。" in root_source
+    and "有 %lld 张照片已经在附件里，没有重复添加。" in root_source
+    and "emptyText && pendingPhotos.isEmpty" in root_source
+    and "var attachmentCount: Int? = nil" in all_swift
+    and "var attachmentThumbnails: [Data]? = nil" in all_swift
+    and "AIAttachmentThumbnailGrid(data: photoThumbnails, isUser: isUser)" in root_source
+    and "imageCount: pendingSendImages.count" in root_source
+    and "AIDataScopeSheet(" in root_source
+    and "这次会把 %lld 张本机压缩的图片发给 DeepSeek Flash 识图。" in root_source,
+    "4.10 AI accepts a deduplicated multi-photo batch (max 6), shows a per-photo removable strip and count, and keeps the consent count honest",
+)
+check(
+    "attachmentImages: [UIImage]" in store_source
+    and "attachmentDataURLs" in store_source
+    and "for dataURL in attachmentDataURLs {" in store_source
+    and 'contentParts.append(["type": "image_url"' in store_source
+    and '"model": attachmentDataURLs.isEmpty ? "deepseek-chat" : "deepseek-flash"' in store_source
+    and "attachmentDataURLs.isEmpty ? \"deepseek-chat\" : \"deepseek-flash\"" in store_source
+    and "func sendAIMessage(_ raw: String, attachmentImage: UIImage? = nil) async" in store_source
+    and "userMessage.attachmentCount = attachmentImages.count" in store_source
+    and "userMessage.attachmentThumbnails = aiAttachmentThumbnails(attachmentImages)" in store_source
+    and "attachmentThumbnails" not in (cloud_codec[cloud_codec.find("case .ai_chats:"):cloud_codec.find("private static func appearanceWire")] if "case .ai_chats:" in cloud_codec else "")
+    and 'out["attachmentCount"] = count' in cloud_codec
+    and "message.attachmentThumbnails = existing.attachmentThumbnails" in cloud_codec
+    and "message.attachmentCount = min(6, max(1, count))" in cloud_codec,
+    "4.10 multi-image API payload uses one text part plus N image_url parts, retains the single-image wrapper, and never uploads thumbnail bytes",
 )
 
 print()

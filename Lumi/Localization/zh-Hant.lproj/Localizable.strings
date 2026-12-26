@@ -1,4 +1,4 @@
-/* Lumi iOS — Traditional Chinese (Taiwan/Hong Kong) localization. Keys are the Simplified Chinese source literals. */
+﻿/* Lumi iOS — Traditional Chinese (Taiwan/Hong Kong) localization. Keys are the Simplified Chinese source literals. */
 
 "今天" = "今天";
 "纪念日" = "紀念日";
@@ -1485,3 +1485,60 @@
 "到 iPhone「设置 → 通知 → 拾光」允许通知，才能收到提醒。" = "到 iPhone「設定 → 通知 → 拾光」允許通知，才能收到提醒。";
 "打开 iPhone 设置中的拾光通知权限" = "開啟 iPhone 設定中的拾光通知權限。";
 "停一下，写下今天的一句吧。" = "停一下，寫下今天的一句吧。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"打开小光后点图片按钮，可选多张手表 / 手环的睡眠截图；读数后等你确认再记下。" = "打開小光後點圖片按鈕，可選多張手錶 / 手環的睡眠截圖；讀數後等你確認再記下。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"虚线为所选范围的平均睡眠" = "虛線為所選範圍的平均睡眠";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"单位：小时" = "單位：小時";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"共 %lld 条记录，平均睡眠 %@" = "共 %lld 筆記錄，平均睡眠 %@";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"有照片没能准备好发送，请重选后再试。" = "有照片沒能準備好傳送，請重選後再試。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"想让你看看这些照片。" = "想讓你看這些照片。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"小光正在本地准备照片…" = "小光正在本機準備照片…";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"已附 %lld 张" = "已附 %lld 張";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"最多 %lld 张" = "最多 %lld 張";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"最多可选 %lld 张照片，超出的没有添加。" = "最多可選 %lld 張照片，超出的沒有加入。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"有 %lld 张照片没能读取，请换一张再试。" = "有 %lld 張照片無法讀取，請換一張再試。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"有 %lld 张照片已经在附件里，没有重复添加。" = "有 %lld 張照片已在附件裡，沒有重複加入。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"移除第 %lld 张照片" = "移除第 %lld 張照片";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"选择照片发给小光（最多 %lld 张）" = "選擇照片發給小光（最多 %lld 張）";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"这次会把 %lld 张本机压缩的图片发给 DeepSeek Flash 识图。" = "這次會把 %lld 張本機壓縮的圖片發給 DeepSeek Flash 識圖。";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"这些照片已在本机读了一遍：" = "這些照片已在本機讀了一遍：";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"%@ · %lld 张" = "%@ · %lld 張";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"第 %lld 张照片" = "第 %lld 張照片";
+
+// Lumi 4.10 — about version
+"v4.10 · 为 iOS 18 打造" = "v4.10 · Made for iOS 18";

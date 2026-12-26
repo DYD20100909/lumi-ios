@@ -9,6 +9,7 @@ enum LumiLocalAssistant {
     static func respond(
         to raw: String,
         attachmentSummary: String?,
+        attachmentCount: Int = 0,
         state: AppState,
         now: Date,
         language: LumiLanguage
@@ -19,7 +20,10 @@ enum LumiLocalAssistant {
         let pending = todos.filter { !$0.isCompleted }
 
         if let summary = attachmentSummary, !summary.isEmpty {
-            return L10n("这张照片已在本机读了一遍：") + "\n" + summary
+            let lead = attachmentCount > 1
+                ? L10n("这些照片已在本机读了一遍：")
+                : L10n("这张照片已在本机读了一遍：")
+            return lead + "\n" + summary
                 + "\n\n" + L10n("本地模式只做 Apple Vision 的本地识别，不上传原图，也不会假装看懂了识别不出的内容。你可以继续问我的日子、待办或专注记录。")
         }
 

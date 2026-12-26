@@ -1152,33 +1152,79 @@ final class LumiStore: ObservableObject {
         }
     }
 
+    /// Keep the existing Vision summaries compatible with the old single
+    /// `attachmentSummary` field while giving a multi-photo message a readable
+    /// local-only transcript for later model turns.
+    private func joinedAISummaries(_ summaries: [String]) -> String? {
+        let cleaned = summaries
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        guard !cleaned.isEmpty else { return nil }
+        guard cleaned.count > 1 else { return cleaned[0] }
+        return cleaned.enumerated().map { index, summary in
+            "第 \(index + 1) 张照片：\n\(summary)"
+        }.joined(separator: "\n\n")
+    }
+
+    /// Chat history keeps only small local-only JPEG thumbnails. Nothing here
+    /// is added to the cloud export; the full compressed photos are sent to
+    /// DeepSeek only for the current request.
+    private func aiAttachmentThumbnails(_ images: [UIImage]) -> [Data]? {
+        let thumbnails = images.compactMap { image -> Data? in
+            let thumbnail = image.preparingThumbnail(of: CGSize(width: 112, height: 112)) ?? image
+            return thumbnail.jpegData(compressionQuality: 0.72)
+        }
+        return thumbnails.isEmpty ? nil : thumbnails
+    }
+
     /// A fully on-device reply. No URLSession, no key, no upload. It uses live
     /// AppState for facts and LumiLocalAssistant for the deterministic routing.
     func sendLocalAssistantMessage(_ raw: String, attachmentImage: UIImage? = nil) async {
+        await sendLocalAssistantMessage(raw, attachmentImages: attachmentImage.map { [$0] } ?? [])
+    }
+
+    func sendLocalAssistantMessage(
+        _ raw: String,
+        attachmentImages: [UIImage],
+        attachmentSummaries: [String]? = nil
+    ) async {
         let typed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = typed.isEmpty && attachmentImage != nil ? L10n("想让你看看这张照片。") : typed
+        let text = typed.isEmpty && !attachmentImages.isEmpty
+            ? (attachmentImages.count > 1 ? "想让你看看这些照片。" : "想让你看看这张照片。")
+            : typed
         guard !text.isEmpty, !isAISending, aiPendingApproval == nil else { return }
         aiError = nil
         isAISending = true
         defer { isAISending = false }
 
-        var attachmentSummary: String?
-        if let attachmentImage {
-            attachmentSummary = await LumiImageAnalyzer.summarize(attachmentImage)
+        var summaries: [String] = []
+        if let attachmentSummaries, attachmentSummaries.count == attachmentImages.count {
+            summaries = attachmentSummaries
+        } else {
+            for image in attachmentImages {
+                summaries.append(await LumiImageAnalyzer.summarize(image))
+            }
         }
-        aiMessages.append(AIMessage(
+        let attachmentSummary = joinedAISummaries(summaries)
+        var userMessage = AIMessage(
             role: "user",
             text: text,
-            attachmentLabel: attachmentImage == nil ? nil : L10n("照片"),
+            attachmentLabel: attachmentImages.isEmpty ? nil : L10n("照片"),
             attachmentSummary: attachmentSummary,
             engine: .local
-        ))
+        )
+        if !attachmentImages.isEmpty {
+            userMessage.attachmentCount = attachmentImages.count
+            userMessage.attachmentThumbnails = aiAttachmentThumbnails(attachmentImages)
+        }
+        aiMessages.append(userMessage)
         if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
         persistAIHistory()
 
         let reply = LumiLocalAssistant.respond(
             to: text,
             attachmentSummary: attachmentSummary,
+            attachmentCount: attachmentImages.count,
             state: state,
             now: Date(),
             language: language
@@ -1189,12 +1235,22 @@ final class LumiStore: ObservableObject {
     }
 
     func sendAIMessage(_ raw: String, attachmentImage: UIImage? = nil) async {
+        await sendAIMessage(raw, attachmentImages: attachmentImage.map { [$0] } ?? [])
+    }
+
+    func sendAIMessage(
+        _ raw: String,
+        attachmentImages: [UIImage],
+        attachmentSummaries: [String]? = nil
+    ) async {
         if aiMode == .local {
-            await sendLocalAssistantMessage(raw, attachmentImage: attachmentImage)
+            await sendLocalAssistantMessage(raw, attachmentImages: attachmentImages, attachmentSummaries: attachmentSummaries)
             return
         }
         let typed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = typed.isEmpty && attachmentImage != nil ? "想让你看看这张照片。" : typed
+        let text = typed.isEmpty && !attachmentImages.isEmpty
+            ? (attachmentImages.count > 1 ? "想让你看看这些照片。" : "想让你看看这张照片。")
+            : typed
         guard !text.isEmpty, !isAISending, aiPendingApproval == nil else { return }
         let key = LumiKeychain.apiKey()
         guard !key.isEmpty else {
@@ -1206,25 +1262,35 @@ final class LumiStore: ObservableObject {
         isAISending = true
         defer { isAISending = false }
 
-        var attachmentSummary: String?
-        var attachmentDataURL: String?
-        if let attachmentImage {
-            attachmentSummary = await LumiImageAnalyzer.summarize(attachmentImage)
-            if let data = attachmentImage.jpegData(compressionQuality: 0.88) {
-                attachmentDataURL = "data:image/jpeg;base64," + data.base64EncodedString()
-            }
-            guard attachmentDataURL != nil else {
-                aiError = L10n("这张照片没能准备好发送，请换一张再试。")
-                return
+        var summaries: [String] = []
+        if let attachmentSummaries, attachmentSummaries.count == attachmentImages.count {
+            summaries = attachmentSummaries
+        } else {
+            for image in attachmentImages {
+                summaries.append(await LumiImageAnalyzer.summarize(image))
             }
         }
-        aiMessages.append(AIMessage(
+        let attachmentSummary = joinedAISummaries(summaries)
+        var attachmentDataURLs: [String] = []
+        for image in attachmentImages {
+            guard let data = image.jpegData(compressionQuality: 0.88) else {
+                aiError = L10n("有照片没能准备好发送，请重选后再试。")
+                return
+            }
+            attachmentDataURLs.append("data:image/jpeg;base64," + data.base64EncodedString())
+        }
+        var userMessage = AIMessage(
             role: "user",
             text: text,
-            attachmentLabel: attachmentImage == nil ? nil : "照片",
+            attachmentLabel: attachmentImages.isEmpty ? nil : "照片",
             attachmentSummary: attachmentSummary,
             engine: .deepSeek
-        ))
+        )
+        if !attachmentImages.isEmpty {
+            userMessage.attachmentCount = attachmentImages.count
+            userMessage.attachmentThumbnails = aiAttachmentThumbnails(attachmentImages)
+        }
+        aiMessages.append(userMessage)
         if aiMessages.count > 60 { aiMessages = Array(aiMessages.suffix(60)) }
         persistAIHistory()
         let currentImageMessageID = aiMessages.last?.id
@@ -1260,16 +1326,19 @@ final class LumiStore: ObservableObject {
         var apiMessages: [[String: Any]] = [["role": "system", "content": systemPrompt]]
         for message in aiMessages.suffix(16) where message.role == "user" || message.role == "assistant" {
             var content = message.text
-            let isCurrentImage = message.id == currentImageMessageID && attachmentDataURL != nil
+            let isCurrentImage = message.id == currentImageMessageID && !attachmentDataURLs.isEmpty
             if !isCurrentImage, let summary = message.attachmentSummary, !summary.isEmpty {
                 content += "\n[这是一条带照片的旧消息。以下是 iPhone 本地 Vision 的 OCR / 场景摘要（可能不准确，不是用户原话）：\(summary)]"
             }
-            if isCurrentImage, let attachmentDataURL {
-                let caption = content + "\n\n[用户附了一张图片；请直接看这张图片本身，仔细读取其中的文字、数字、表格、睡眠阶段、成绩等内容，并继续使用工具完成请求。不要说自己只能看到元数据或看不到图片。]"
-                apiMessages.append(["role": message.role, "content": [
-                    ["type": "text", "text": caption],
-                    ["type": "image_url", "image_url": ["url": attachmentDataURL, "detail": "high"]],
-                ]])
+            if isCurrentImage {
+                let imageCount = attachmentDataURLs.count
+                let imageLabel = imageCount == 1 ? "一张图片" : "\(imageCount) 张图片"
+                let caption = content + "\n\n[用户附了\(imageLabel)；请分别直接看这些图片本身，仔细读取其中的文字、数字、表格、睡眠阶段、成绩等内容，并继续使用工具完成请求。不要说自己只能看到元数据或看不到图片。]"
+                var contentParts: [[String: Any]] = [["type": "text", "text": caption]]
+                for dataURL in attachmentDataURLs {
+                    contentParts.append(["type": "image_url", "image_url": ["url": dataURL, "detail": "high"]])
+                }
+                apiMessages.append(["role": message.role, "content": contentParts])
             } else {
                 apiMessages.append(["role": message.role, "content": content])
             }
@@ -1286,7 +1355,7 @@ final class LumiStore: ObservableObject {
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                 request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
                 let body: [String: Any] = [
-                    "model": attachmentDataURL == nil ? "deepseek-chat" : "deepseek-flash",
+                    "model": attachmentDataURLs.isEmpty ? "deepseek-chat" : "deepseek-flash",
                     "messages": apiMessages,
                     "stream": false,
                     "temperature": 0.35,

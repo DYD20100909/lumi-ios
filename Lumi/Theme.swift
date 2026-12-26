@@ -27,6 +27,12 @@ enum LumiLayout {
     /// bottom runway. 132pt covers the bar (~90pt) + bottom safe area (34pt)
     /// + a small breathing gap, leaving the last card fully readable above it.
     static let tabContentBottomClearance: CGFloat = 132
+
+    /// Sleep records end with a multi-line note. Give that final card a little
+    /// more runway than the generic pages so scrolling to the end always puts
+    /// the last note above the floating tab bar, including while a long list
+    /// is settling after a drag.
+    static let sleepScrollBottomClearance: CGFloat = tabContentBottomClearance + 28
 }
 
 // MARK: - Palette

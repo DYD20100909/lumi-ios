@@ -353,6 +353,13 @@ struct AIMessage: Identifiable, Codable, Equatable {
     var createdAt: Date = Date()
     var attachmentLabel: String? = nil
     var attachmentSummary: String? = nil
+    /// Number of photos in this message. Optional so 4.9 and older chat
+    /// history decodes unchanged; a legacy single-photo message has a label or
+    /// summary but no count and is treated as one.
+    var attachmentCount: Int? = nil
+    /// Tiny local-only thumbnails so chat history can show what was attached.
+    /// These JPEG bytes are never added to the cloud export or sent to a model.
+    var attachmentThumbnails: [Data]? = nil
     /// Optional for backward compatibility with chat history saved before
     /// 1.5.21. `nil` means the source was not recorded (legacy DeepSeek chat).
     var engine: LumiAIEngine? = nil

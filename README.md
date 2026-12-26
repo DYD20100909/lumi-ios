@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.9（build 84）
+> 版本：4.10（build 85）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,19 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.10（build 85）· 睡眠记录页适配 + 小光多图附件
+
+- **睡眠趋势卡头部**：标题单独一行，「折线 / 柱状 / 表格」分段 Picker 移到下一行占满宽（移除固定 210pt 宽度）；汇总卡的「时间范围」Picker 也占满宽并保留无障碍标签。
+- **趋势图 X 轴**：`sleepChartXAxisDates` 只从真实睡眠日期选刻度，7 天范围最多 4 个、全部/30 天最多 5 个，4 笔以内逐条显示；标签统一为 `M/d`（如 10/11），不再使用会挤成中文长日期的自动大小；绘图区用 `sleepChartXDomain` 在首尾各加至少半天（或多于 4% 跨度）留白，不裁掉第一个/最后一个点或标签。
+- **Y 轴单位与平均线**：图表区上方显示「单位：小时」，折线模式下写明「虚线为所选范围的平均睡眠」；数值标签用纯数字，保留 `accessibilityLabel` 并补 `accessibilityValue`（记录数 + 平均睡眠）。
+- **睡眠结构**：4 个阶段从窄屏横排改为自适应 `LazyVGrid`（iPhone 上 2×2，宽屏自动铺开）；每个阶段自带圆点、标签和可缩放的长时长，不挤压。
+- **底部遮挡**：新增 `LumiLayout.sleepScrollBottomClearance = tabContentBottomClearance + 28`（160pt），仅睡眠页使用；其它 tab 的 132pt 布局不动。滚到最底时最后一条记录/备注留出更多空间。
+- **文案**：睡眠截图入口改为「可选多张手表 / 手环的睡眠截图」，预填提示也说明可能有多张。
+- **AI 多图附件**：`AIChatSheet` 的 `[PhotosPickerItem]` 可一次选多张（上限 6），之后可继续追加；按相册 identifier（无 identifier 时按数据 hash）去重，超量/读取失败提示且保留已成功的图片；每张有独立移除按钮、底部显示「已附 N 张」。分析中禁用选择/发送。`PendingAIPhoto` 保存 1400px 的压缩前 UIImage + Vision 摘要，按顺序处理，失败不清空已有附件。
+- **发送与兼容**：发送时带文字或不带文字都可以；DeepSeek 请求 `content` 为一个文字 part + N 个 `image_url` part，仍用 `deepseek-flash`（无图仍 `deepseek-chat`）；首次同意页明确写「这次会把 N 张本机压缩的图片发给 DeepSeek Flash 识图」，确认前不发请求。保留 `attachmentImage:` 单图方法包装；`AIMessage` 新增 optional `attachmentCount` 与 local-only `attachmentThumbnails`，旧历史/旧单图消息可解码。新消息气泡显示全部小缩略图和「照片 · N 张」；旧消息仍按原「照片」标签显示。本地小光也把多张的 Vision 摘要聚合，并提示「这些照片已在本机读了一遍」。
+- **云同步**：`attachmentCount` 作为元数据随 ai_chats 导出/回读；`attachmentThumbnails` 的 JPEG bytes **永不上传**，只在本机历史里保留（云回读以同 id 保留本地缩略图）。不改变 API Key / 同步范围。
+- **静态验证**：`verify-15.py` **480 checks / 0 errors**（en / zh-Hant 各 **1420** keys），新增 4 项断言覆盖刻度限制、短标签、域留白、Picker 全宽、2×2 阶段、160pt clearance、多图选择/去重/计数、N 个 image_url part、旧字段/旧 wrapper 和缩略图不上云。tree-sitter-swift 解析 38 个 Swift 文件 0 syntax errors。**尚未由主代理构建**。
 
 ### 4.9（build 84）· 每日纸条提醒 + 通知权限可见性
 

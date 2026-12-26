@@ -266,6 +266,7 @@ enum LumiCloudCodec {
                 if let engine = message.engine { out["engine"] = engine == .deepSeek ? "deepseek" : "local" }
                 if let label = message.attachmentLabel, !label.isEmpty { out["attachmentLabel"] = label }
                 if let summary = message.attachmentSummary, !summary.isEmpty { out["attachmentSummary"] = summary }
+                if let count = message.attachmentCount, count > 0 { out["attachmentCount"] = count }
                 return out
             }
             return ["messages": messages]
@@ -546,6 +547,12 @@ enum LumiCloudCodec {
             message.syncID = syncID
             if let label = row["attachmentLabel"] as? String { message.attachmentLabel = label }
             if let summary = row["attachmentSummary"] as? String { message.attachmentSummary = summary }
+            if let count = int(row["attachmentCount"]), count > 0 {
+                message.attachmentCount = min(6, max(1, count))
+            }
+            // Thumbnails are a local-only preview. Cloud rows never carry the
+            // bytes, so keep the ones already in this device's chat history.
+            if let existing { message.attachmentThumbnails = existing.attachmentThumbnails }
             if let raw = row["engine"] as? String {
                 message.engine = raw == "deepseek" ? .deepSeek : (raw == "local" ? .local : nil)
             }

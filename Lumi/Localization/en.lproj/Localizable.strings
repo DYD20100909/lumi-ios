@@ -1,4 +1,4 @@
-/* Lumi iOS — English localization. Keys are the Simplified Chinese source literals. */
+﻿/* Lumi iOS — English localization. Keys are the Simplified Chinese source literals. */
 
 "今天" = "Today";
 "纪念日" = "Anniversary";
@@ -1485,3 +1485,60 @@
 "到 iPhone「设置 → 通知 → 拾光」允许通知，才能收到提醒。" = "Allow notifications for Lumi in iPhone Settings → Notifications to receive reminders.";
 "打开 iPhone 设置中的拾光通知权限" = "Open Lumi's notification settings in iPhone Settings.";
 "停一下，写下今天的一句吧。" = "Pause for a moment and write today's line.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"打开小光后点图片按钮，可选多张手表 / 手环的睡眠截图；读数后等你确认再记下。" = "Open Xiaoguang and tap the photo button to choose one or more watch or band sleep screenshots; I'll read them and wait for your confirmation before saving.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"虚线为所选范围的平均睡眠" = "The dashed line shows the average sleep for this range.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"单位：小时" = "Unit: hours";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"共 %lld 条记录，平均睡眠 %@" = "%lld records · average sleep %@";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"有照片没能准备好发送，请重选后再试。" = "Some photos couldn't be prepared for sending. Please choose them again.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"想让你看看这些照片。" = "Wanted to show you these photos.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"小光正在本地准备照片…" = "Xiaoguang is preparing the photos on-device…";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"已附 %lld 张" = "%lld attached";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"最多 %lld 张" = "Up to %lld";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"最多可选 %lld 张照片，超出的没有添加。" = "You can attach up to %lld photos; the extras weren't added.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"有 %lld 张照片没能读取，请换一张再试。" = "Couldn't read %lld photos. Please try another one.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"有 %lld 张照片已经在附件里，没有重复添加。" = "%lld photos were already attached; duplicates were skipped.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"移除第 %lld 张照片" = "Remove Photo %lld";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"选择照片发给小光（最多 %lld 张）" = "Choose photos to send to Xiaoguang (up to %lld)";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"这次会把 %lld 张本机压缩的图片发给 DeepSeek Flash 识图。" = "This time %lld compressed photos from this iPhone will be sent to DeepSeek Flash to read.";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"这些照片已在本机读了一遍：" = "These photos were read on-device:";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"%@ · %lld 张" = "%@ · %lld";
+
+// Lumi 4.10 — sleep chart / multi-photo attachments
+"第 %lld 张照片" = "Photo %lld";
+
+// Lumi 4.10 — about version
+"v4.10 · 为 iOS 18 打造" = "v4.10 · Made for iOS 18";

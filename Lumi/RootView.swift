@@ -501,6 +501,14 @@ struct ToastView: View {
     }
 }
 
+private let lumiAIPhotoLimit = 6
+
+private struct PendingAIPhoto: Identifiable {
+    let id: String
+    let image: UIImage
+    let summary: String
+}
+
 struct AIChatSheet: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
@@ -508,11 +516,11 @@ struct AIChatSheet: View {
     @State private var keyDraft = ""
     @State private var showKeyEditor = false
     @StateObject private var speech = LumiSpeechRecognizer()
-    @State private var pickedPhoto: PhotosPickerItem?
-    @State private var attachedImage: UIImage?
-    @State private var attachedSummary: String?
-    @State private var isAnalyzingPhoto = false
+    @State private var pickedPhotos: [PhotosPickerItem] = []
+    @State private var pendingPhotos: [PendingAIPhoto] = []
+    @State private var isAnalyzingPhotos = false
     @State private var photoError: String?
+    @State private var photoTask: Task<Void, Never>?
     @State private var speechBase = ""
     @FocusState private var inputFocused: Bool
     @AccessibilityFocusState private var approvalFocus: Bool
@@ -521,7 +529,8 @@ struct AIChatSheet: View {
     @AppStorage("LumiAIDataConsentV1") private var aiDataConsent = false
     @State private var showDataScope = false
     @State private var pendingSendText: String?
-    @State private var pendingSendImage: UIImage?
+    @State private var pendingSendImages: [UIImage] = []
+    @State private var pendingSendSummaries: [String] = []
     @State private var pendingSendClearComposer = false
     @State private var draftNotice: String?
     @State private var speechDraftActive = false
@@ -630,27 +639,34 @@ struct AIChatSheet: View {
         }
         .sheet(isPresented: $showDataScope, onDismiss: {
             pendingSendText = nil
-            pendingSendImage = nil
+            pendingSendImages = []
+            pendingSendSummaries = []
             pendingSendClearComposer = false
         }) {
-            AIDataScopeSheet(isForSending: pendingSendText != nil) {
+            AIDataScopeSheet(
+                isForSending: pendingSendText != nil,
+                imageCount: pendingSendImages.count
+            ) {
                 let isSending = pendingSendText != nil
                 let text = pendingSendText
-                let image = pendingSendImage
+                let images = pendingSendImages
+                let summaries = pendingSendSummaries
                 let clearComposer = pendingSendClearComposer
                 pendingSendText = nil
-                pendingSendImage = nil
+                pendingSendImages = []
+                pendingSendSummaries = []
                 pendingSendClearComposer = false
                 showDataScope = false
                 if isSending { aiDataConsent = true }
                 if let text {
-                    beginSend(text: text, image: image, clearComposer: clearComposer)
+                    beginSend(text: text, images: images, summaries: summaries, clearComposer: clearComposer)
                 }
             } onDecline: {
-                let droppedPhoto = pendingSendImage != nil
+                let droppedPhoto = !pendingSendImages.isEmpty
                 store.setAIMode(.local)
                 pendingSendText = nil
-                pendingSendImage = nil
+                pendingSendImages = []
+                pendingSendSummaries = []
                 pendingSendClearComposer = false
                 showDataScope = false
                 store.showToast(
@@ -676,6 +692,7 @@ struct AIChatSheet: View {
         }
         .onDisappear {
             sendTask?.cancel()
+            photoTask?.cancel()
             if speech.isRecording || speech.isStarting {
                 speech.stop()
             }
@@ -985,54 +1002,66 @@ struct AIChatSheet: View {
             }
 
             VStack(spacing: 8) {
-                if isAnalyzingPhoto {
+                if isAnalyzingPhotos {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.mini).tint(LumiTheme.accent)
-                        Text("小光正在本地准备这张照片…")
+                        Text("小光正在本地准备照片…")
                             .font(LumiTheme.font(size: 11.5, weight: .medium))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 16)
-                } else if let attachedImage {
-                    HStack(spacing: 10) {
-                        Image(uiImage: attachedImage)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 50, height: 50)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label("照片已附上", systemImage: "photo.fill")
+                }
+                if !pendingPhotos.isEmpty {
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "photo.fill")
+                                .font(LumiTheme.font(size: 11, weight: .semibold))
+                                .foregroundStyle(LumiTheme.accentForeground)
+                            Text(L10nFormat("已附 %lld 张", pendingPhotos.count))
                                 .font(LumiTheme.font(size: 11.5, weight: .semibold))
                                 .foregroundStyle(LumiTheme.accentForeground)
-                            Text(L10n(store.aiMode == .local
-                                ? "本机模式不上传；下面的本机文字摘要用于识别："
-                                : "发送时会一并上传这张压缩图；小光可以直接读取图中文字和数据："))
+                            Spacer(minLength: 4)
+                            Text(L10nFormat("最多 %lld 张", lumiAIPhotoLimit))
                                 .font(LumiTheme.font(size: 10))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
-                                .lineLimit(2)
-                            if let attachedSummary, !attachedSummary.isEmpty {
-                                Text(attachedSummary)
-                                    .font(LumiTheme.font(size: 10))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(3)
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(Array(pendingPhotos.enumerated()), id: \.element.id) { index, photo in
+                                    ZStack(alignment: .topTrailing) {
+                                        Image(uiImage: photo.image)
+                                            .resizable()
+                                            .scaledToFill()
+                                            .frame(width: 62, height: 62)
+                                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                                    .strokeBorder(LumiTheme.stroke, lineWidth: 0.8)
+                                            )
+                                        Button {
+                                            pendingPhotos.removeAll { $0.id == photo.id }
+                                            photoError = nil
+                                        } label: {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .font(LumiTheme.font(size: 19, weight: .semibold))
+                                                .foregroundStyle(Color.white, LumiTheme.accentSolid.opacity(0.95))
+                                                .frame(width: 30, height: 30)
+                                                .contentShape(Rectangle())
+                                        }
+                                        .buttonStyle(LumiPressStyle(scale: 0.9))
+                                        .disabled(isAnalyzingPhotos || store.isAISending)
+                                        .accessibilityLabel(L10nFormat("移除第 %lld 张照片", index + 1))
+                                        .offset(x: 5, y: -5)
+                                    }
+                                }
                             }
+                            .padding(.vertical, 5)
+                            .padding(.trailing, 4)
                         }
-                        Spacer(minLength: 0)
-                        Button {
-                            self.attachedImage = nil
-                            self.attachedSummary = nil
-                            pickedPhoto = nil
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(LumiTheme.font(size: 19, weight: .semibold))
-                                .foregroundStyle(LumiTheme.secondaryLabel)
-                        }
-                        .buttonStyle(LumiPressStyle(scale: 0.9))
-                        .accessibilityLabel("移除照片")
                     }
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 8)
                     .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(LumiTheme.card))
                     .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
                     .padding(.horizontal, 14)
@@ -1068,16 +1097,34 @@ struct AIChatSheet: View {
                     .padding(.horizontal, 16)
                 }
                 HStack(alignment: .bottom, spacing: 7) {
-                    PhotosPicker(selection: $pickedPhoto, matching: .images, photoLibrary: .shared()) {
+                    PhotosPicker(
+                        selection: $pickedPhotos,
+                        maxSelectionCount: lumiAIPhotoLimit,
+                        matching: .images,
+                        photoLibrary: .shared()
+                    ) {
                         Image(systemName: "photo.on.rectangle")
                             .font(LumiTheme.font(size: 15, weight: .semibold))
                             .foregroundStyle(LumiTheme.accentForeground)
                             .frame(width: 36, height: 38)
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.card))
                             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(LumiTheme.stroke, lineWidth: 0.8))
+                            .overlay(alignment: .topTrailing) {
+                                if !pendingPhotos.isEmpty {
+                                    Text("\(pendingPhotos.count)")
+                                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 4)
+                                        .frame(minWidth: 16, minHeight: 16)
+                                        .background(Capsule().fill(LumiTheme.accentSolid))
+                                        .offset(x: 5, y: -5)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                     }
                     .buttonStyle(LumiPressStyle(scale: 0.9))
-                    .accessibilityLabel("选择一张照片发给小光")
+                    .disabled(isAnalyzingPhotos || store.isAISending)
+                    .accessibilityLabel(Text(L10nFormat("选择照片发给小光（最多 %lld 张）", lumiAIPhotoLimit)))
 
                     TextField("和小光说点什么，或按麦克风…", text: $draft, axis: .vertical)
                         .font(LumiTheme.font(size: 14))
@@ -1126,9 +1173,10 @@ struct AIChatSheet: View {
             .padding(.top, 8)
             .padding(.bottom, 8)
             .background(.ultraThinMaterial)
-            .onChange(of: pickedPhoto) { _, item in
-                guard item != nil else { return }
-                Task { await preparePhoto() }
+            .onChange(of: pickedPhotos) { _, items in
+                guard !items.isEmpty else { return }
+                photoTask?.cancel()
+                photoTask = Task { await addPickedPhotos(items) }
             }
             .onChange(of: speech.transcript) { _, value in
                 // Only an active dictation session may write to the composer.
@@ -1149,13 +1197,14 @@ struct AIChatSheet: View {
 
     private var sendDisabled: Bool {
         let emptyText = draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return (emptyText && attachedImage == nil) || store.isAISending || isAnalyzingPhoto
+        return (emptyText && pendingPhotos.isEmpty) || store.isAISending || isAnalyzingPhotos
     }
 
     private func send(_ raw: String, includeAttachment: Bool = true) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        let image = includeAttachment ? attachedImage : nil
-        guard (!text.isEmpty || image != nil), !store.isAISending, !isAnalyzingPhoto else { return }
+        let images = includeAttachment ? pendingPhotos.map(\.image) : []
+        let summaries = includeAttachment ? pendingPhotos.map(\.summary) : []
+        guard (!text.isEmpty || !images.isEmpty), !store.isAISending, !isAnalyzingPhotos else { return }
         guard text.count <= 4000 else {
             draftNotice = "消息最多 4000 字，请缩短后再发送。"
             return
@@ -1165,27 +1214,31 @@ struct AIChatSheet: View {
             // The first network request must not happen until the person has
             // seen the category switches and the context preview.
             pendingSendText = text
-            pendingSendImage = image
+            pendingSendImages = images
+            pendingSendSummaries = summaries
             pendingSendClearComposer = raw == draft
             showDataScope = true
             return
         }
-        beginSend(text: text, image: image, clearComposer: true)
+        beginSend(text: text, images: images, summaries: summaries, clearComposer: true)
     }
 
-    private func beginSend(text: String, image: UIImage?, clearComposer: Bool) {
+    private func beginSend(text: String, images: [UIImage], summaries: [String]? = nil, clearComposer: Bool) {
         stopDictationForSend()
         if clearComposer {
             draft = ""
-            attachedImage = nil
-            attachedSummary = nil
-            pickedPhoto = nil
+            pendingPhotos = []
+            pickedPhotos = []
             photoError = nil
+            photoTask?.cancel()
+            photoTask = nil
         }
         draftNotice = nil
         inputFocused = false
         sendTask?.cancel()
-        sendTask = Task { await store.sendAIMessage(text, attachmentImage: image) }
+        sendTask = Task {
+            await store.sendAIMessage(text, attachmentImages: images, attachmentSummaries: summaries)
+        }
     }
 
     /// Sending a message ends dictation immediately. Otherwise the recorder
@@ -1217,24 +1270,63 @@ struct AIChatSheet: View {
         }
     }
 
-    private func preparePhoto() async {
-        guard let item = pickedPhoto else { return }
-        isAnalyzingPhoto = true
+    /// Adds a picked batch to the existing strip. A new picker session starts
+    /// empty, so choosing more photos later appends instead of replacing what
+    /// is already attached. The photos are processed one at a time and each
+    /// successful one is kept even if a later photo cannot be read.
+    private func addPickedPhotos(_ items: [PhotosPickerItem]) async {
+        guard !items.isEmpty, !isAnalyzingPhotos else { return }
+        isAnalyzingPhotos = true
         photoError = nil
-        attachedImage = nil
-        attachedSummary = nil
-        defer { isAnalyzingPhoto = false }
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let original = UIImage(data: data) else {
-            photoError = "没能读取这张照片，请换一张再试。"
-            pickedPhoto = nil
-            return
+        defer {
+            isAnalyzingPhotos = false
+            pickedPhotos = []
         }
-        let prepared = original.preparingThumbnail(of: CGSize(width: 1400, height: 1400)) ?? original
-        attachedImage = prepared
-        let summary = await LumiImageAnalyzer.summarize(prepared)
-        guard pickedPhoto != nil else { return }
-        attachedSummary = summary
+
+        var next = pendingPhotos
+        var failures = 0
+        var duplicates = 0
+        var overflow = 0
+        for item in items {
+            guard !Task.isCancelled else { return }
+            let assetID = item.itemIdentifier.map { "asset:\($0)" }
+            if let assetID, next.contains(where: { $0.id == assetID }) {
+                duplicates += 1
+                continue
+            }
+            guard next.count < lumiAIPhotoLimit else {
+                overflow += 1
+                continue
+            }
+            guard let data = try? await item.loadTransferable(type: Data.self),
+                  let original = UIImage(data: data) else {
+                failures += 1
+                continue
+            }
+            guard !Task.isCancelled else { return }
+            let id = assetID ?? "data:\(data.hashValue)"
+            if next.contains(where: { $0.id == id }) {
+                duplicates += 1
+                continue
+            }
+            let prepared = original.preparingThumbnail(of: CGSize(width: 1400, height: 1400)) ?? original
+            let summary = await LumiImageAnalyzer.summarize(prepared)
+            guard !Task.isCancelled else { return }
+            next.append(PendingAIPhoto(id: id, image: prepared, summary: summary))
+            pendingPhotos = next
+        }
+
+        var notices: [String] = []
+        if failures > 0 {
+            notices.append(L10nFormat("有 %lld 张照片没能读取，请换一张再试。", failures))
+        }
+        if overflow > 0 {
+            notices.append(L10nFormat("最多可选 %lld 张照片，超出的没有添加。", lumiAIPhotoLimit))
+        }
+        if duplicates > 0 {
+            notices.append(L10nFormat("有 %lld 张照片已经在附件里，没有重复添加。", duplicates))
+        }
+        photoError = notices.isEmpty ? nil : notices.joined(separator: " ")
     }
 }
 
@@ -1246,6 +1338,7 @@ struct AIDataScopeSheet: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
     let isForSending: Bool
+    let imageCount: Int
     let onConfirm: () -> Void
     let onDecline: () -> Void
     @State private var showPreview = true
@@ -1286,6 +1379,15 @@ struct AIDataScopeSheet: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Label(L10n("一定会发送"), systemImage: "paperplane.fill")
                             .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
+                        if imageCount > 0 {
+                            Label(
+                                L10nFormat("这次会把 %lld 张本机压缩的图片发给 DeepSeek Flash 识图。", imageCount),
+                                systemImage: "photo.stack"
+                            )
+                            .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                            .foregroundStyle(LumiTheme.accentForeground)
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
                         Text(L10n("你输入的文字、最近的聊天上下文和日期时间。若你主动附上照片，还会发送本机压缩后的图片给 DeepSeek 识图；不附照片就不会上传图片，也不会读取相册原图。"))
                             .font(LumiTheme.font(size: 11.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
@@ -1377,6 +1479,32 @@ struct AIDataScopeSheet: View {
     }
 }
 
+private struct AIAttachmentThumbnailGrid: View {
+    let data: [Data]
+    let isUser: Bool
+
+    var body: some View {
+        let columnCount = max(1, min(3, data.count))
+        let columns = Array(repeating: GridItem(.fixed(56), spacing: 6), count: columnCount)
+        LazyVGrid(columns: columns, alignment: isUser ? .trailing : .leading, spacing: 6) {
+            ForEach(Array(data.enumerated()), id: \.offset) { index, item in
+                if let image = UIImage(data: item) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .strokeBorder(Color.white.opacity(isUser ? 0.22 : 0), lineWidth: 0.8)
+                        )
+                        .accessibilityLabel(L10nFormat("第 %lld 张照片", index + 1))
+                }
+            }
+        }
+    }
+}
+
 struct AIBubble: View {
     @EnvironmentObject private var store: LumiStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1394,10 +1522,23 @@ struct AIBubble: View {
         .frame(maxWidth: .infinity, alignment: isUser ? .trailing : .leading)
     }
 
+    @ViewBuilder
     private func bubbleContent(isUser: Bool) -> some View {
+        let photoThumbnails = message.attachmentThumbnails ?? []
+        let photoCount = message.attachmentCount ?? (photoThumbnails.isEmpty
+            ? ((message.attachmentLabel == nil && message.attachmentSummary == nil) ? 0 : 1)
+            : photoThumbnails.count)
         VStack(alignment: isUser ? .trailing : .leading, spacing: 5) {
+            if !photoThumbnails.isEmpty {
+                AIAttachmentThumbnailGrid(data: photoThumbnails, isUser: isUser)
+            }
             if let label = message.attachmentLabel {
-                Label(L10n(label), systemImage: "photo.fill")
+                Label(
+                    photoCount > 1
+                        ? L10nFormat("%@ · %lld 张", L10n(label), photoCount)
+                        : L10n(label),
+                    systemImage: "photo.fill"
+                )
                     .font(LumiTheme.font(size: 10.5, weight: .semibold))
                     .foregroundStyle(isUser ? Color.white.opacity(0.82) : LumiTheme.secondaryLabel)
                     .padding(.horizontal, 4)

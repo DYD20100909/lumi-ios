@@ -346,7 +346,7 @@ final class LumiCloudManager: ObservableObject {
         return profiles[id]
     }
     var currentUser: LumiCloudUser? { session?.user }
-    var updateBuildNumber: Int { 84 }
+    var updateBuildNumber: Int { 85 }
 
     // MARK: Lifecycle
 

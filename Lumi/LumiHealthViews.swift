@@ -113,7 +113,7 @@ struct SleepTrackerView: View {
                 recordsCard
             }
             .padding(20)
-            .padding(.bottom, LumiLayout.tabContentBottomClearance)
+            .padding(.bottom, LumiLayout.sleepScrollBottomClearance)
         }
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle("睡眠记录")
@@ -172,7 +172,7 @@ struct SleepTrackerView: View {
     private var aiSleepScreenshotCard: some View {
         Button {
             if store.state.settings.haptics { LumiFeedback.tap() }
-            aiSleepDraft = "我接下来会发一张睡眠截图。请直接读取截图里的睡眠数据：日期、总时长（分钟）、浅睡、深睡、快速眼动、清醒、醒着的时间段和半夜醒了几次。读完后用 create_sleep_record 记下，并把读到的数字列给我核对；看不清或缺失的先问我，不要编造。"
+            aiSleepDraft = "我接下来会发睡眠截图（可能有一张或多张）。请直接读取截图里的睡眠数据：日期、总时长（分钟）、浅睡、深睡、快速眼动、清醒、醒着的时间段和半夜醒了几次。读完后用 create_sleep_record 记下，并把读到的数字列给我核对；看不清或缺失的先问我，不要编造。"
             showAISleepAssistant = true
         } label: {
             HStack(spacing: 12) {
@@ -185,7 +185,7 @@ struct SleepTrackerView: View {
                     Text("传睡眠截图，我帮你填")
                         .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
-                    Text("打开小光后点图片按钮，选一张手表 / 手环的睡眠截图；读数后等你确认再记下。")
+                    Text("打开小光后点图片按钮，可选多张手表 / 手环的睡眠截图；读数后等你确认再记下。")
                         .font(LumiTheme.font(size: 11))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .multilineTextAlignment(.leading)
@@ -212,7 +212,11 @@ struct SleepTrackerView: View {
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                HStack(spacing: 0) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 118), spacing: 10, alignment: .leading)],
+                    alignment: .leading,
+                    spacing: 10
+                ) {
                     stageColumn("深睡", minutes: averageStage(\.deepMinutes), color: Color(red: 0.34, green: 0.42, blue: 0.80))
                     stageColumn("浅睡", minutes: averageStage(\.lightMinutes), color: Color(red: 0.55, green: 0.72, blue: 0.94))
                     stageColumn("快速眼动", minutes: averageStage(\.remMinutes), color: Color(red: 0.66, green: 0.50, blue: 0.87))
@@ -233,19 +237,28 @@ struct SleepTrackerView: View {
     }
 
     private func stageColumn(_ title: String, minutes: Int, color: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(minutes > 0 ? healthDurationText(minutes) : "—")
-                .font(LumiTheme.font(size: 13, weight: .semibold, design: .rounded))
-                .lineLimit(1)
-                .minimumScaleFactor(0.55)
-            HStack(spacing: 4) {
-                Circle().fill(color).frame(width: 6, height: 6)
+        HStack(spacing: 8) {
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(L10n(title))
-                    .font(LumiTheme.font(size: 10, weight: .semibold))
+                    .font(LumiTheme.font(size: 10.5, weight: .semibold))
                     .foregroundStyle(LumiTheme.secondaryLabel)
+                    .lineLimit(1)
+                Text(minutes > 0 ? healthDurationText(minutes) : "—")
+                    .font(LumiTheme.font(size: 15, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.68)
             }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.raised.opacity(0.56)))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(L10n(title)) \(minutes > 0 ? healthDurationText(minutes) : "—")")
     }
 
     private var summaryCard: some View {
@@ -256,6 +269,9 @@ struct SleepTrackerView: View {
                 Text("全部").tag(2)
             }
             .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("时间范围")
             HStack(spacing: 0) {
                 summaryColumn(value: healthDurationText(Int(averageHours * 60)), title: "平均睡眠")
                 Divider().frame(height: 32)
@@ -287,29 +303,76 @@ struct SleepTrackerView: View {
     }
 
     private var chartCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Label("睡眠时长趋势", systemImage: "chart.xyaxis.line")
-                    .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
-                    .foregroundStyle(LumiTheme.secondaryLabel)
-                Spacer()
-                Picker("呈现方式", selection: $style) {
-                    Text("折线").tag(0)
-                    Text("柱状").tag(1)
-                    Text("表格").tag(2)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 210)
+        VStack(alignment: .leading, spacing: 10) {
+            Label("睡眠时长趋势", systemImage: "chart.xyaxis.line")
+                .font(LumiTheme.font(size: 13, weight: .bold, design: .rounded))
+                .foregroundStyle(LumiTheme.secondaryLabel)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Picker("呈现方式", selection: $style) {
+                Text("折线").tag(0)
+                Text("柱状").tag(1)
+                Text("表格").tag(2)
             }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("呈现方式")
             if filtered.isEmpty {
                 emptyHint(records.isEmpty ? "点右上角添加第一晚睡眠，趋势会从这一条开始。" : "这段时间没有睡眠记录，切到「全部」看看更早的记录。", symbol: "moon.stars")
             } else if style == 2 {
                 sleepRows(filtered.reversed())
             } else {
+                HStack(spacing: 8) {
+                    if style == 0 {
+                        Text("虚线为所选范围的平均睡眠")
+                            .font(LumiTheme.font(size: 10.5, weight: .medium))
+                            .foregroundStyle(LumiTheme.secondaryLabel)
+                    }
+                    Spacer(minLength: 4)
+                    Text("单位：小时")
+                        .font(LumiTheme.font(size: 10.5, weight: .medium))
+                        .foregroundStyle(LumiTheme.secondaryLabel)
+                }
+                .accessibilityElement(children: .combine)
                 sleepChart
             }
         }
         .lumiCard(corner: healthCardCorner, padding: 16)
+    }
+
+    /// Pick at most four or five real sleep dates. Swift Charts' automatic
+    /// tick selection can otherwise put two localized Chinese dates on top of
+    /// each other. Sampling the actual days keeps every label attached to a
+    /// night that exists in the chart.
+    private var sleepChartXAxisDates: [Date] {
+        let calendar = LumiLogic.calendar
+        let days = Array(Set(filtered.map { calendar.startOfDay(for: $0.wakeTime) })).sorted()
+        guard !days.isEmpty else { return [] }
+        let tickLimit = days.count <= 4 ? days.count : (range == 0 ? 4 : 5)
+        guard days.count > tickLimit else { return days }
+        return (0..<tickLimit).map { step in
+            let position = Double(step) * Double(days.count - 1) / Double(tickLimit - 1)
+            return days[Int(position.rounded())]
+        }
+    }
+
+    private func sleepChartTickLabel(_ date: Date) -> String {
+        let parts = LumiLogic.calendar.dateComponents([.month, .day], from: date)
+        return "\(parts.month ?? 0)/\(parts.day ?? 0)"
+    }
+
+    /// Leave breathing room at both ends of the plot so the first and last
+    /// point (and their axis labels) are never clipped to "1…".
+    private var sleepChartXDomain: ClosedRange<Date> {
+        let dates = filtered.map(\.wakeTime).sorted()
+        guard let first = dates.first, let last = dates.last else {
+            let now = Date()
+            return now...now
+        }
+        let halfDay = 24.0 * 60.0 * 60.0
+        let span = max(last.timeIntervalSince(first), halfDay)
+        let padding = max(halfDay / 2.0, span * 0.04)
+        return first.addingTimeInterval(-padding)...last.addingTimeInterval(padding)
     }
 
     private var sleepChart: some View {
@@ -342,20 +405,30 @@ struct SleepTrackerView: View {
                 .cornerRadius(5)
             }
         }
+        .chartXScale(domain: sleepChartXDomain)
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 5)) { value in
+            AxisMarks(values: sleepChartXAxisDates) { value in
                 AxisGridLine().foregroundStyle(LumiTheme.stroke)
-                AxisValueLabel(format: .dateTime.month().day())
+                AxisValueLabel {
+                    if let date = value.as(Date.self) {
+                        Text(verbatim: sleepChartTickLabel(date))
+                    }
+                }
             }
         }
         .chartYAxis {
             AxisMarks(position: .leading) { value in
                 AxisGridLine().foregroundStyle(LumiTheme.stroke)
-                AxisValueLabel()
+                AxisValueLabel {
+                    if let hours = value.as(Double.self) {
+                        Text(verbatim: String(format: "%.0f", hours))
+                    }
+                }
             }
         }
         .frame(height: 220)
         .accessibilityLabel("睡眠时长趋势图")
+        .accessibilityValue(L10nFormat("共 %lld 条记录，平均睡眠 %@", filtered.count, healthDurationText(Int(averageHours * 60))))
     }
 
     private var recordsCard: some View {
