@@ -196,11 +196,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.11</string>" in plist and "<string>86</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.11"' in project and 'CURRENT_PROJECT_VERSION: "86"' in project, "project.yml version/build is final")
-check("<string>4.11</string>" in widget_plist and "<string>86</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.12</string>" in plist and "<string>87</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.12"' in project and 'CURRENT_PROJECT_VERSION: "87"' in project, "project.yml version/build is final")
+check("<string>4.12</string>" in widget_plist and "<string>87</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.11" in all_swift, "about page displays final version")
+check("v4.12" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -359,7 +359,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.11" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.12" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -653,9 +653,9 @@ check(
     and "UIApplication.shared.open(url)" in cloud_view
     and "/lumi/releases/ios/latest.json" in cloud_service
     and "where error.status == 404" in cloud_service
-    and "updateBuildNumber: Int { 86 }" in cloud_service
+    and "updateBuildNumber: Int { 87 }" in cloud_service
     and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
-    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 86 and only opens the download URL",
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 87 and only opens the download URL",
 )
 check(
     "LumiCloudView()" in settings_source and "cloudCard" in settings_source
@@ -837,6 +837,23 @@ check(
     and ".foregroundStyle(LumiTheme.tertiaryLabel)" in cloud_view
     and ".allowsHitTesting(false)" in cloud_view,
     "4.11 the email example is an explicit grey placeholder, not a blue filled value",
+)
+
+# --- 4.12: verification code expiry / resend UX --------------------------------
+check(
+    "@State private var codeExpiresAt: Date?" in cloud_view
+    and "result.expiresIn ?? 600" in cloud_view
+    and "codeExpiresAt = Date().addingTimeInterval(TimeInterval(max(1, result.expiresIn ?? 600)))" in cloud_view
+    and "if let expiry = codeExpiresAt, Date() >= expiry" in cloud_view
+    and 'cloudError.code == "code_expired"' in cloud_view
+    and 'cloudError.code == "code_invalid" && codeExpiresAt.map({ Date() >= $0 }) == true' in cloud_view
+    and "或已超过 10 分钟有效期。请核对最新一封邮件，或重新获取。" in cloud_service,
+    "4.12 verification codes use server expiresIn, stop obviously expired submits, and explain expiry vs typo",
+)
+check(
+    cloud_view.count("if !errorText.isEmpty { errorText = \"\" }") >= 4
+    and "code = \"\"" in cloud_view,
+    "4.12 editing email/code/password clears stale error immediately and a successful resend clears the old code",
 )
 
 print()

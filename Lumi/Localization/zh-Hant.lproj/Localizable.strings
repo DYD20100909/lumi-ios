@@ -1368,6 +1368,7 @@
 "首次连接待你确认。" = "First connection needs your confirmation.";
 "验证码" = "Verification code";
 "验证码不正确，请再检查一下。" = "That verification code isn't right. Check it and try again.";
+"验证码不正确，或已超过 10 分钟有效期。请核对最新一封邮件，或重新获取。" = "The code is incorrect or older than 10 minutes. Check the newest email or request a new code.";
 "验证码已过期，请重新获取。" = "That verification code has expired. Request a new one.";
 "验证码邮件这次没发出去，请稍后重试。" = "The verification email couldn't be sent this time. Try again in a moment.";
 "验证码错太多次了，请重新获取。" = "Too many incorrect codes. Request a new one.";
@@ -1543,3 +1544,4 @@
 // Lumi 4.10 — about version
 "v4.10 · 为 iOS 18 打造" = "v4.10 · Made for iOS 18";
 "v4.11 · 为 iOS 18 打造" = "v4.11 · Made for iOS 18";
+"v4.12 · 为 iOS 18 打造" = "v4.12 · Made for iOS 18";

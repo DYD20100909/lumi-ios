@@ -104,6 +104,7 @@ private struct LumiCloudAuthView: View {
     @State private var noticeText = ""
     @State private var cooldownUntil = Date.distantPast
     @State private var sentCode = false
+    @State private var codeExpiresAt: Date?
 
     private enum AuthMode: String, CaseIterable, Identifiable {
         case login, register, forgot
@@ -169,6 +170,9 @@ private struct LumiCloudAuthView: View {
                 .autocorrectionDisabled()
                 .lumiCloudInput()
                 .accessibilityLabel(L10n("邮箱"))
+                .onChange(of: email) { _, _ in
+                    if !errorText.isEmpty { errorText = "" }
+                }
                 .overlay(alignment: .leading) {
                     if email.isEmpty {
                         Text(verbatim: "name@example.com")
@@ -192,6 +196,7 @@ private struct LumiCloudAuthView: View {
                             .onChange(of: code) { _, value in
                                 let cleaned = String(value.filter { $0.isNumber }.prefix(6))
                                 if cleaned != value { code = cleaned }
+                                if !errorText.isEmpty { errorText = "" }
                             }
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             let remaining = max(0, Int(cooldownUntil.timeIntervalSince(context.date).rounded(.up)))
@@ -215,6 +220,9 @@ private struct LumiCloudAuthView: View {
                 SecureField("", text: $password)
                     .textContentType(mode == .register ? .newPassword : .password)
                     .lumiCloudInput()
+                    .onChange(of: password) { _, _ in
+                        if !errorText.isEmpty { errorText = "" }
+                    }
                 if mode == .register {
                     Text(L10n("密码需要 8 到 128 个字符。"))
                         .font(LumiTheme.font(size: 11))
@@ -226,6 +234,9 @@ private struct LumiCloudAuthView: View {
                 SecureField("", text: $newPassword)
                     .textContentType(.newPassword)
                     .lumiCloudInput()
+                    .onChange(of: newPassword) { _, _ in
+                        if !errorText.isEmpty { errorText = "" }
+                    }
             }
             if !errorText.isEmpty { LumiCloudBanner(text: errorText, isError: true) }
             Button {
@@ -287,6 +298,8 @@ private struct LumiCloudAuthView: View {
             let wait = max(1, result.resendAfter ?? 60)
             cooldownUntil = Date().addingTimeInterval(TimeInterval(wait))
             sentCode = true
+            codeExpiresAt = Date().addingTimeInterval(TimeInterval(max(1, result.expiresIn ?? 600)))
+            code = ""
             noticeText = L10nFormat("验证码已发送到 %@，10 分钟内有效。", cleanEmail)
         } catch {
             errorText = cloud.message(for: error)
@@ -304,9 +317,17 @@ private struct LumiCloudAuthView: View {
         case .register:
             guard !cleanEmail.isEmpty, !code.isEmpty, !password.isEmpty else { errorText = L10n("请填完整邮箱、验证码和密码。"); return }
             guard password.count >= 8 && password.count <= 128 else { errorText = L10n("密码需要 8 到 128 个字符。"); return }
+            if let expiry = codeExpiresAt, Date() >= expiry {
+                errorText = L10n("验证码已过期，请重新获取。")
+                return
+            }
         case .forgot:
             guard !cleanEmail.isEmpty, !code.isEmpty, !newPassword.isEmpty else { errorText = L10n("请填完整邮箱、验证码和新密码。"); return }
             guard newPassword.count >= 8 && newPassword.count <= 128 else { errorText = L10n("密码需要 8 到 128 个字符。"); return }
+            if let expiry = codeExpiresAt, Date() >= expiry {
+                errorText = L10n("验证码已过期，请重新获取。")
+                return
+            }
         }
         busy = true
         defer { busy = false }
@@ -325,7 +346,13 @@ private struct LumiCloudAuthView: View {
                 noticeText = L10n("密码已重置，请用新密码登录。")
             }
         } catch {
-            errorText = cloud.message(for: error)
+            if let cloudError = error as? LumiCloudRequestError,
+               cloudError.code == "code_expired" ||
+               (cloudError.code == "code_invalid" && codeExpiresAt.map({ Date() >= $0 }) == true) {
+                errorText = L10n("验证码已过期，请重新获取。")
+            } else {
+                errorText = cloud.message(for: error)
+            }
         }
     }
 }

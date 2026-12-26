@@ -350,7 +350,7 @@ final class LumiCloudManager: ObservableObject {
         return profiles[id]
     }
     var currentUser: LumiCloudUser? { session?.user }
-    var updateBuildNumber: Int { 86 }
+    var updateBuildNumber: Int { 87 }
 
     // MARK: Lifecycle
 
@@ -624,7 +624,7 @@ final class LumiCloudManager: ObservableObject {
                 if let retry = cloud.retryAfter { return L10nFormat("操作有点频繁，请 %lld 秒后再试。", retry) }
                 return L10n("操作有点频繁，请稍后再试。")
             case "code_expired": return L10n("验证码已过期，请重新获取。")
-            case "code_invalid": return L10n("验证码不正确，请再检查一下。")
+            case "code_invalid": return L10n("验证码不正确，或已超过 10 分钟有效期。请核对最新一封邮件，或重新获取。")
             case "code_attempts_exceeded": return L10n("验证码错太多次了，请重新获取。")
             case "email_already_registered": return L10n("这个邮箱已经注册过了，直接登录吧。")
             case "invalid_credentials": return L10n("邮箱或密码不正确。")

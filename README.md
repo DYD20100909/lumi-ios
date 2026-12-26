@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.11（build 86）
+> 版本：4.12（build 87）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,12 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.12（build 87）· 注册验证码过期判断与重发
+
+- **使用服务端有效期**：`/auth/code` 返回的 `expiresIn` 现在写入 `codeExpiresAt`；注册/找回密码提交前若本地已过期直接提示「验证码已过期，请重新获取。」且不发 `register` / `password/reset`。成功重发新码后清空旧验证码输入，避免用旧码提交。
+- **错误文案**：服务端仍返回 `code_invalid` 时，会在本地过期时升级为「已过期」；否则说明“验证码不正确，或已超过 10 分钟有效期。请核对最新一封邮件，或重新获取。”`cloud.message(for:)` 同步更新；邮件摘要仍显示 10 分钟有效与 60 秒重发倒计时。修改邮箱、验证码、密码、新密码会立即清除旧错误，不再让红字留在已修改字段旁边。
+- **验证**：`verify-15.py` **488 checks / 0 errors**（en / zh-Hant 各 1423 keys；新增 2 条 4.12 检查），tree-sitter-swift 35 文件 0 syntax errors；App/Widget 4.12/build87。真机需确认过期场景和重发。
 
 ### 4.11（build 86）· 应用锁宽限、注册状态保留与设置可读性
 
