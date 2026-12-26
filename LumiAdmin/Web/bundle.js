@@ -995,6 +995,7 @@ function render() {
     const routeKey = `${state.route.name}:${state.route.userId || ''}`
     if (routeKey !== state.lastAnimatedRoute) {
       appEl.querySelector('.workspace')?.classList.add('is-arriving')
+      appEl.querySelector('.bottom-nav')?.classList.add('is-nav-arriving')
       state.lastAnimatedRoute = routeKey
     }
     modalRoot.innerHTML = state.dialog ? dialogHTML() : ''

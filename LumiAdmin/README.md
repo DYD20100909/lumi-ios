@@ -1,10 +1,10 @@
-# 拾光 Lumi 管理台 · iPhone 独立 App
+﻿# 拾光 Lumi 管理台 · iPhone 独立 App
 
 这是与「拾光 Lumi」主 App **分开的第二个应用**：独立图标、独立 Bundle ID、独立安装包。管理员可以直接在 iPhone 上登录处理用户、客服、通知与审计，不要求人在 Windows 电脑旁。它和主 App 共用同一个管理台 API（`https://lumi.dyd20100909.online`），使用独立的管理员 token。
 
 - Bundle ID：`com.lumi.moments.admin`
 - 显示名：**拾光管理台**
-- 版本：**1.1.0 / build 2**
+- 版本：**1.1.1 / build 3**
 - 最低系统：iOS 17
 - 图标：暖粉渐变 + 白色拾光星（`Assets.xcassets/AppIcon.appiconset`）
 
@@ -25,7 +25,7 @@ GitHub Actions：`.github/workflows/build-lumi-admin-ipa.yml`（`workflow_dispat
 
 ## 安装（iPhone）
 
-1. 从最终交付拿 `Lumi-Admin-iOS-1.1.0-unsigned.ipa`（或 Actions 的 `Lumi-Admin-unsigned-ipa` artifact）。
+1. 从最终交付拿 `Lumi-Admin-iOS-1.1.1-unsigned.ipa`（或 Actions 的 `Lumi-Admin-unsigned-ipa` artifact）。
 2. 用你的签名工具（全能签等）签名并安装；这是**第二个 app**，不会覆盖主「拾光 Lumi」。两个 app 的 Bundle ID 不同。
 3. 打开「拾光管理台」，用管理员邮箱和密码登录（同一套 `lumi-admin-account`，不要用普通用户账号）。
 4. 不勾「在设备上记住登录」时默认只存 sessionStorage；勾选才会把 refresh token 存到 app 的 WKWebView localStorage。共用手机用完请退出登录。
@@ -33,3 +33,4 @@ GitHub Actions：`.github/workflows/build-lumi-admin-ipa.yml`（`workflow_dispat
 ## 能做什么
 
 完整管理台功能都用同一份 SPA：概览、用户搜索/筛选/详情、15/60 天注销与恢复、客服线程/回复、通知已读、操作审计。只显示账号元数据、同步分类的用量摘要、客服消息与操作日志；**不显示**日记、AI 对话、待办内容、照片、密码、Token、验证码或 IP。
+

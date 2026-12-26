@@ -597,6 +597,8 @@ h1, h2, h3, p { margin-top: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes breathe { 50% { transform: scale(1.045); opacity: 0.78; } }
 @keyframes growX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes navPillIn { from { opacity: 0.72; transform: scale(0.93); } to { opacity: 1; transform: scale(1); } }
+@keyframes sheetIn { from { opacity: 0.78; transform: translate3d(0, 18%, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
@@ -634,17 +636,18 @@ h1, h2, h3, p { margin-top: 0; }
 @media (max-width: 960px) {
   .app-shell { display: block; }
   .sidebar { display: none; }
-  .mobile-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 30; padding: calc(10px + env(safe-area-inset-top)) 16px 9px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(20px); }
+  .mobile-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 30; padding: calc(10px + env(safe-area-inset-top)) 16px 9px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(24px) saturate(1.7); box-shadow: 0 1px 0 rgba(255,255,255,0.25) inset; }
   .mobile-brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); }
   .mobile-brand img { border-radius: 10px; }
   .mobile-brand strong { font-size: 13.5px; }
   .mobile-brand small { margin-top: 1px; font-size: 8.5px; letter-spacing: 0.15em; color: var(--text-3); }
   .mobile-top-right { display: flex; align-items: center; gap: 4px; }
   .workspace { max-width: none; padding: 25px 18px calc(102px + env(safe-area-inset-bottom)); }
-  .bottom-nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; position: fixed; left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 40; padding: 6px; border: 1px solid var(--line); border-radius: 25px; background: color-mix(in srgb, var(--surface-strong) 86%, transparent); box-shadow: 0 18px 45px rgba(55, 31, 26, 0.18); backdrop-filter: blur(22px); }
+  .bottom-nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; position: fixed; left: 12px; right: 12px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 40; padding: 6px; border: 1px solid var(--line); border-radius: 25px; background: color-mix(in srgb, var(--surface-strong) 82%, transparent); box-shadow: 0 18px 45px rgba(55, 31, 26, 0.18), inset 0 1px 0 rgba(255,255,255,0.32); backdrop-filter: blur(26px) saturate(1.8); }
   .bottom-link { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; border-radius: 19px; color: var(--text-3); text-decoration: none; font-size: 9.5px; font-weight: 600; transition: color 150ms ease, background-color 150ms ease, transform 110ms var(--ease-press); }
   .bottom-link:active { transform: scale(0.96); }
   .bottom-link.is-active { color: var(--accent-ink); background: var(--accent-soft); }
+  .bottom-nav.is-nav-arriving .bottom-link.is-active { animation: navPillIn 220ms var(--ease-out) both; }
   .bottom-link .nav-badge { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; min-width: 18px; height: 18px; font-size: 9.5px; }
   .bottom-link.is-active .nav-icon { color: var(--accent-strong); }
   .login-shell { grid-template-columns: 1fr; }
@@ -657,6 +660,14 @@ h1, h2, h3, p { margin-top: 0; }
   .auth-card { width: min(480px, 100%); }
   .toasts { left: 16px; right: 16px; top: auto; bottom: calc(85px + env(safe-area-inset-bottom)); align-items: center; }
   .toast { width: 100%; max-width: none; }
+}
+
+/* On phones the reference's bottom-sheet pattern reads more naturally than a
+   small centered dialog: a full-width panel rises from the thumb zone. The
+   desktop dialog stays centered. Route/poll renders never replay this. */
+@media (max-width: 640px) {
+  .dialog-scrim { align-items: flex-end; padding: 0; }
+  .dialog-panel { width: 100%; max-height: 90dvh; border-radius: 27px 27px 0 0; padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); animation: sheetIn 300ms var(--ease-out) both; }
 }
 @media (max-width: 720px) {
   .workspace { padding-left: 14px; padding-right: 14px; }
