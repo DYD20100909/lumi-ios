@@ -72,7 +72,7 @@ private struct AdminSplashView: View {
                 .allowsHitTesting(false)
 
             VStack(spacing: 0) {
-                Image("AdminMark")
+                Image("LaunchLogo")
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
