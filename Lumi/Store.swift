@@ -813,6 +813,19 @@ final class LumiStore: ObservableObject {
 
     // MARK: - Passcode
 
+    /// Returning from the app switcher, Control Centre or the Face ID sheet
+    /// must not lock the app. Only a real background stay longer than this
+    /// grace period locks, so people can fetch an email code and come back.
+    static let automaticLockGrace: TimeInterval = 120
+    /// Cloud sign-in/registration is the one flow where leaving the app to
+    /// read a verification code is expected. Keep it unlocked for five
+    /// minutes; after that the normal lock still applies.
+    static let cloudAuthLockGrace: TimeInterval = 300
+
+    func automaticLockGrace(authFlowActive: Bool) -> TimeInterval {
+        authFlowActive ? Self.cloudAuthLockGrace : Self.automaticLockGrace
+    }
+
     func verifyPasscode(_ raw: String) -> Bool {
         guard LumiPasscodeStore.verify(raw) else { return false }
         isLocked = false

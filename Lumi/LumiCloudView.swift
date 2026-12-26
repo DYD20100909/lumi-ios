@@ -140,6 +140,8 @@ private struct LumiCloudAuthView: View {
             .padding(.vertical, 12)
             .padding(.bottom, LumiLayout.tabContentBottomClearance)
         }
+        .onAppear { cloud.authFlowActive = true }
+        .onDisappear { cloud.authFlowActive = false }
     }
 
     private var introCard: some View {
@@ -160,12 +162,23 @@ private struct LumiCloudAuthView: View {
     @ViewBuilder private var formCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             fieldLabel(L10n("邮箱"))
-            TextField("name@example.com", text: $email)
+            TextField("", text: $email)
                 .textContentType(.emailAddress)
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .lumiCloudInput()
+                .accessibilityLabel(L10n("邮箱"))
+                .overlay(alignment: .leading) {
+                    if email.isEmpty {
+                        Text(verbatim: "name@example.com")
+                            .font(LumiTheme.font(size: 16, weight: .medium))
+                            .foregroundStyle(LumiTheme.tertiaryLabel)
+                            .padding(.leading, 15)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
             if mode != .login {
                 VStack(alignment: .leading, spacing: 8) {
                     fieldLabel(L10n("验证码"))

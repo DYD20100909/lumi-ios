@@ -317,6 +317,10 @@ final class LumiCloudManager: ObservableObject {
     @Published private(set) var notificationUnreadCount = 0
     @Published private(set) var notificationsLoading = false
     @Published var notificationsError: String?
+    /// True while the sign-in / registration / password-reset form is on
+    /// screen. The app keeps this flow alive longer when the user switches
+    /// away to read an email verification code.
+    @Published var authFlowActive = false
     /// Set after DELETE /auth/account succeeds. LumiCloudView shows the
     /// recovery timeline before returning to the sign-in screen.
     @Published private(set) var deletionNotice: LumiCloudDeletion?
@@ -346,7 +350,7 @@ final class LumiCloudManager: ObservableObject {
         return profiles[id]
     }
     var currentUser: LumiCloudUser? { session?.user }
-    var updateBuildNumber: Int { 85 }
+    var updateBuildNumber: Int { 86 }
 
     // MARK: Lifecycle
 

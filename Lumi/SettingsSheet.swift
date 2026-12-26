@@ -11,6 +11,7 @@ struct SettingsSheet: View {
     @EnvironmentObject private var store: LumiStore
     @EnvironmentObject private var cloud: LumiCloudManager
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var confirmReset = false
     @State private var exportShare: ExportShareItem?
     @State private var isExporting = false
@@ -26,7 +27,7 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 19) {
                     ForEach(Section.allCases, id: \.self) { section in
                         sectionView(section)
                     }
@@ -87,6 +88,22 @@ struct SettingsSheet: View {
             Button("取消", role: .cancel) { pendingImport = nil }
         } message: {
             Text("会替换当前所有日子、待办、专注统计、设置、AI 对话与照片备注，且无法撤销。当前状态会在本机保留一份回滚副本。备份中的本机照片副本会恢复；找不到对应系统照片的照片备注会自动跳过。锁屏密码、面容 ID、API Key 与系统相册原图不受影响。")
+        }
+        // Keep the lock cover inside the sheet's own presentation. A lock
+        // triggered while registering for Lumi Cloud must not dismiss this
+        // sheet; otherwise the NavigationStack returns to 设置 → 外观 and the
+        // registration fields are gone after Face ID.
+        .fullScreenCover(isPresented: $store.isLocked) {
+            PasscodeLockView()
+                .environmentObject(store)
+        }
+        // RootView's privacy cover cannot cover a UIKit sheet. Cover the
+        // sheet's own content while it is inactive/backgrounded.
+        .overlay {
+            if scenePhase != .active && !store.isLocked {
+                LumiPrivacyCover()
+                    .transition(.opacity)
+            }
         }
     }
 
@@ -221,12 +238,12 @@ struct SettingsSheet: View {
             .pickerStyle(.segmented)
             .tint(LumiTheme.accent)
             Text("跟随系统会在浅色与深色之间自动切换；也可以随时固定一种喜欢的模样。")
-                .font(LumiTheme.font(size: 11.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Divider().overlay(LumiTheme.stroke)
             Text("强调色")
-                .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 12, weight: .bold, design: .rounded))
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 8) {
@@ -241,7 +258,7 @@ struct SettingsSheet: View {
                                 .frame(width: 30, height: 30)
                             if selected {
                                 Image(systemName: "checkmark")
-                                    .font(LumiTheme.font(size: 11, weight: .bold))
+                                    .font(LumiTheme.font(size: 12, weight: .bold))
                                     .foregroundStyle(.white)
                                     .shadow(color: .black.opacity(0.25), radius: 2)
                             }
@@ -265,42 +282,42 @@ struct SettingsSheet: View {
             .font(LumiTheme.font(size: 13, weight: .medium))
             .tint(LumiTheme.accent)
             Text("底色会跟随浅色 / 深色自动适配；你选的颜色会用在按钮、进度环、专注光和今日热点上。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Divider().overlay(LumiTheme.stroke)
             Text("界面字体")
-                .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 12, weight: .bold, design: .rounded))
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(LumiFontChoice.allCases) { choice in
-                        let selected = (store.state.settings.fontChoice ?? .system) == choice
-                        Button {
-                            store.setFontChoice(choice)
-                        } label: {
-                            VStack(spacing: 2) {
-                                Text(choice.title)
-                                    .font(LumiTheme.font(size: 16, weight: .semibold, choice: choice))
-                                Text("拾光 日子")
-                                    .font(LumiTheme.font(size: 9.5, choice: choice))
-                                    .foregroundStyle(LumiTheme.secondaryLabel)
-                            }
-                            .foregroundStyle(selected ? LumiTheme.accentForeground : Color.primary)
-                            .padding(.horizontal, 12)
-                            .frame(minWidth: 68, minHeight: 50)
-                            .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accent.opacity(0.12) : LumiTheme.raised.opacity(0.65)))
-                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(selected ? LumiTheme.accent.opacity(0.55) : Color.clear, lineWidth: 1.4))
+            // Six choices are a compact choice set, not a carousel. The old
+            // horizontal strip clipped the sixth option at the screen edge and
+            // gave no cue that it could scroll. Show all six in two rows.
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(LumiFontChoice.allCases) { choice in
+                    let selected = (store.state.settings.fontChoice ?? .system) == choice
+                    Button {
+                        store.setFontChoice(choice)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(choice.title)
+                                .font(LumiTheme.font(size: 16, weight: .semibold, choice: choice))
+                            Text("拾光 日子")
+                                .font(LumiTheme.font(size: 11, choice: choice))
+                                .foregroundStyle(LumiTheme.secondaryLabel)
                         }
-                        .buttonStyle(LumiPressStyle(scale: 0.94))
-                        .accessibilityLabel(L10nFormat("界面字体：%@%@", choice.title, selected ? L10n("，已选中") : ""))
+                        .foregroundStyle(selected ? LumiTheme.accentForeground : Color.primary)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(selected ? LumiTheme.accent.opacity(0.12) : LumiTheme.raised.opacity(0.65)))
+                        .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(selected ? LumiTheme.accent.opacity(0.55) : Color.clear, lineWidth: 1.4))
                     }
+                    .buttonStyle(LumiPressStyle(scale: 0.94))
+                    .accessibilityLabel(L10nFormat("界面字体：%@%@", choice.title, selected ? L10n("，已选中") : ""))
                 }
-                .padding(.vertical, 2)
             }
             Text("宋体、楷体等字体来自系统字体库；机身上没有的字体自动回退到系统字体，不会出现方框。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -332,7 +349,7 @@ struct SettingsSheet: View {
             .pickerStyle(.segmented)
             .tint(LumiTheme.accent)
             Text("切换后立即生效，并会记住你的选择。简体中文、繁體中文与 English 覆盖界面、日期显示、弹窗与小组件。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -355,12 +372,12 @@ struct SettingsSheet: View {
                         Text("锁屏密码")
                             .font(LumiTheme.font(size: 14, weight: .semibold))
                         Text(store.passcodeEnabled ? L10nFormat("已开启 · %@", store.passcodeKind.shortTitle) : L10n("6 位数字或自定义密码 · 默认关闭"))
-                            .font(LumiTheme.font(size: 10.5))
+                            .font(LumiTheme.font(size: 12.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .font(LumiTheme.font(size: 12, weight: .semibold))
                         .foregroundStyle(LumiTheme.tertiaryLabel)
                 }
                 .foregroundStyle(.primary)
@@ -410,7 +427,7 @@ struct SettingsSheet: View {
                     Text("触感反馈")
                         .font(LumiTheme.font(size: 14, weight: .medium))
                     Text("选择、完成、保存时，用细腻的触感回应你。")
-                        .font(LumiTheme.font(size: 10.5))
+                        .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
@@ -423,7 +440,7 @@ struct SettingsSheet: View {
                     Text("完成提示音")
                         .font(LumiTheme.font(size: 14, weight: .medium))
                     Text("专注或休息结束时，播放一段选好的提示音。")
-                        .font(LumiTheme.font(size: 10.5))
+                        .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
@@ -438,7 +455,7 @@ struct SettingsSheet: View {
                             Image(systemName: style.symbol)
                                 .font(LumiTheme.font(size: 15, weight: .semibold))
                             Text(style.title)
-                                .font(LumiTheme.font(size: 10.5, weight: .medium))
+                                .font(LumiTheme.font(size: 12.5, weight: .medium))
                         }
                         .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
                         .frame(maxWidth: .infinity, minHeight: 54)
@@ -456,7 +473,7 @@ struct SettingsSheet: View {
                     Text("消息提醒")
                         .font(LumiTheme.font(size: 14, weight: .medium))
                     Text("专注结束提醒；倒数日和纪念日在 7 / 3 / 1 天前及当天早上 9 点提醒。")
-                        .font(LumiTheme.font(size: 10.5))
+                        .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
@@ -469,7 +486,7 @@ struct SettingsSheet: View {
                     Text("每日一句")
                         .font(LumiTheme.font(size: 14, weight: .medium))
                     Text("每天早上 8:30 推送一条措辞温柔的文案，让拾光照亮今天。")
-                        .font(LumiTheme.font(size: 10.5))
+                        .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
@@ -484,7 +501,7 @@ struct SettingsSheet: View {
                     Text("每日纸条")
                         .font(LumiTheme.font(size: 14, weight: .medium))
                     Text("每天晚上 20:30 提醒你写下今天的纸条；关掉则无。")
-                        .font(LumiTheme.font(size: 10.5))
+                        .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
             }
@@ -502,7 +519,7 @@ struct SettingsSheet: View {
                             Text("系统通知被关闭了")
                                 .font(LumiTheme.font(size: 12.5, weight: .semibold))
                             Text("到 iPhone「设置 → 通知 → 拾光」允许通知，才能收到提醒。")
-                                .font(LumiTheme.font(size: 10.5))
+                                .font(LumiTheme.font(size: 12.5))
                                 .foregroundStyle(LumiTheme.secondaryLabel)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -530,11 +547,11 @@ struct SettingsSheet: View {
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LumiTheme.accent.opacity(0.22), lineWidth: 1))
             }
             Text("未完成且有截止时间的待办会在截止前 10 分钟、到点和逾期 5 分钟后提醒；逾期提醒会告诉你还有几条未办。开启 Apple 日历同步后，提前 / 到点提醒由 Apple 日历负责，拾光保留逾期汇总提醒。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Text("通知的铃声使用系统提醒声音；上面的铃声用于应用内完成提示。首次开启时系统会询问是否允许通知。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -574,7 +591,7 @@ struct SettingsSheet: View {
                             .tint(LumiTheme.accent)
                     } else {
                         Image(systemName: "chevron.right")
-                            .font(LumiTheme.font(size: 11, weight: .semibold))
+                            .font(LumiTheme.font(size: 12, weight: .semibold))
                             .foregroundStyle(LumiTheme.tertiaryLabel)
                     }
                 }
@@ -598,7 +615,7 @@ struct SettingsSheet: View {
                             .tint(LumiTheme.accent)
                     } else {
                         Image(systemName: "chevron.right")
-                            .font(LumiTheme.font(size: 11, weight: .semibold))
+                            .font(LumiTheme.font(size: 12, weight: .semibold))
                             .foregroundStyle(LumiTheme.tertiaryLabel)
                     }
                 }
@@ -624,7 +641,7 @@ struct SettingsSheet: View {
                     Text("从 App 内最近备份恢复（无需选文件）")
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(LumiTheme.font(size: 11, weight: .semibold))
+                        .font(LumiTheme.font(size: 12, weight: .semibold))
                         .foregroundStyle(LumiTheme.tertiaryLabel)
                 }
                 .font(LumiTheme.font(size: 14, weight: .semibold))
@@ -635,15 +652,15 @@ struct SettingsSheet: View {
             }
             .buttonStyle(LumiPressStyle(scale: 0.985))
             Text("每次点「导出完整数据包」都会自动在 App 内留一份最近备份，不用再去「文件」App 找。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Text("备份文件导出为 .txt（UTF-8 文本，内容仍是拾光数据）。旧版 .json 备份也可以直接选。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Text("完整数据包包含：全部日子与日记、待办、专注记录、照片备注、设置、AI 对话，以及拾光保存在本机的照片副本。系统相册的原图不会打包；导入时如果找不到某条照片备注对应的系统照片，会自动跳过那条备注。锁屏密码、面容 ID 和 DeepSeek API Key 不包含在备份里。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
             Button(role: .destructive) {
@@ -709,7 +726,7 @@ struct SettingsSheet: View {
                     Text("把待办写入 Apple 日历")
                         .font(LumiTheme.font(size: 14, weight: .medium))
                     Text("有截止时间且未完成的待办会写入独立日历「拾光 Lumi · 待办」，并由 Apple 日历在提前 10 分钟和到点时提醒。完成、删除或清空截止时间后会自动移除；不会改动你的其他日程。")
-                        .font(LumiTheme.font(size: 10.5))
+                        .font(LumiTheme.font(size: 12.5))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -717,16 +734,16 @@ struct SettingsSheet: View {
             .tint(LumiTheme.accent)
             if store.todoCalendarEnabled {
                 Label("已开启 · 打开 iPhone「日历」即可看到", systemImage: "calendar.badge.checkmark")
-                    .font(LumiTheme.font(size: 11.5, weight: .semibold))
+                    .font(LumiTheme.font(size: 12.5, weight: .semibold))
                     .foregroundStyle(LumiTheme.accentForeground)
             } else {
                 Text("首次开启会请求日历权限，只管理「拾光 Lumi · 待办」这一个日历。")
-                    .font(LumiTheme.font(size: 10.5))
+                    .font(LumiTheme.font(size: 12.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text("开启后，待办的提醒由 Apple 日历负责，拾光不再重复发同一条待办的本地通知；其他日子的提醒不受影响。")
-                .font(LumiTheme.font(size: 10.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -742,11 +759,11 @@ struct SettingsSheet: View {
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 2) {
                     Text(L10n(title)).font(LumiTheme.font(size: 14, weight: .semibold))
-                    Text(L10n(subtitle)).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
+                    Text(L10n(subtitle)).font(LumiTheme.font(size: 12.5)).foregroundStyle(LumiTheme.secondaryLabel)
             }
             Spacer()
             Image(systemName: "chevron.right")
-                .font(LumiTheme.font(size: 11, weight: .semibold))
+                .font(LumiTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(LumiTheme.tertiaryLabel)
         }
         .padding(.horizontal, 10)
@@ -765,7 +782,7 @@ struct SettingsSheet: View {
                 Text("关于联网功能")
                     .font(LumiTheme.font(size: 12, weight: .semibold))
                 Text("「今日热点」默认关闭，开启后每 30 分钟从 60s API 读取微博热搜或小红书热点，并过滤明显负面词；「联网拾句」从 Hitokoto 取一句诗词；「联网校时」直接使用手机系统时间，并行向多个公共时间源快速核对偏差（约 3 秒超时），不会上传你的日子、专注记录或账号信息。")
-                    .font(LumiTheme.font(size: 11.5))
+                    .font(LumiTheme.font(size: 12.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -777,7 +794,7 @@ struct SettingsSheet: View {
                         Text("今日热点（微博 / 小红书）")
                             .font(LumiTheme.font(size: 12, weight: .medium))
                         Text(L10n(store.state.settings.hotEnabled ? "已开启 · 可在今天页查看" : "默认关闭 · 需要时再开启"))
-                            .font(LumiTheme.font(size: 10.5))
+                            .font(LumiTheme.font(size: 12.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                 }
@@ -811,7 +828,7 @@ struct SettingsSheet: View {
                         Text(cloud.isSignedIn
                              ? (cloud.currentUser?.email ?? "")
                              : L10n("邮箱验证码登录 · 自选八类内容同步"))
-                            .font(LumiTheme.font(size: 11.5))
+                            .font(LumiTheme.font(size: 12.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -819,14 +836,14 @@ struct SettingsSheet: View {
                     Spacer(minLength: 4)
                     if !cloud.conflicts.isEmpty {
                         Text(L10nFormat("%lld 项待确认", cloud.conflicts.count))
-                            .font(LumiTheme.font(size: 10.5, weight: .bold))
+                            .font(LumiTheme.font(size: 12.5, weight: .bold))
                             .foregroundStyle(.orange)
                     } else if cloud.isSignedIn {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(LumiTheme.accentForeground)
                     }
                     Image(systemName: "chevron.right")
-                        .font(LumiTheme.font(size: 11, weight: .bold))
+                        .font(LumiTheme.font(size: 12, weight: .bold))
                         .foregroundStyle(LumiTheme.tertiaryLabel)
                 }
                 .frame(minHeight: 52)
@@ -835,7 +852,7 @@ struct SettingsSheet: View {
             .buttonStyle(.plain)
             .accessibilityLabel("拾光云")
             Text("可选。不登录也可以继续使用，记录只留在这台设备。")
-                .font(LumiTheme.font(size: 11.5))
+                .font(LumiTheme.font(size: 12.5))
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -873,7 +890,7 @@ struct SettingsSheet: View {
                                     ? L10nFormat("消息与通知，%lld 条未读", cloud.notificationUnreadCount)
                                     : L10n("消息与通知"))
                 Text("客服回复和站内通知只在登录拾光云后拉取。")
-                    .font(LumiTheme.font(size: 11.5))
+                    .font(LumiTheme.font(size: 12.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
@@ -907,7 +924,7 @@ struct SettingsSheet: View {
                     .font(LumiTheme.font(size: 15, weight: .bold, design: .rounded))
                     .foregroundStyle(.primary)
                 Text(detail)
-                    .font(LumiTheme.font(size: 11.5))
+                    .font(LumiTheme.font(size: 12.5))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
@@ -915,14 +932,14 @@ struct SettingsSheet: View {
             Spacer(minLength: 4)
             if badge > 0 {
                 Text(badge > 99 ? "99+" : "\(badge)")
-                    .font(LumiTheme.font(size: 10.5, weight: .bold))
+                    .font(LumiTheme.font(size: 12.5, weight: .bold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 7)
                     .frame(minHeight: 24)
                     .background(Capsule().fill(Color.red))
             }
             Image(systemName: "chevron.right")
-                .font(LumiTheme.font(size: 11, weight: .bold))
+                .font(LumiTheme.font(size: 12, weight: .bold))
                 .foregroundStyle(LumiTheme.tertiaryLabel)
         }
         .frame(minHeight: 52)
@@ -936,8 +953,8 @@ struct SettingsSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("拾光 Lumi")
                         .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-            Text("v4.10 · 为 iOS 18 打造")
-                        .font(LumiTheme.font(size: 10.5, weight: .medium))
+            Text("v4.11 · 为 iOS 18 打造")
+                        .font(LumiTheme.font(size: 12.5, weight: .medium))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
                 Spacer()
@@ -958,20 +975,20 @@ struct SettingsSheet: View {
                         Text("版本与更新")
                             .font(LumiTheme.font(size: 14, weight: .semibold))
                         Text("检查新版本并查看更新说明")
-                            .font(LumiTheme.font(size: 10.5))
+                            .font(LumiTheme.font(size: 12.5))
                             .foregroundStyle(LumiTheme.secondaryLabel)
                     }
                     Spacer()
                     if let update = cloud.updateInfo, update.build > cloud.updateBuildNumber {
                         Text("有新版本")
-                            .font(LumiTheme.font(size: 10.5, weight: .bold))
+                            .font(LumiTheme.font(size: 12.5, weight: .bold))
                             .foregroundStyle(LumiTheme.accentForeground)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(Capsule().fill(LumiTheme.accent.opacity(0.12)))
                     }
                     Image(systemName: "chevron.right")
-                        .font(LumiTheme.font(size: 11, weight: .bold))
+                        .font(LumiTheme.font(size: 12, weight: .bold))
                         .foregroundStyle(LumiTheme.tertiaryLabel)
                 }
                 .frame(minHeight: 44)
@@ -982,7 +999,7 @@ struct SettingsSheet: View {
             Divider().overlay(LumiTheme.stroke)
             HStack {
                 Label("设计与开发", systemImage: "heart.fill")
-                    .font(LumiTheme.font(size: 11.5, weight: .medium))
+                    .font(LumiTheme.font(size: 12.5, weight: .medium))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer()
                 Text("Daniel")
@@ -990,7 +1007,7 @@ struct SettingsSheet: View {
                     .foregroundStyle(LumiTheme.accentForeground)
             }
             Text("Designed & developed by Daniel.")
-                .font(LumiTheme.font(size: 9.5, weight: .medium, design: .rounded))
+                .font(LumiTheme.font(size: 11, weight: .medium, design: .rounded))
                 .tracking(0.4)
                 .foregroundStyle(LumiTheme.tertiaryLabel)
         }
@@ -1003,7 +1020,7 @@ struct SettingsSheet: View {
                 .font(LumiTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(LumiTheme.accentForeground)
                 Text(L10n(title))
-                .font(LumiTheme.font(size: 11, weight: .bold, design: .rounded))
+                .font(LumiTheme.font(size: 12, weight: .bold, design: .rounded))
                 .tracking(0.6)
                 .foregroundStyle(LumiTheme.secondaryLabel)
         }
@@ -1052,7 +1069,7 @@ struct DateCalculatorView: View {
                 }
                 .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
                 Text("只比较日历上的日期，不包含时区或时间差。")
-                    .font(LumiTheme.font(size: 11))
+                    .font(LumiTheme.font(size: 12))
                     .foregroundStyle(LumiTheme.secondaryLabel)
             }
             .padding(20)
@@ -1120,19 +1137,19 @@ struct MilestonesView: View {
                             VStack(spacing: 0) {
                                 Text("\(row.day)").font(LumiTheme.font(size: 22, weight: .bold, design: .rounded))
                                     .foregroundStyle(LumiTheme.accentForeground)
-                                Text("天").font(LumiTheme.font(size: 10)).foregroundStyle(LumiTheme.secondaryLabel)
+                                Text("天").font(LumiTheme.font(size: 11.5)).foregroundStyle(LumiTheme.secondaryLabel)
                             }
                             .frame(width: 56)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(L10nFormat("「%@」第 %lld 天", row.title, row.day))
                                     .font(LumiTheme.font(size: 14, weight: .semibold))
                                 Text(LumiLogic.localizedDate(row.date, style: .long))
-                                    .font(LumiTheme.font(size: 11))
+                                    .font(LumiTheme.font(size: 12))
                                     .foregroundStyle(LumiTheme.secondaryLabel)
                             }
                             Spacer()
                             Text(row.daysUntil <= 0 ? L10n("就是今天") : L10nFormat("还有 %lld 天", row.daysUntil))
-                                .font(LumiTheme.font(size: 11, weight: .semibold))
+                                .font(LumiTheme.font(size: 12, weight: .semibold))
                                 .foregroundStyle(row.daysUntil <= 0 ? LumiTheme.accentForeground : LumiTheme.secondaryLabel)
                         }
                         .padding(14)
@@ -1140,7 +1157,7 @@ struct MilestonesView: View {
                     }
                 }
                 Text("里程碑包含 30、100、365、520、1000、1314、2000、5000、10000 天等节点。")
-                    .font(LumiTheme.font(size: 11))
+                    .font(LumiTheme.font(size: 12))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .padding(.top, 4)
             }
@@ -1217,12 +1234,12 @@ struct AlbumGalleryView: View {
                                     .lineLimit(1)
                                 if !item.text.isEmpty {
                                     Text(item.text)
-                                        .font(LumiTheme.font(size: 11))
+                                        .font(LumiTheme.font(size: 12))
                                         .foregroundStyle(LumiTheme.secondaryLabel)
                                         .lineLimit(2)
                                 }
                                 Text(LumiLogic.localizedDateTime(item.date))
-                                    .font(LumiTheme.font(size: 9.5))
+                                    .font(LumiTheme.font(size: 11))
                                     .foregroundStyle(LumiTheme.tertiaryLabel)
                             }
                             .padding(8)
@@ -1298,7 +1315,7 @@ struct EventLibraryView: View {
                         .font(LumiTheme.font(size: 24, weight: .bold, design: .rounded))
                     Spacer()
                     Text(L10nFormat("已加入 %lld / %lld", addedCount, templates.count))
-                        .font(LumiTheme.font(size: 11, weight: .semibold, design: .rounded))
+                        .font(LumiTheme.font(size: 12, weight: .semibold, design: .rounded))
                         .foregroundStyle(LumiTheme.secondaryLabel)
                 }
                 Text("挑一个此刻想记下的主题。每个主题只需加入一次，之后可以从按钮或「日子」里继续填写自己的日期与故事。")
@@ -1322,7 +1339,7 @@ struct EventLibraryView: View {
                             .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(template.color.primary.opacity(0.14)))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(L10n(template.title)).font(LumiTheme.font(size: 15, weight: .semibold))
-                            Text(L10n(template.note)).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel).lineLimit(2)
+                            Text(L10n(template.note)).font(LumiTheme.font(size: 12.5)).foregroundStyle(LumiTheme.secondaryLabel).lineLimit(2)
                         }
                         Spacer(minLength: 0)
                         Button {
@@ -1370,7 +1387,7 @@ struct EventLibraryView: View {
     private func libraryChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(L10n(title))
-                .font(LumiTheme.font(size: 11.5, weight: .semibold, design: .rounded))
+                .font(LumiTheme.font(size: 12.5, weight: .semibold, design: .rounded))
                 .foregroundStyle(selected ? Color.white : LumiTheme.secondaryLabel)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 32)
@@ -1479,11 +1496,11 @@ struct ToolsListView: View {
                 .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(LumiTheme.accent.opacity(0.12)))
             VStack(alignment: .leading, spacing: 2) {
                 Text(L10n(title)).font(LumiTheme.font(size: 14, weight: .semibold))
-                Text(L10n(subtitle)).font(LumiTheme.font(size: 10.5)).foregroundStyle(LumiTheme.secondaryLabel)
+                Text(L10n(subtitle)).font(LumiTheme.font(size: 12.5)).foregroundStyle(LumiTheme.secondaryLabel)
             }
             Spacer()
             Image(systemName: "chevron.right")
-                .font(LumiTheme.font(size: 11, weight: .semibold))
+                .font(LumiTheme.font(size: 12, weight: .semibold))
                 .foregroundStyle(LumiTheme.tertiaryLabel)
         }
         .foregroundStyle(.primary)
@@ -1542,7 +1559,7 @@ struct FullScreenPhotoViewer: View {
             ZoomablePhotoScrollView(image: image)
                 .ignoresSafeArea()
             Text("双指捏合放大 · 双击也可放大")
-                .font(LumiTheme.font(size: 11, weight: .medium, design: .rounded))
+                .font(LumiTheme.font(size: 12, weight: .medium, design: .rounded))
                 .foregroundStyle(Color.white.opacity(0.78))
                 .padding(.horizontal, 10)
                 .frame(height: 28)

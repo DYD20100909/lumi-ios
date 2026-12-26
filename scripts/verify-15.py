@@ -196,11 +196,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.10</string>" in plist and "<string>85</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.10"' in project and 'CURRENT_PROJECT_VERSION: "85"' in project, "project.yml version/build is final")
-check("<string>4.10</string>" in widget_plist and "<string>85</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.11</string>" in plist and "<string>86</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.11"' in project and 'CURRENT_PROJECT_VERSION: "86"' in project, "project.yml version/build is final")
+check("<string>4.11</string>" in widget_plist and "<string>86</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.10" in all_swift, "about page displays final version")
+check("v4.11" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -359,7 +359,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.10" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.11" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -653,9 +653,9 @@ check(
     and "UIApplication.shared.open(url)" in cloud_view
     and "/lumi/releases/ios/latest.json" in cloud_service
     and "where error.status == 404" in cloud_service
-    and "updateBuildNumber: Int { 85 }" in cloud_service
+    and "updateBuildNumber: Int { 86 }" in cloud_service
     and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
-    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 85 and only opens the download URL",
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 86 and only opens the download URL",
 )
 check(
     "LumiCloudView()" in settings_source and "cloudCard" in settings_source
@@ -787,6 +787,56 @@ check(
     and "message.attachmentThumbnails = existing.attachmentThumbnails" in cloud_codec
     and "message.attachmentCount = min(6, max(1, count))" in cloud_codec,
     "4.10 multi-image API payload uses one text part plus N image_url parts, retains the single-image wrapper, and never uploads thumbnail bytes",
+)
+
+# --- 4.11: real-device usability: lock grace, form/sheet preservation, type ---
+inactive_block = root.split("case .inactive:", 1)[1].split("case .background:", 1)[0]
+background_block = root.split("case .background:", 1)[1].split("case .active:", 1)[0]
+check(
+    "static let automaticLockGrace: TimeInterval = 120" in store
+    and "static let cloudAuthLockGrace: TimeInterval = 300" in store
+    and "backgroundLockTask" in root
+    and "scheduleBackgroundLock()" in background_block
+    and "store.lockIfNeeded()" not in inactive_block
+    and "store.lockIfNeeded()" not in background_block
+    and "finishBackgroundGrace()" in root,
+    "4.11 short .inactive / app-switcher trips no longer lock; real background has a 120s grace (300s during cloud auth)",
+)
+check(
+    "hideForPrivacy = false" in root
+    and "if locked {" in root
+    and "showSplash = false" in root
+    and "if store.isLocked {" in root,
+    "4.11 Face ID unlock clears the privacy cover and never replays the launch splash",
+)
+check(
+    "LumiPrivacyCover" in root
+    and "fullScreenCover(isPresented: $store.isLocked)" in settings_source
+    and "get: { store.isLocked && !showSettings }" in root
+    and "scenePhase != .active && !store.isLocked" in settings_source
+    and "LumiPrivacyCover()" in settings_source,
+    "4.11 Settings keeps its own lock cover (so NavigationStack and registration fields survive), and privacy covers the sheet",
+)
+check(
+    "cloud.authFlowActive = true" in cloud_view
+    and "cloud.authFlowActive = false" in cloud_view
+    and "@Published var authFlowActive = false" in cloud_service,
+    "4.11 verification-code flow is marked active so a short trip to Mail is not locked immediately",
+)
+check(
+    "LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8)" in settings_source
+    and "ScrollView(.horizontal, showsIndicators: false)" not in settings_source
+    and "LazyVStack(alignment: .leading, spacing: 19)" in settings_source
+    and "LumiTheme.font(size: 10.5" not in settings_source
+    and "LumiTheme.font(size: 9.5" not in settings_source,
+    "4.11 Settings shows all six fonts in two rows, raises small notes, and loosens section spacing",
+)
+check(
+    'TextField("", text: $email)' in cloud_view
+    and 'Text(verbatim: "name@example.com")' in cloud_view
+    and ".foregroundStyle(LumiTheme.tertiaryLabel)" in cloud_view
+    and ".allowsHitTesting(false)" in cloud_view,
+    "4.11 the email example is an explicit grey placeholder, not a blue filled value",
 )
 
 print()

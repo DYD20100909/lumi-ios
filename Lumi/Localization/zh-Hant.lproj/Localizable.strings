@@ -1,4 +1,4 @@
-﻿/* Lumi iOS — Traditional Chinese (Taiwan/Hong Kong) localization. Keys are the Simplified Chinese source literals. */
+/* Lumi iOS — Traditional Chinese (Taiwan/Hong Kong) localization. Keys are the Simplified Chinese source literals. */
 
 "今天" = "今天";
 "纪念日" = "紀念日";
@@ -1542,3 +1542,4 @@
 
 // Lumi 4.10 — about version
 "v4.10 · 为 iOS 18 打造" = "v4.10 · Made for iOS 18";
+"v4.11 · 为 iOS 18 打造" = "v4.11 · Made for iOS 18";

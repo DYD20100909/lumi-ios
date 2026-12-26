@@ -2,6 +2,24 @@ import SwiftUI
 import PhotosUI
 import UIKit
 
+/// Opaque, content-free cover used while the app is in the app switcher or
+/// while iOS shows a system sheet (Face ID, Control Centre). It is shared by
+/// RootView and the Settings sheet so sheet content is hidden too.
+struct LumiPrivacyCover: View {
+    var body: some View {
+        ZStack {
+            LumiTheme.background.ignoresSafeArea()
+            VStack(spacing: 12) {
+                BrandTile(size: 64)
+                Text("Lumi")
+                    .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
+                    .foregroundStyle(.primary)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject private var store: LumiStore
     @EnvironmentObject private var scrollMemory: LumiScrollMemory
@@ -18,6 +36,10 @@ struct RootView: View {
     /// takes its app-switcher snapshot. It hides diary content behind sheets
     /// and does not rely on the passcode cover's presentation animation.
     @State private var hideForPrivacy = false
+    /// A short `.inactive` (Face ID, Control Centre, app switcher) must not
+    /// lock. Only a real background stay longer than the per-flow grace locks.
+    @State private var backgroundedAt: Date?
+    @State private var backgroundLockTask: Task<Void, Never>?
     /// Tabs are created lazily, then kept alive. Re-creating a ScrollView on
     /// every tab switch made it start at the top and jump to the remembered
     /// offset one frame later. Keeping the visited hierarchy preserves both
@@ -96,15 +118,7 @@ struct RootView: View {
             }
 
             if hideForPrivacy {
-                ZStack {
-                    LumiTheme.background.ignoresSafeArea()
-                    VStack(spacing: 12) {
-                        BrandTile(size: 64)
-                        Text("Lumi")
-                            .font(LumiTheme.font(size: 18, weight: .bold, design: .rounded))
-                            .foregroundStyle(.primary)
-                    }
-                }
+                LumiPrivacyCover()
                 .transition(.opacity)
                 .zIndex(60)
                 .accessibilityHidden(true)
@@ -120,7 +134,15 @@ struct RootView: View {
             if !showing { presentWidgetPickerIfPossible() }
         }
         .onChange(of: store.isLocked) { _, locked in
-            if !locked { presentWidgetPickerIfPossible() }
+            if locked {
+                showSplash = false
+            } else {
+                // Face ID completion can arrive a beat before scenePhase
+                // becomes active. Clear the privacy cover now so unlocking
+                // never flashes the splash/logo on top of the restored page.
+                hideForPrivacy = false
+                presentWidgetPickerIfPossible()
+            }
         }
         .onChange(of: store.tab) { _, next in
             if visitedTabs.contains(next) { return }
@@ -136,13 +158,13 @@ struct RootView: View {
             switch phase {
             case .inactive:
                 hideForPrivacy = true
-                store.lockIfNeeded()
             case .background:
                 hideForPrivacy = true
                 scrollMemory.persistNow()
                 store.flushPendingSave()
-                store.lockIfNeeded()
+                scheduleBackgroundLock()
             case .active:
+                finishBackgroundGrace()
                 hideForPrivacy = false
                 if store.state.settings.haptics { LumiFeedback.prepare() }
                 store.refreshNotificationPermissionState()
@@ -150,7 +172,10 @@ struct RootView: View {
                 break
             }
         }
-        .fullScreenCover(isPresented: $store.isLocked) {
+        .fullScreenCover(isPresented: Binding(
+            get: { store.isLocked && !showSettings },
+            set: { _ in }
+        )) {
             PasscodeLockView()
                 .environmentObject(store)
         }
@@ -200,9 +225,15 @@ struct RootView: View {
         }
         .task {
             cloud.start(with: store)
-            try? await Task.sleep(nanoseconds: 280_000_000)
-            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.28)) {
+            if store.isLocked {
+                // The lock screen is already the first screen. Do not leave
+                // the launch splash queued to replay after a Face ID unlock.
                 showSplash = false
+            } else {
+                try? await Task.sleep(nanoseconds: 280_000_000)
+                withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.28)) {
+                    showSplash = false
+                }
             }
             // Network clock verification is opt-in via the "联网校时" button;
             // launching the app no longer contacts third-party time services.
@@ -259,6 +290,34 @@ struct RootView: View {
         }
         pendingWidgetPicker = false
         if !showWidgetPicker { showWidgetPicker = true }
+    }
+
+    /// Called for a real `.background` transition, never for `.inactive`.
+    /// A short app-switcher round trip or a Face ID sheet therefore keeps the
+    /// current page and form alive. If the app stays in the background past
+    /// the grace period, the lock flag flips there and the lock screen is
+    /// already waiting when the user returns.
+    private func scheduleBackgroundLock() {
+        if backgroundedAt == nil { backgroundedAt = Date() }
+        backgroundLockTask?.cancel()
+        let grace = store.automaticLockGrace(authFlowActive: cloud.authFlowActive)
+        let store = self.store
+        backgroundLockTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(grace * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            store.lockIfNeeded()
+        }
+    }
+
+    private func finishBackgroundGrace() {
+        backgroundLockTask?.cancel()
+        backgroundLockTask = nil
+        guard let since = backgroundedAt else { return }
+        backgroundedAt = nil
+        let grace = store.automaticLockGrace(authFlowActive: cloud.authFlowActive)
+        if Date().timeIntervalSince(since) >= grace {
+            store.lockIfNeeded()
+        }
     }
 }
 
