@@ -789,6 +789,8 @@ struct LumiCountdownSlotProvider: TimelineProvider {
 
 struct LumiCountdownSlotWidget: Widget {
     let slot: Int
+    init() { self.slot = 2 }
+    init(slot: Int) { self.slot = slot }
     var kind: String { "LumiCountdownWidgetSlot\(slot)" }
 
     private var displayName: LocalizedStringKey {
