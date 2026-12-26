@@ -1,0 +1,70 @@
+name: Build Lumi Admin unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'LumiAdmin/**'
+      - '.github/workflows/build-lumi-admin-ipa.yml'
+
+jobs:
+  build-admin:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Generate Xcode project for the admin app
+        working-directory: LumiAdmin
+        run: |
+          brew install xcodegen
+          xcodegen generate --spec project.yml
+
+      - name: Build unsigned LumiAdmin app for iPhone
+        working-directory: LumiAdmin
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project LumiAdmin.xcodeproj \
+            -scheme LumiAdmin \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedDataLumiAdmin" \
+            build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee "$RUNNER_TEMP/xcodebuild-admin.log"
+
+      - name: Package unsigned Lumi Admin IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/DerivedDataLumiAdmin/Build/Products/Release-iphoneos/LumiAdmin.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/admin-ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/admin-ipa/Payload/"
+          cd "$RUNNER_TEMP/admin-ipa"
+          zip -qry "$RUNNER_TEMP/Lumi-Admin-1.0.0-unsigned.ipa" Payload
+          ls -lh "$RUNNER_TEMP/Lumi-Admin-1.0.0-unsigned.ipa"
+
+      - name: Upload unsigned Lumi Admin IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lumi-Admin-unsigned-ipa
+          path: ${{ runner.temp }}/Lumi-Admin-1.0.0-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload Xcode build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-admin-log
+          path: ${{ runner.temp }}/xcodebuild-admin.log
+          if-no-files-found: warn
