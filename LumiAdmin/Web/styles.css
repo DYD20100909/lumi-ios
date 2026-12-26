@@ -662,13 +662,6 @@ h1, h2, h3, p { margin-top: 0; }
   .toast { width: 100%; max-width: none; }
 }
 
-/* On phones the reference's bottom-sheet pattern reads more naturally than a
-   small centered dialog: a full-width panel rises from the thumb zone. The
-   desktop dialog stays centered. Route/poll renders never replay this. */
-@media (max-width: 640px) {
-  .dialog-scrim { align-items: flex-end; padding: 0; }
-  .dialog-panel { width: 100%; max-height: 90dvh; border-radius: 27px 27px 0 0; padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); animation: sheetIn 300ms var(--ease-out) both; }
-}
 @media (max-width: 720px) {
   .workspace { padding-left: 14px; padding-right: 14px; }
   .page-head { align-items: flex-start; gap: 10px; }
@@ -774,6 +767,17 @@ h1, h2, h3, p { margin-top: 0; }
   .stat-card { padding: 12px 12px 12px; }
   .bottom-nav { left: 7px; right: 7px; }
   .user-card-side { padding-left: 0; }
+}
+/* Keep mobile form controls >=16px: iOS zooms the page on focus when an
+   input/select is smaller. This is also a touch-comfort improvement. */
+@media (max-width: 720px) {
+  .select-box select { font-size: 16px; }
+}
+/* On phones a full-width bottom sheet is easier to reach than a small
+   centered dialog. Declared after the 720px block so its radius/padding win. */
+@media (max-width: 640px) {
+  .dialog-scrim { align-items: flex-end; padding: 0; }
+  .dialog-panel { width: 100%; max-height: 90dvh; border-radius: 27px 27px 0 0; padding: 22px 20px calc(22px + env(safe-area-inset-bottom)); animation: sheetIn 300ms var(--ease-out) both; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }

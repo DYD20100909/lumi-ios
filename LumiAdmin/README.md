@@ -4,7 +4,7 @@
 
 - Bundle ID：`com.lumi.moments.admin`
 - 显示名：**拾光管理台**
-- 版本：**1.1.1 / build 3**
+- 版本：**1.1.2 / build 4**
 - 最低系统：iOS 17
 - 图标：暖粉渐变 + 白色拾光星（`Assets.xcassets/AppIcon.appiconset`）
 
@@ -25,7 +25,7 @@ GitHub Actions：`.github/workflows/build-lumi-admin-ipa.yml`（`workflow_dispat
 
 ## 安装（iPhone）
 
-1. 从最终交付拿 `Lumi-Admin-iOS-1.1.1-unsigned.ipa`（或 Actions 的 `Lumi-Admin-unsigned-ipa` artifact）。
+1. 从最终交付拿 `Lumi-Admin-iOS-1.1.2-unsigned.ipa`（或 Actions 的 `Lumi-Admin-unsigned-ipa` artifact）。
 2. 用你的签名工具（全能签等）签名并安装；这是**第二个 app**，不会覆盖主「拾光 Lumi」。两个 app 的 Bundle ID 不同。
 3. 打开「拾光管理台」，用管理员邮箱和密码登录（同一套 `lumi-admin-account`，不要用普通用户账号）。
 4. 不勾「在设备上记住登录」时默认只存 sessionStorage；勾选才会把 refresh token 存到 app 的 WKWebView localStorage。共用手机用完请退出登录。

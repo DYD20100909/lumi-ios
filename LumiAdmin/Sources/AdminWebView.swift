@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WebKit
 
 enum AdminWebLoadState: Equatable {
@@ -23,6 +24,12 @@ struct AdminWebView: UIViewRepresentable {
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        configuration.userContentController.addUserScript(WKUserScript(
+            source: Coordinator.hapticScript,
+            injectionTime: .atDocumentEnd,
+            forMainFrameOnly: true
+        ))
+        configuration.userContentController.add(context.coordinator, name: "lumiHaptics")
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -33,6 +40,15 @@ struct AdminWebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.keyboardDismissMode = .interactive
         webView.scrollView.alwaysBounceVertical = true
+        // An admin form is a fixed-layout data tool, not an article. Do not
+        // let a pinch or a focused native control leave the 390px layout
+        // permanently magnified and clipped. The page itself also keeps all
+        // mobile input/select fonts at 16px so iOS never auto-zooms on focus.
+        webView.scrollView.minimumZoomScale = 1
+        webView.scrollView.maximumZoomScale = 1
+        webView.scrollView.bouncesZoom = false
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.pageZoom = 1
         webView.allowsLinkPreview = false
         webView.allowsBackForwardNavigationGestures = false
         context.coordinator.webView = webView
@@ -49,10 +65,51 @@ struct AdminWebView: UIViewRepresentable {
         }
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var parent: AdminWebView
         weak var webView: WKWebView?
         var loadedToken = -1
+        private let selectionHaptic = UISelectionFeedbackGenerator()
+        private let lightHaptic = UIImpactFeedbackGenerator(style: .light)
+        private let strongHaptic = UIImpactFeedbackGenerator(style: .medium)
+        private let softHaptic = UIImpactFeedbackGenerator(style: .soft)
+
+        /// The web pages cannot use navigator.vibrate on iOS. A tiny native
+        /// bridge gives Tab/button/sheet transitions the same tactile
+        /// confirmation as the main Lumi app, without changing any API call.
+        static let hapticScript = #"""
+        (function () {
+          if (window.__lumiAdminHapticsInstalled) return;
+          window.__lumiAdminHapticsInstalled = true;
+          var lastTap = 0;
+          function tap(kind) {
+            var now = Date.now();
+            if (kind !== 'sheet' && now - lastTap < 55) return;
+            lastTap = now;
+            try { window.webkit.messageHandlers.lumiHaptics.postMessage(kind); } catch (_) {}
+          }
+          document.addEventListener('click', function (event) {
+            var node = event.target && event.target.closest
+              ? event.target.closest('button, a[href], [role="button"], .filter-chip, label.remember-row')
+              : null;
+            if (!node || node.disabled || node.getAttribute('aria-disabled') === 'true') return;
+            var selection = node.closest('.bottom-link, .nav-link, .segmented button, .filter-chip, .pager-btn, [role="tab"]');
+            var strong = node.closest('.btn-primary, .btn-danger, .btn-danger-quiet');
+            tap(selection ? 'selection' : (strong ? 'strong' : 'light'));
+          }, true);
+          var root = document.getElementById('modal-root');
+          if (root) {
+            var dialogWasOpen = false;
+            new MutationObserver(function () {
+              var isOpen = !!root.querySelector('.dialog-scrim');
+              if (isOpen !== dialogWasOpen) {
+                dialogWasOpen = isOpen;
+                tap(isOpen ? 'sheet' : 'soft');
+              }
+            }).observe(root, { childList: true, subtree: true });
+          }
+        })();
+        """#
 
         init(_ parent: AdminWebView) {
             self.parent = parent
@@ -82,6 +139,8 @@ struct AdminWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            // Reset any inherited WKWebView zoom state after a reload.
+            webView.pageZoom = 1
             parent.loadState = .ready
         }
 
@@ -127,6 +186,30 @@ struct AdminWebView: UIViewRepresentable {
                 UIApplication.shared.open(url)
             }
             return nil
+        }
+
+        func userContentController(
+            _ userContentController: WKUserContentController,
+            didReceive message: WKScriptMessage
+        ) {
+            guard message.name == "lumiHaptics", let kind = message.body as? String else { return }
+            switch kind {
+            case "selection":
+                selectionHaptic.prepare()
+                selectionHaptic.selectionChanged()
+            case "strong":
+                strongHaptic.prepare()
+                strongHaptic.impactOccurred()
+            case "sheet":
+                softHaptic.prepare()
+                softHaptic.impactOccurred()
+            case "soft":
+                lightHaptic.prepare()
+                lightHaptic.impactOccurred(intensity: 0.55)
+            default:
+                lightHaptic.prepare()
+                lightHaptic.impactOccurred()
+            }
         }
     }
 }
