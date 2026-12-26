@@ -6,7 +6,7 @@
 > Bundle ID：`com.lumi.moments`  
 > 显示名：拾光 Lumi  
 > 部署目标：iOS 17.0+（在 iOS 18 上运行最佳）  
-> 版本：4.6（build 81）
+> 版本：4.7（build 82）
 
 ## 已实现的 iOS 功能
 
@@ -23,6 +23,18 @@
 - 数据：自动写入 Application Support 的 `state.json`，设置里可以导出备份与重置。
 
 ## 1.5 最终版新增与修复（2026-12-19）
+
+### 4.7（build 82）· 不用 AppIntent：多块「那一天」用静态槽位分开选日子
+
+- 4.6 的可编辑组件在真机「全能签」下出现编辑菜单，但选完日子后变为空白占位。用户不能换签名，所以 4.7 不再依赖 AppIntent 配置，改用**纯静态的固定槽位**。
+- 保留原来的 `LumiCountdownWidget` 作为第 1 块（读取 App 内「那一天 · 默认显示」），新增 4 个静态 kind：`LumiCountdownWidgetSlot2`…`LumiCountdownWidgetSlot5`，画廊名「拾光 · 那一天 · 第 2 块」…「第 5 块」。用户可给第 1–5 块各选一个不同日子，每块在桌面单独添加，全部是 StaticConfiguration，**不经过 AppIntent，也不受全能签限制**。
+- `AppState` 新增 optional `widgetSlotEventIDs: [String: UUID]?`（2–5），快照新增 optional `slotEventIDs: [String: String]?`；`Store.deleteEvent` 与「恢复自动选择」也清掉对应槽位。旧 state 和旧快照仍可解码。
+- `WidgetSelectionView` 新增「多块『那一天』· 第 2–5 块」卡片，给每块提供「自动 / 各日子」胶囊；新槽位组件仍点「换日子」打开同一个 App 内选日页。旧的「日子清单」「专注」和 App 内选择不变。
+- 4.6 的 `LumiCountdownEditableWidget` / `LumiDaysEditableWidget` 类型还在源码里，但**从 WidgetBundle 中移除**：全能签下选完会空白，不能再让用户添加。App target 的 AppIntents metadata 保留，等以后换签名方式时可重新启用。
+- 指南改成：要显示多块不同日子，请添加名字带「第 2 块」到「第 5 块」的静态槽位，然后在本页给每块选；不要再用带「可编辑」字样的 AppIntent 组件。
+- `verify-15.py` **453 checks / 0 errors**（en / zh-Hant 各 1330 keys）；新增静态槽位/状态/快照/移除失效描述符的检查。
+
+**构建（4.7）**：GitHub Actions run `51868447472`（commit `4666c7e`）macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 4.7 / build 82；未签名 IPA 4,583,790 bytes，SHA-256 `67FA5B3E0E7314F753CD11A2E78B9EC0E837BAAB38C7E2D1593013062BA40098`。仍待真机确认静态槽位（它用的是 4.4 起一直能显示的 StaticConfiguration 路径）。
 
 ### 4.6（build 81）· 为每一块桌面组件单独选日子：新增「可编辑」AppIntent 组件
 
