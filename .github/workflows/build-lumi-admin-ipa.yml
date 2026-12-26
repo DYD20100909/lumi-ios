@@ -48,6 +48,18 @@ jobs:
           set -euo pipefail
           APP="$RUNNER_TEMP/DerivedDataLumiAdmin/Build/Products/Release-iphoneos/LumiAdmin.app"
           test -d "$APP"
+          test -f "$APP/Web/index.html"
+          test -f "$APP/Web/bundle.js"
+          test -f "$APP/Web/styles.css"
+          test -f "$APP/AppIcon60x60@2x.png"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "com.lumi.moments.admin"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")" = "拾光管理台"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.1.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "2"
+          if [ -e "$APP/Web/app.js" ] || [ -e "$APP/Web/api.js" ]; then
+            echo "The app must ship the classic bundle, not the file://-incompatible modules" >&2
+            exit 1
+          fi
           mkdir -p "$RUNNER_TEMP/admin-ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/admin-ipa/Payload/"
           cd "$RUNNER_TEMP/admin-ipa"

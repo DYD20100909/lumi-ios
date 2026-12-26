@@ -1,12 +1,718 @@
-import { AdminApi, DEFAULT_API_BASE, normalizeBase } from './api.js'
-import {
-  escapeHTML as esc, deletionEmailError, formatDateTime, formatDate,
-  formatRelative, formatClock, formatBytes, statusInfo, categoryLabel, actionInfo,
-  displayName, initialsFor, shortId, deletionInfo, deletionRemainText, greetingFor,
-  mergeMessages, messageDayGroups, canReplyTo, errorCopy, dayLabel,
-} from './format.js'
-import { icon, brandMark } from './ui.js'
+'use strict';
+const __api = (function () {
+'use strict';
+// Zero-dependency client for the Lumi admin API.
+// Every request uses an admin Bearer token (never cookies), and tokens live in
+// browser storage only. This module is importable in Node tests by injection.
 
+const DEFAULT_API_BASE = 'https://lumi.dyd20100909.online'
+const SESSION_KEY = 'lumi.admin.session.v1'
+
+class ApiError extends Error {
+  constructor({
+    status = 0, code = 'request_failed', message = '', field = null,
+    retryAfter = null, relogin = false, data = null,
+  } = {}) {
+    super(message || '请求没有完成，请稍后再试。')
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.field = field
+    this.retryAfter = retryAfter
+    this.relogin = relogin
+    this.data = data
+  }
+}
+
+function normalizeBase(value) {
+  // Only HTTPS endpoints are accepted. Plain HTTP stays available for the
+  // local mock server used by the regression suite, never for a remote host.
+  // An invalid ?api= value is ignored instead of turning the login page into
+  // an uncaught module error.
+  try {
+    const parsed = new URL(String(value || DEFAULT_API_BASE).trim())
+    const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]'
+    if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) return DEFAULT_API_BASE
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return DEFAULT_API_BASE
+    if (parsed.pathname !== '/' && parsed.pathname !== '') return DEFAULT_API_BASE
+    return parsed.origin
+  } catch (_) {
+    return DEFAULT_API_BASE
+  }
+}
+
+function safeStorage(kind) {
+  try {
+    const s = globalThis[kind]
+    if (!s) return null
+    const probe = '__lumi_admin_probe__'
+    s.setItem(probe, '1')
+    s.removeItem(probe)
+    return s
+  } catch (_) {
+    return null
+  }
+}
+
+function parseBody(text) {
+  if (!text) return null
+  try { return JSON.parse(text) } catch (_) { return text }
+}
+
+function errorFromResponse(status, payload, response) {
+  let code = `http_${status}`
+  let message = ''
+  let field = null
+  let retryAfter = null
+  if (payload && typeof payload === 'object') {
+    const raw = payload.error
+    if (raw && typeof raw === 'object') {
+      code = String(raw.code || code)
+      message = String(raw.message || '')
+      field = raw.field || null
+      if (raw.retryAfter != null) retryAfter = Number(raw.retryAfter) || null
+    } else if (typeof raw === 'string' && raw) {
+      code = raw
+    } else if (typeof payload.title === 'string' && payload.title) {
+      // Reverse-proxy / Cloudflare responses do not have the API envelope.
+      message = String(payload.detail || payload.title)
+    }
+    if (payload.retryAfter != null) retryAfter = Number(payload.retryAfter) || retryAfter
+  }
+  if (retryAfter == null && response && response.headers && typeof response.headers.get === 'function') {
+    const headerRetry = Number(response.headers.get('Retry-After') || 0)
+    if (headerRetry) retryAfter = headerRetry
+  }
+  return new ApiError({ status, code, message, field, retryAfter, data: payload })
+}
+
+function queryString(params) {
+  const q = new URLSearchParams()
+  for (const [key, value] of Object.entries(params || {})) {
+    if (value === undefined || value === null || value === '') continue
+    q.set(key, String(value))
+  }
+  const out = q.toString()
+  return out ? `?${out}` : ''
+}
+
+class AdminApi {
+  constructor(options = {}) {
+    this.baseUrl = normalizeBase(options.baseUrl)
+    // Scope credentials to the API origin. Opening an `?api=` override must
+    // never send (or restore) the production admin token against another host.
+    this.storageKey = options.storageKey || `${SESSION_KEY}:${this.baseUrl}`
+    this.fetchImpl = options.fetch || globalThis.fetch?.bind(globalThis)
+    this.localStorage = options.localStorage !== undefined
+      ? options.localStorage : safeStorage('localStorage')
+    this.sessionStorage = options.sessionStorage !== undefined
+      ? options.sessionStorage : safeStorage('sessionStorage')
+    this.session = null
+    this.remember = false
+    this._refreshPromise = null
+    this.onAuthLost = null
+    this.restoreSession()
+  }
+
+  get isSignedIn() {
+    return !!(this.session && this.session.accessToken && this.session.admin)
+  }
+
+  restoreSession() {
+    let fromLocal = null
+    let fromSession = null
+    try { fromLocal = JSON.parse(this.localStorage?.getItem(this.storageKey) || 'null') } catch (_) {}
+    try { fromSession = JSON.parse(this.sessionStorage?.getItem(this.storageKey) || 'null') } catch (_) {}
+    const valid = (s) => s && typeof s.accessToken === 'string' && typeof s.refreshToken === 'string' && s.admin && typeof s.admin.id === 'string'
+    let chosen = valid(fromLocal) ? { session: fromLocal, remember: true } : null
+    let chosenAt = chosen ? Number(chosen.session.accessExpiresAt || 0) : 0
+    if (valid(fromSession) && Number(fromSession.accessExpiresAt || 0) >= chosenAt) {
+      chosen = { session: fromSession, remember: false }
+    }
+    if (!chosen) return null
+    if (chosen.session.refreshExpiresAt && Number(chosen.session.refreshExpiresAt) <= Date.now()) {
+      this.clearSession()
+      return null
+    }
+    this.session = chosen.session
+    this.remember = chosen.remember
+    return this.session
+  }
+
+  _saveSession() {
+    if (!this.session) return
+    const value = JSON.stringify(this.session)
+    try {
+      if (this.remember) {
+        this.localStorage?.setItem(this.storageKey, value)
+        this.sessionStorage?.removeItem(this.storageKey)
+      } else {
+        this.sessionStorage?.setItem(this.storageKey, value)
+        this.localStorage?.removeItem(this.storageKey)
+      }
+    } catch (_) {}
+  }
+
+  clearSession() {
+    this.session = null
+    this._refreshPromise = null
+    try { this.localStorage?.removeItem(this.storageKey) } catch (_) {}
+    try { this.sessionStorage?.removeItem(this.storageKey) } catch (_) {}
+  }
+
+  _applyAuth(payload, remember = this.remember) {
+    if (!payload || typeof payload.accessToken !== 'string' || typeof payload.refreshToken !== 'string' || !payload.admin?.id) {
+      throw new ApiError({ status: 200, code: 'invalid_response', message: '登录响应不完整，请稍后再试。' })
+    }
+    const now = Date.now()
+    this.session = {
+      admin: payload.admin,
+      accessToken: payload.accessToken,
+      refreshToken: payload.refreshToken,
+      accessExpiresAt: now + Math.max(1, Number(payload.accessExpiresIn) || 3600) * 1000,
+      refreshExpiresAt: now + Math.max(1, Number(payload.refreshExpiresIn) || 2592000) * 1000,
+    }
+    this.remember = !!remember
+    this._saveSession()
+    return this.session
+  }
+
+  _loseSession(error) {
+    const had = !!this.session
+    this.clearSession()
+    if (had) this.onAuthLost?.(error)
+  }
+
+  async _read(response) {
+    const text = await response.text().catch(() => '')
+    return parseBody(text)
+  }
+
+  async _raw(path, { method = 'GET', body, auth = true, retry = true, headers = {} } = {}) {
+    if (auth && this.session && this.session.accessExpiresAt &&
+        this.session.accessExpiresAt <= Date.now() + 20_000) {
+      try {
+        await this.refresh()
+      } catch (error) {
+        if (error && error.relogin) {
+          this._loseSession(error)
+          throw error
+        }
+        // A transient refresh failure should not throw away the screen data.
+        throw error
+      }
+    }
+    const reqHeaders = { Accept: 'application/json', ...headers }
+    if (body !== undefined) reqHeaders['Content-Type'] = 'application/json'
+    if (auth && this.session) reqHeaders.Authorization = `Bearer ${this.session.accessToken}`
+    const url = this.baseUrl + path
+    let response
+    try {
+      response = await this.fetchImpl(url, {
+        method,
+        headers: reqHeaders,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        cache: 'no-store',
+        credentials: 'omit',
+        mode: 'cors',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+      })
+    } catch (networkError) {
+      throw new ApiError({
+        status: 0, code: 'network_error',
+        message: '连不上管理服务，请检查网络后再试。', data: null,
+      })
+    }
+    const payload = await this._read(response)
+    if (response.status === 401 && auth && this.session && retry) {
+      try {
+        await this.refresh()
+      } catch (refreshError) {
+        if (refreshError && refreshError.relogin) {
+          this._loseSession(refreshError)
+        }
+        throw refreshError
+      }
+      return this._raw(path, { method, body, auth, retry: false, headers })
+    }
+    if (response.status === 401 && auth && retry === false) {
+      const error = errorFromResponse(response.status, payload, response)
+      const expired = new ApiError({
+        status: 401,
+        code: error.code,
+        message: '登录已过期，请重新登录。',
+        relogin: true,
+        data: payload,
+      })
+      this._loseSession(expired)
+      throw expired
+    }
+    if (!response.ok) throw errorFromResponse(response.status, payload, response)
+    return payload
+  }
+
+  async refresh() {
+    if (!this.session?.refreshToken) {
+      const e = new ApiError({ status: 401, code: 'invalid_admin_refresh_token', message: '登录已过期，请重新登录。', relogin: true })
+      throw e
+    }
+    if (this._refreshPromise) return this._refreshPromise
+    const refreshToken = this.session.refreshToken
+    const remember = this.remember
+    this._refreshPromise = (async () => {
+      let response
+      try {
+        response = await this.fetchImpl(`${this.baseUrl}/admin/auth/refresh`, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken }),
+          cache: 'no-store',
+          credentials: 'omit',
+          mode: 'cors',
+          redirect: 'error',
+          referrerPolicy: 'no-referrer',
+        })
+      } catch (_) {
+        throw new ApiError({ status: 0, code: 'network_error', message: '连不上管理服务，请检查网络后再试。' })
+      }
+      const payload = await this._read(response)
+      if (response.status === 401) {
+        const original = errorFromResponse(response.status, payload, response)
+        const expired = new ApiError({
+          status: 401, code: original.code || 'invalid_admin_refresh_token',
+          message: '登录已过期，请重新登录。', relogin: true, data: payload,
+        })
+        this.clearSession()
+        // The caller of refresh() may be a proactive check inside _raw, so the
+        // session-loss event has to originate here (before _loseSession's
+        // "had a session" guard can see that it was already cleared).
+        this.onAuthLost?.(expired)
+        throw expired
+      }
+      if (!response.ok) throw errorFromResponse(response.status, payload, response)
+      return this._applyAuth(payload, remember)
+    })()
+    try {
+      return await this._refreshPromise
+    } finally {
+      this._refreshPromise = null
+    }
+  }
+
+  async login(email, password, { remember = false } = {}) {
+    const result = await this._raw('/admin/auth/login', {
+      method: 'POST', auth: false, body: { email, password },
+    })
+    return this._applyAuth(result, remember)
+  }
+
+  async logout() {
+    const session = this.session
+    if (!session) return
+    try {
+      await this._raw('/admin/auth/logout', {
+        method: 'POST', body: { refreshToken: session.refreshToken }, retry: false,
+      })
+    } finally {
+      this.clearSession()
+    }
+  }
+
+  me() { return this._raw('/admin/auth/me') }
+  summary() { return this._raw('/admin/summary') }
+
+  listUsers(params = {}) {
+    return this._raw('/admin/users' + queryString(params))
+  }
+
+  getUser(userId) {
+    return this._raw('/admin/users/' + encodeURIComponent(userId))
+  }
+
+  requestDeletion(userId, { confirmEmail, reason } = {}) {
+    const body = { confirmEmail }
+    if (reason !== undefined && String(reason).trim() !== '') body.reason = String(reason).trim()
+    return this._raw('/admin/users/' + encodeURIComponent(userId) + '/request-deletion', { method: 'POST', body })
+  }
+
+  restoreUser(userId, { reason } = {}) {
+    const body = {}
+    if (reason !== undefined && String(reason).trim() !== '') body.reason = String(reason).trim()
+    return this._raw('/admin/users/' + encodeURIComponent(userId) + '/restore', { method: 'POST', body })
+  }
+
+  listAuditLogs(params = {}) {
+    return this._raw('/admin/audit-logs' + queryString(params))
+  }
+
+  listThreads(params = {}) {
+    return this._raw('/admin/support/threads' + queryString(params))
+  }
+
+  getThread(userId, params = {}) {
+    return this._raw('/admin/support/threads/' + encodeURIComponent(userId) + '/messages' + queryString(params))
+  }
+
+  replyThread(userId, { text, clientMessageId } = {}) {
+    const body = { text }
+    if (clientMessageId) body.clientMessageId = clientMessageId
+    return this._raw('/admin/support/threads/' + encodeURIComponent(userId) + '/messages', { method: 'POST', body })
+  }
+
+  markThreadRead(userId, upToMessageId) {
+    return this._raw('/admin/support/threads/' + encodeURIComponent(userId) + '/read', {
+      method: 'POST', body: { upToMessageId },
+    })
+  }
+
+  listNotifications(params = {}) {
+    return this._raw('/admin/notifications' + queryString(params))
+  }
+
+  markNotificationsRead({ ids, all } = {}) {
+    const body = all ? { all: true } : { ids: Array.isArray(ids) ? ids : [] }
+    return this._raw('/admin/notifications/read', { method: 'POST', body })
+  }
+}
+
+return { DEFAULT_API_BASE, SESSION_KEY, ApiError, normalizeBase, AdminApi };
+})();
+const __format = (function () {
+'use strict';
+// Pure formatting / validation helpers shared by the UI and the tests.
+
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]))
+}
+
+function normalizeEmail(value) {
+  return String(value ?? '').trim().toLowerCase()
+}
+
+function deletionEmailError(input, email) {
+  const value = normalizeEmail(input)
+  if (!value) return '请输入这个账号的邮箱来确认。'
+  if (value !== normalizeEmail(email)) return '邮箱不一致，请再核对一下。'
+  return ''
+}
+
+const DATE = (iso) => {
+  if (!iso) return null
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+const pad = (n) => String(n).padStart(2, '0')
+
+function formatDateTime(iso) {
+  const d = DATE(iso)
+  if (!d) return '—'
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function formatDate(iso) {
+  const d = DATE(iso)
+  if (!d) return '—'
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+}
+
+function formatShortDate(iso) {
+  const d = DATE(iso)
+  if (!d) return '—'
+  return `${d.getMonth() + 1}月${d.getDate()}日`
+}
+
+function formatClock(iso) {
+  const d = DATE(iso)
+  if (!d) return '—'
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function dayKey(iso) {
+  const d = DATE(iso)
+  if (!d) return ''
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function dayLabel(iso, now = new Date()) {
+  const d = DATE(iso)
+  if (!d) return ''
+  const a = dayKey(iso)
+  const b = dayKey(now.toISOString ? now.toISOString() : now)
+  if (a === b) return '今天'
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+  if (a === dayKey(yesterday.toISOString())) return '昨天'
+  return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}月${d.getDate()}日` : formatDate(iso)
+}
+
+/** Relative label used in scannable list rows; exact time goes in title. */
+function formatRelative(iso, nowMs = Date.now()) {
+  const d = DATE(iso)
+  if (!d) return '—'
+  const diff = nowMs - d.getTime()
+  if (diff < 0) return d.getMonth() === new Date(nowMs).getMonth() && d.getDate() === new Date(nowMs).getDate() ? '今天 ' + formatClock(iso) : '未来'
+  if (diff < 45_000) return '刚刚'
+  if (diff < 3_600_000) return `${Math.max(1, Math.floor(diff / 60_000))} 分钟前`
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`
+  if (diff < 172_800_000) return '昨天'
+  if (diff < 7 * 86_400_000) return `${Math.floor(diff / 86_400_000)} 天前`
+  return formatShortDate(iso)
+}
+
+function formatBytes(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0) return '—'
+  if (n < 1024) return `${Math.round(n)} B`
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`
+  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
+  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
+}
+
+function statusInfo(status) {
+  switch (status) {
+    case 'active': return { label: '正常', tone: 'active', hint: '账号可以正常登录与同步' }
+    case 'pending_deletion': return { label: '注销中 · 用户恢复期', tone: 'pending', hint: '用户重新登录会自动取消注销' }
+    case 'user_deleted': return { label: '用户已注销 · 管理员恢复期', tone: 'deleted', hint: '只能管理员恢复；不能重新申请注销' }
+    default: return { label: status || '未知', tone: 'neutral', hint: '' }
+  }
+}
+
+function categoryLabel(category) {
+  switch (category) {
+    case 'days': return '日子与日记'
+    case 'sleep': return '睡眠记录'
+    case 'grades': return '成绩记录'
+    case 'todos': return '待办事项'
+    case 'notes': return '每日小记'
+    case 'focus': return '专注统计'
+    case 'preferences': return '偏好设置'
+    case 'ai_chats': return 'AI 聊天'
+    default: return category || '未知分类'
+  }
+}
+
+function actionInfo(action) {
+  switch (action) {
+    case 'user.deletion.request': return { label: '申请注销', tone: 'danger', icon: 'trash' }
+    case 'user.deletion.restore': return { label: '恢复账号', tone: 'ok', icon: 'rotate' }
+    case 'support.reply': return { label: '客服回复', tone: 'accent', icon: 'send' }
+    case 'support.read': return { label: '客服已读', tone: 'neutral', icon: 'check' }
+    default: return { label: action || '操作', tone: 'neutral', icon: 'activity' }
+  }
+}
+
+function displayName(user) {
+  const name = String(user?.name ?? '').trim()
+  return name || '未设置昵称'
+}
+
+function firstGrapheme(text) {
+  const s = String(text ?? '').trim()
+  if (!s) return '?'
+  try {
+    const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    const first = seg.segment(s)[Symbol.iterator]().next().value
+    return first?.segment || s[0]
+  } catch (_) {
+    return Array.from(s)[0] || '?'
+  }
+}
+
+function initialsFor(user) {
+  const name = String(user?.name ?? '').trim()
+  if (name) {
+    const words = name.split(/\s+/).filter(Boolean)
+    if (words.length > 1) {
+      return (firstGrapheme(words[0]) + firstGrapheme(words[words.length - 1])).toUpperCase().slice(0, 3)
+    }
+    const chars = Array.from(words[0])
+    // A lone Latin name reads better as two letters; a Chinese given name as one.
+    return (/^[A-Za-z0-9]/.test(chars[0]) ? chars.slice(0, 2).join('') : chars[0]).toUpperCase()
+  }
+  const email = String(user?.email ?? '').trim()
+  return firstGrapheme(email).toUpperCase()
+}
+
+function shortId(value, len = 8) {
+  const s = String(value ?? '')
+  return s.length > len ? s.slice(0, len) + '…' : s
+}
+
+const DAY = 86_400_000
+
+function deletionInfo(user, nowMs = Date.now()) {
+  const deletion = user?.deletion
+  if (!deletion) return null
+  const requestedAt = DATE(deletion.requestedAt)
+  const userRecoverUntil = DATE(deletion.userRecoverUntil)
+  const purgeAt = DATE(deletion.purgeAt)
+  if (!requestedAt || !userRecoverUntil || !purgeAt) return null
+  const pending = user.status === 'pending_deletion'
+  const remainingMs = Math.max(0, (pending ? userRecoverUntil.getTime() : purgeAt.getTime()) - nowMs)
+  const remainDays = Math.ceil(remainingMs / DAY)
+  const total = Math.max(1, purgeAt.getTime() - requestedAt.getTime())
+  const progress = Math.min(1, Math.max(0, (nowMs - requestedAt.getTime()) / total))
+  return {
+    pending,
+    remainingMs,
+    remainDays,
+    label: pending ? '用户恢复期' : '管理员恢复期',
+    nextAt: pending ? deletion.userRecoverUntil : deletion.purgeAt,
+    nextLabel: pending ? '15 天用户恢复期结束' : '60 天到期自动删除',
+    hint: pending
+      ? `用户在 ${formatDate(deletion.userRecoverUntil)} 之前重新登录，会自动取消注销。`
+      : `用户端已注销。你可以在 ${formatDate(deletion.purgeAt)} 之前恢复账号。`,
+    requestedAt: deletion.requestedAt,
+    userRecoverUntil: deletion.userRecoverUntil,
+    purgeAt: deletion.purgeAt,
+    requestedBy: deletion.requestedBy,
+    reason: deletion.reason || '',
+    progress,
+  }
+}
+
+function deletionRemainText(info) {
+  if (!info) return ''
+  if (info.remainingMs <= 0) return '即将处理'
+  return `还剩 ${info.remainDays} 天`
+}
+
+function greetingFor(date = new Date()) {
+  const h = date.getHours()
+  if (h < 6) return '夜深了'
+  if (h < 12) return '上午好'
+  if (h < 18) return '下午好'
+  return '晚上好'
+}
+
+/** Merge a freshly fetched page into already-loaded older messages. */
+function mergeMessages(existing, incoming) {
+  const map = new Map()
+  for (const m of existing || []) map.set(m.id, m)
+  for (const m of incoming || []) map.set(m.id, m)
+  return [...map.values()].sort((a, b) => {
+    const ta = new Date(a.createdAt).getTime()
+    const tb = new Date(b.createdAt).getTime()
+    if (ta !== tb) return ta - tb
+    return String(a.id).localeCompare(String(b.id))
+  })
+}
+
+function messageDayGroups(messages) {
+  const groups = []
+  for (const message of messages || []) {
+    const key = dayKey(message.createdAt)
+    let group = groups[groups.length - 1]
+    if (!group || group.key !== key) {
+      group = { key, createdAt: message.createdAt, items: [] }
+      groups.push(group)
+    }
+    group.items.push(message)
+  }
+  return groups
+}
+
+function isDeletableStatus(status) {
+  return status === 'active' || status === 'pending_deletion'
+}
+
+function canReplyTo(user) {
+  return user?.accountStatus !== 'user_deleted'
+}
+
+const ERROR_MESSAGES = {
+  invalid_admin_credentials: '邮箱或密码不正确。',
+  admin_disabled: '这个管理员账号已被停用，请联系维护者。',
+  admin_auth_required: '请先登录。',
+  invalid_admin_token: '登录已过期，请重新登录。',
+  invalid_admin_refresh_token: '登录已过期，请重新登录。',
+  admin_forbidden: '当前管理员没有这项权限。',
+  user_not_found: '没有找到这个账号，它可能已经被永久删除。',
+  confirm_email_mismatch: '邮箱不一致，请重新输入这个账号的邮箱。',
+  already_user_deleted: '这个账号已经进入用户端已注销阶段，只能恢复，不能再申请注销。',
+  recipient_deleted: '这个用户已经注销，不能再发送客服回复。',
+  invalid_message: '消息需要 1–2000 个字。',
+  idempotency_conflict: '这条消息和之前的发送内容不一致，请重新发送。',
+  message_not_found: '这条消息已不存在，请刷新线程。',
+  invalid_before: '这一页之前的内容找不到了，请重新打开。',
+  invalid_request: '请求里的某些内容不太对，请检查后再试。',
+  network_error: '连不上管理服务，请检查网络后再试。',
+  invalid_response: '管理服务返回了不完整的内容，请稍后再试。',
+  payload_too_large: '这次提交的内容太大了。',
+}
+
+function errorCopy(error) {
+  const code = String(error?.code || '')
+  if (code === 'rate_limited') {
+    const retry = Number(error?.retryAfter) || 0
+    return retry > 0 ? `尝试次数有点多，请 ${retry} 秒后再试。` : '尝试次数有点多，请稍后再试。'
+  }
+  if (ERROR_MESSAGES[code]) return ERROR_MESSAGES[code]
+  if (code === 'http_403') return '管理服务拒绝了这次请求（HTTP 403）。'
+  if (/^http_5\d\d$/.test(code)) return '管理服务暂时出了点问题，请稍后再试。'
+  const fallback = String(error?.message || '').trim()
+  if (fallback && fallback.length <= 120) return fallback
+  return '操作没有完成，请稍后再试。'
+}
+
+return { escapeHTML, normalizeEmail, deletionEmailError, formatDateTime, formatDate, formatShortDate, formatClock, dayKey, dayLabel, formatRelative, formatBytes, statusInfo, categoryLabel, actionInfo, displayName, firstGrapheme, initialsFor, shortId, deletionInfo, deletionRemainText, greetingFor, mergeMessages, messageDayGroups, isDeletableStatus, canReplyTo, errorCopy };
+})();
+const __ui = (function () {
+'use strict';
+// Small, dependency-free presentation helpers (inline SVG icon set).
+const ICONS = {
+  overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+  users: '<path d="M16 20v-1.7a3.8 3.8 0 0 0-3.8-3.8H6.8A3.8 3.8 0 0 0 3 18.3V20"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 20v-1.7a3.8 3.8 0 0 0-2.9-3.7M15.7 4.2a3.5 3.5 0 0 1 0 6.7"/>',
+  support: '<path d="M20.5 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.5A8 8 0 1 1 20.5 11.5Z"/><path d="M8.7 11.5h.01M12.2 11.5h.01M15.8 11.5h.01"/>',
+  bell: '<path d="M18 8.5a6 6 0 0 0-12 0c0 7-2.7 7-2.7 8.5h17.4C20.7 15.5 18 15.5 18 8.5Z"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/>',
+  audit: '<path d="M8 6h12M8 12h12M8 18h7"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  search: '<circle cx="10.6" cy="10.6" r="6.4"/><path d="m15.4 15.4 4.6 4.6"/>',
+  chevronLeft: '<path d="m14.5 5-7 7 7 7"/>',
+  chevronRight: '<path d="m9.5 5 7 7-7 7"/>',
+  chevronDown: '<path d="m5 9 7 7 7-7"/>',
+  refresh: '<path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6.1 7.6a7 7 0 0 1 11.4-1.3L20 9M4 15l2.5 2.7A7 7 0 0 0 18 16"/>',
+  logout: '<path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4H9"/><path d="m15 16 4-4-4-4M19 12H9"/>',
+  shield: '<path d="M12 21s7-3.3 7-9V5.5L12 3 5 5.5V12c0 5.7 7 9 7 9Z"/><path d="m9 11.8 2 2 4-4.2"/>',
+  trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5"/>',
+  rotate: '<path d="M4 8v5h5"/><path d="M5.4 12.5A7 7 0 1 1 8 18.2"/>',
+  check: '<path d="m5 12.5 4.3 4.3L19 6.8"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+  send: '<path d="m21 3-7.2 18-4-7.3L3 9.8 21 3Z"/><path d="M9.8 13.7 21 3"/>',
+  alert: '<path d="M10.3 3.8 2.6 17.3A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.7L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4.5M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/>',
+  cloud: '<path d="M7.2 18h10.3a4 4 0 0 0 .8-7.9 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7.2 18Z"/>',
+  arrowLeft: '<path d="M20 12H4M10 6l-6 6 6 6"/>',
+  arrowRight: '<path d="M4 12h16M14 6l6 6-6 6"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.8"/>',
+  eyeOff: '<path d="M3 3l18 18M10.6 6A11.6 11.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3.2 4.1M6.2 7.1A15.7 15.7 0 0 0 2.5 12S6 18.5 12 18.5a9.7 9.7 0 0 0 4-.9M10 10a2.8 2.8 0 0 0 4 4"/>',
+  lock: '<rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10M12 14v3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  activity: '<path d="M3 12h4l2.2-5 4.2 10 2.4-5H21"/>',
+  arrowUpRight: '<path d="M7 17 17 7M8 7h9v9"/>',
+  external: '<path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
+  sparkle: '<path d="M12 2.8c.6 5.2 3.9 8.5 9.2 9.2-5.3.6-8.6 4-9.2 9.2-.6-5.2-3.9-8.6-9.2-9.2 5.3-.7 8.6-4 9.2-9.2Z"/>',
+}
+
+function icon(name, size = 18, extraClass = '') {
+  const body = ICONS[name] || ICONS.info
+  return `<svg class="icon ${extraClass}" width="${Number(size)}" height="${Number(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`
+}
+
+function brandMark(size = 40) {
+  return `<img class="brand-mark" src="assets/admin-mark.svg" width="${size}" height="${size}" alt="" decoding="async">`
+}
+
+return { icon, brandMark };
+})();
+(function () {
+'use strict';
+const { AdminApi, DEFAULT_API_BASE, normalizeBase } = __api;
+const { escapeHTML: esc, deletionEmailError, formatDateTime, formatDate, formatRelative, formatClock, formatBytes, statusInfo, categoryLabel, actionInfo, displayName, initialsFor, shortId, deletionInfo, deletionRemainText, greetingFor, mergeMessages, messageDayGroups, canReplyTo, errorCopy, dayLabel } = __format;
+const { icon, brandMark } = __ui;
 // ─────────────────────────────────────────────────────────────────────────────
 // Setup & state. No secrets live in this file. Admin credentials are only read
 // from the login form at runtime and tokens are scoped to the API origin.
@@ -1946,3 +2652,5 @@ function boot() {
 }
 
 boot()
+
+})();
