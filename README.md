@@ -34,6 +34,8 @@
 - **本地提醒审计（未改调度）**：iOS 现有 `rescheduleEventNotifications()` 会排：日子/纪念日当日 09:00 + 7/3/1 天前（强提醒再加 14/5/2 天）；有截止时间且未完成待办在截止前 10 分钟/到点/逾期 5 分钟（开启 Apple 日历同步后前两项由日历负责）；「每日一句」在每周一至周日 08:30 的 7 条重复通知；专注完成另有 `UNTimeIntervalNotificationTrigger`。请求权限只在 `.notDetermined` 时发起，并由「消息提醒」开关、启动重排触发。**发现/风险**：没有独立的「每日纸条 / 每日内容」定时提醒，只有「每日一句」；开关打开但用户已在系统里关闭权限时，启动路径不会把开关改回 off，也不提示（只有切换开关时才回写）；`scheduleTimerNotification()` 不复查权限。此次未改这些调度以免碰坏已有日期提醒。
 - 静态检查：`verify-15.py` **463 checks / 0 errors**，en/zh-Hant 各 **1395** keys。新增 4.8 检查锁定客服分页/幂等/已读、通知红点与轮询、注销新语义。**尚未由我 push / 触发 GitHub Actions 构建；按分工由主代理统一构建。**
 
+**构建（4.8）**：GitHub Actions run `51872952488`（commit `d46cb64`）macOS-15 **BUILD SUCCEEDED**；App 与 Widget 均 4.8 / build 83；未签名 IPA 4,834,247 bytes，SHA-256 `396E543DA477F683B789C93513A59A5CEC066BA2BA30DB9A798E1C5EF694120B`。仍需真机点击客服/通知/注销以确认体验。
+
 ### 4.7（build 82）· 不用 AppIntent：多块「那一天」用静态槽位分开选日子
 
 - 4.6 的可编辑组件在真机「全能签」下出现编辑菜单，但选完日子后变为空白占位。用户不能换签名，所以 4.7 不再依赖 AppIntent 配置，改用**纯静态的固定槽位**。
