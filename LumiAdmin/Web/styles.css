@@ -782,3 +782,94 @@ h1, h2, h3, p { margin-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
 }
+
+/* ── Android 1.1.3 · Material 3 Expressive shell ─────────────────────────
+   Desktop/iOS keep the original admin look. Only the Android launcher sets
+   html[data-lumi-platform="android"]. The docked bar mirrors the main app. */
+html[data-lumi-platform="android"] .btn {
+  transition:
+    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+    border-radius 0.16s cubic-bezier(0.2, 0, 0, 1),
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+html[data-lumi-platform="android"] .btn:active:not(:disabled) {
+  border-radius: 14px;
+  transform: scale(0.965);
+}
+html[data-lumi-platform="android"] .icon-btn {
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), border-radius 0.16s cubic-bezier(0.2, 0, 0, 1), background-color 0.16s ease, color 0.16s ease;
+}
+html[data-lumi-platform="android"] .icon-btn:active {
+  border-radius: 15px;
+}
+
+@media (max-width: 960px) {
+  html[data-lumi-platform="android"] .bottom-nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    gap: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: 22px 22px 0 0;
+    background: color-mix(in srgb, var(--surface-strong) 96%, transparent);
+    box-shadow: 0 -8px 24px rgba(45, 20, 28, 0.14);
+  }
+  html[data-lumi-platform="android"] .bottom-link {
+    min-height: 60px;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 8px 2px 5px;
+    border-radius: 16px;
+    color: var(--text-3);
+    font-size: 11px;
+    font-weight: 620;
+    line-height: 1.2;
+  }
+  html[data-lumi-platform="android"] .bottom-link .nav-icon {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 28px;
+    border-radius: 16px;
+    color: inherit;
+    background: transparent;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+  html[data-lumi-platform="android"] .bottom-link .nav-label {
+    position: relative;
+    z-index: 1;
+  }
+  html[data-lumi-platform="android"] .bottom-link.is-active {
+    color: var(--accent-ink);
+    background: transparent;
+    font-weight: 710;
+  }
+  html[data-lumi-platform="android"] .bottom-link.is-active .nav-icon {
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+  }
+  html[data-lumi-platform="android"] .bottom-link .nav-badge {
+    top: 2px;
+    left: calc(50% + 14px);
+  }
+  html[data-lumi-platform="android"] .bottom-link:active {
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+  html[data-lumi-platform="android"] .bottom-nav.is-nav-arriving .bottom-link.is-active {
+    animation: none;
+  }
+  html[data-lumi-platform="android"] .bottom-nav.is-nav-arriving .bottom-link.is-active .nav-icon {
+    animation: navPillIn 220ms var(--ease-out) both;
+  }
+  html[data-lumi-platform="android"] .toasts {
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}

@@ -713,6 +713,12 @@ return { icon, brandMark };
 const { AdminApi, DEFAULT_API_BASE, normalizeBase } = __api;
 const { escapeHTML: esc, deletionEmailError, formatDateTime, formatDate, formatRelative, formatClock, formatBytes, statusInfo, categoryLabel, actionInfo, displayName, initialsFor, shortId, deletionInfo, deletionRemainText, greetingFor, mergeMessages, messageDayGroups, canReplyTo, errorCopy, dayLabel } = __format;
 const { icon, brandMark } = __ui;
+// The Android launcher gets a Material 3 Expressive shell (docked navigation,
+// tonal indicators, ripple + native haptics). iOS and Windows keep the
+// existing Apple-inspired shell, so every new style is gated by this marker.
+const ANDROID_UI = /Android/i.test(navigator.userAgent || '')
+if (ANDROID_UI) document.documentElement.dataset.lumiPlatform = 'android'
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Setup & state. No secrets live in this file. Admin credentials are only read
 // from the login form at runtime and tokens are scoped to the API origin.
@@ -2625,8 +2631,65 @@ async function poll(force = false) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Boot
 
+function installAndroidTouchFeedback() {
+  if (!ANDROID_UI) return
+  document.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return
+    const target = event.target && typeof event.target.closest === 'function'
+      ? event.target.closest('button, a[href], [role="button"]') : null
+    if (!target || target.disabled || target.getAttribute('aria-disabled') === 'true') return
+    const bridge = window.LumiAndroid
+    if (bridge && typeof bridge.haptic === 'function') {
+      try {
+        if (target.matches('.bottom-link, .nav-link, .filter-chip, .segmented button, .support-chip')) bridge.haptic('selection')
+        else if (target.matches('.btn-primary, .btn-danger, .auth-submit')) bridge.haptic('confirm')
+        else if (target.matches('.icon-btn, .reveal-btn, .pager-btn, .toast-close, .btn-secondary, .btn-ghost')) bridge.haptic('soft')
+      } catch (_) {}
+    }
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce || typeof target.animate !== 'function') return
+    const rect = target.getBoundingClientRect()
+    if (rect.width < 8 || rect.height < 8) return
+    const style = getComputedStyle(target)
+    const host = document.createElement('span')
+    host.className = 'android-ripple'
+    host.setAttribute('aria-hidden', 'true')
+    Object.assign(host.style, {
+      position: 'fixed', left: rect.left + 'px', top: rect.top + 'px',
+      width: rect.width + 'px', height: rect.height + 'px',
+      borderRadius: style.borderRadius, overflow: 'hidden', pointerEvents: 'none',
+      zIndex: '2147483000',
+    })
+    const dot = document.createElement('span')
+    const size = Math.hypot(
+      Math.max(event.clientX - rect.left, rect.right - event.clientX),
+      Math.max(event.clientY - rect.top, rect.bottom - event.clientY),
+    ) * 2
+    Object.assign(dot.style, {
+      position: 'absolute', width: size + 'px', height: size + 'px', borderRadius: '50%',
+      left: (event.clientX - rect.left - size / 2) + 'px',
+      top: (event.clientY - rect.top - size / 2) + 'px',
+      background: style.color, opacity: '0.16', transform: 'scale(0)',
+    })
+    host.appendChild(dot)
+    document.body.appendChild(host)
+    const remove = () => { if (host.isConnected) host.remove() }
+    try {
+      dot.animate([{ transform: 'scale(0)' }, { transform: 'scale(1)' }], {
+        duration: 360, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'forwards',
+      })
+      const fade = host.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 480, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'forwards',
+      })
+      fade.finished.then(remove, remove)
+      setTimeout(remove, 850)
+    } catch (_) { remove() }
+  }, { passive: true })
+}
+
 function boot() {
   api.onAuthLost = handleAuthLost
+  installAndroidTouchFeedback()
   document.addEventListener('click', onClickCapture, true)
   document.addEventListener('click', onClick)
   document.addEventListener('input', onInput)
