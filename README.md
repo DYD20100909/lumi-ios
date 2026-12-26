@@ -35,7 +35,8 @@
 - **AI 多图附件**：`AIChatSheet` 的 `[PhotosPickerItem]` 可一次选多张（上限 6），之后可继续追加；按相册 identifier（无 identifier 时按数据 hash）去重，超量/读取失败提示且保留已成功的图片；每张有独立移除按钮、底部显示「已附 N 张」。分析中禁用选择/发送。`PendingAIPhoto` 保存 1400px 的压缩前 UIImage + Vision 摘要，按顺序处理，失败不清空已有附件。
 - **发送与兼容**：发送时带文字或不带文字都可以；DeepSeek 请求 `content` 为一个文字 part + N 个 `image_url` part，仍用 `deepseek-flash`（无图仍 `deepseek-chat`）；首次同意页明确写「这次会把 N 张本机压缩的图片发给 DeepSeek Flash 识图」，确认前不发请求。保留 `attachmentImage:` 单图方法包装；`AIMessage` 新增 optional `attachmentCount` 与 local-only `attachmentThumbnails`，旧历史/旧单图消息可解码。新消息气泡显示全部小缩略图和「照片 · N 张」；旧消息仍按原「照片」标签显示。本地小光也把多张的 Vision 摘要聚合，并提示「这些照片已在本机读了一遍」。
 - **云同步**：`attachmentCount` 作为元数据随 ai_chats 导出/回读；`attachmentThumbnails` 的 JPEG bytes **永不上传**，只在本机历史里保留（云回读以同 id 保留本地缩略图）。不改变 API Key / 同步范围。
-- **静态验证**：`verify-15.py` **480 checks / 0 errors**（en / zh-Hant 各 **1420** keys），新增 4 项断言覆盖刻度限制、短标签、域留白、Picker 全宽、2×2 阶段、160pt clearance、多图选择/去重/计数、N 个 image_url part、旧字段/旧 wrapper 和缩略图不上云。tree-sitter-swift 解析 38 个 Swift 文件 0 syntax errors。**尚未由主代理构建**。
+- **静态验证**：`verify-15.py` **480 checks / 0 errors**（en / zh-Hant 各 **1420** keys），新增 4 项断言覆盖刻度限制、短标签、域留白、Picker 全宽、2×2 阶段、160pt clearance、多图选择/去重/计数、N 个 image_url part、旧字段/旧 wrapper 和缩略图不上云。tree-sitter-swift 解析 38 个 Swift 文件 0 syntax errors。
+- **构建**：GitHub Actions run `51885724847`（commit `2686c3b`）macOS-15 **BUILD SUCCEEDED**；App 与 Widget 4.10 / build 85；未签名 IPA 4,901,297 bytes，SHA-256 `B8873640CA2D76A5E44928B0AB8894AD26A660C894CD24C6D8991B58FC476089`。睡眠页/多图选择仍待真机最终确认。
 
 ### 4.9（build 84）· 每日纸条提醒 + 通知权限可见性
 
