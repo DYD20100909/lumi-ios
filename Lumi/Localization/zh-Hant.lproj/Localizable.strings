@@ -1545,3 +1545,9 @@
 "v4.10 · 为 iOS 18 打造" = "v4.10 · Made for iOS 18";
 "v4.11 · 为 iOS 18 打造" = "v4.11 · Made for iOS 18";
 "v4.12 · 为 iOS 18 打造" = "v4.12 · Made for iOS 18";
+
+// Lumi 4.13 — support replies can be opened from Messages and answered right there
+"给拾光客服留言" = "給拾光客服留言";
+"点按查看并回复" = "點按查看並回覆";
+"%@。点按查看并回复客服。" = "%@。點按查看並回覆客服。";
+"v4.13 · 为 iOS 18 打造" = "v4.13 · 为 iOS 18 打造";

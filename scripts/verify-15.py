@@ -196,11 +196,11 @@ check("LumiSettings" in all_swift and "var language: LumiLanguage?" in all_swift
 plist = (APP / "Info.plist").read_text(encoding="utf-8")
 project = (ROOT / "project.yml").read_text(encoding="utf-8")
 widget_plist = (WIDGETS / "Info.plist").read_text(encoding="utf-8")
-check("<string>4.12</string>" in plist and "<string>87</string>" in plist, "app Info.plist version/build is final")
-check('MARKETING_VERSION: "4.12"' in project and 'CURRENT_PROJECT_VERSION: "87"' in project, "project.yml version/build is final")
-check("<string>4.12</string>" in widget_plist and "<string>87</string>" in widget_plist, "widget version/build matches app")
+check("<string>4.13</string>" in plist and "<string>88</string>" in plist, "app Info.plist version/build is final")
+check('MARKETING_VERSION: "4.13"' in project and 'CURRENT_PROJECT_VERSION: "88"' in project, "project.yml version/build is final")
+check("<string>4.13</string>" in widget_plist and "<string>88</string>" in widget_plist, "widget version/build matches app")
 check("v1.4.1" not in all_swift, "stale 1.4.1 label removed")
-check("v4.12" in all_swift, "about page displays final version")
+check("v4.13" in all_swift, "about page displays final version")
 check("NSPhotoLibraryUsageDescription" in plist, "photo library permission text is declared")
 
 en_strings = parse_strings(APP / "Localization" / "en.lproj" / "Localizable.strings")
@@ -359,7 +359,7 @@ check("backupReadToken += 1" in all_swift and "guard token == backupReadToken el
 check("nonisolated static func latestLocalBackupURL() -> URL?" in all_swift and "backupDir.appendingPathComponent(url.lastPathComponent)" in all_swift and "从 App 内最近备份恢复（无需选文件）" in all_swift and "LumiStore.latestLocalBackupURL()" in all_swift and "还没有 App 内备份" in all_swift, "exports are also kept inside the app and a one-tap recent-backup restore bypasses the Files picker entirely")
 check("guard speechDraftActive else { return }" in all_swift and "stopDictationForSend()" in all_swift and "private func stopDictationForSend()" in all_swift and "startToken == token" in all_swift and "if let recognized, self.isRecording" in all_swift, "sending a chat message stops dictation immediately and late recognition cannot refill the cleared composer")
 check("data.count <= LumiBackupPackage.maximumFileBytes" in all_swift and "LumiBackupPackage.maximumFileBytes" in all_swift, "full backup limits are shared by file picker and decoder")
-check("Designed & developed by Daniel." in all_swift and "v4.12" in all_swift, "Daniel credit is prominent on the About card")
+check("Designed & developed by Daniel." in all_swift and "v4.13" in all_swift, "Daniel credit is prominent on the About card")
 
 # --- Audit v3 P1/P2 fixes layered onto 1.5.21 --------------------------------
 
@@ -653,9 +653,9 @@ check(
     and "UIApplication.shared.open(url)" in cloud_view
     and "/lumi/releases/ios/latest.json" in cloud_service
     and "where error.status == 404" in cloud_service
-    and "updateBuildNumber: Int { 87 }" in cloud_service
+    and "updateBuildNumber: Int { 88 }" in cloud_service
     and "iOS 未签名安装包不能由 App 直接安装" in cloud_view,
-    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 87 and only opens the download URL",
+    "4.5 update page reads the ios manifest, treats 404 as no update, compares build 88 and only opens the download URL",
 )
 check(
     "LumiCloudView()" in settings_source and "cloudCard" in settings_source
@@ -854,6 +854,16 @@ check(
     cloud_view.count("if !errorText.isEmpty { errorText = \"\" }") >= 4
     and "code = \"\"" in cloud_view,
     "4.12 editing email/code/password clears stale error immediately and a successful resend clears the old code",
+)
+
+# --- 4.13: support replies open the thread that has the composer -----------------
+check(
+    'if item.kind == "support_reply" {' in all_swift
+    and "showSupportThread = true" in all_swift
+    and ".navigationDestination(isPresented: $showSupportThread)" in all_swift
+    and 'Label(L10n("给拾光客服留言"), systemImage: "square.and.pencil")' in all_swift
+    and 'Text(L10n("点按查看并回复"))' in all_swift,
+    "4.13 消息 page has a compose entry and support_reply notifications open the support thread",
 )
 
 print()

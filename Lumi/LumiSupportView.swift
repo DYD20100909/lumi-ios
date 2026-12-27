@@ -436,6 +436,7 @@ struct LumiNotificationsView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
     @State private var markingIDs: Set<String> = []
     @State private var markingAll = false
+    @State private var showSupportThread = false
 
     var body: some View {
         Group {
@@ -457,6 +458,10 @@ struct LumiNotificationsView: View {
         .background(LumiTheme.background.ignoresSafeArea())
         .navigationTitle(L10n("消息"))
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showSupportThread) {
+            LumiSupportView()
+                .environmentObject(cloud)
+        }
         .task { await cloud.refreshNotifications(silent: false) }
     }
 
@@ -537,6 +542,15 @@ struct LumiNotificationsView: View {
             .buttonStyle(LumiSecondaryButtonStyle(fullWidth: true))
             .disabled(cloud.notificationUnreadCount == 0 || markingAll)
             .opacity(cloud.notificationUnreadCount == 0 || markingAll ? 0.5 : 1)
+            NavigationLink {
+                LumiSupportView()
+                    .environmentObject(cloud)
+            } label: {
+                Label(L10n("给拾光客服留言"), systemImage: "square.and.pencil")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true))
+            .accessibilityLabel(L10n("给拾光客服留言"))
         }
         .lumiCard(corner: 22, padding: 16)
     }
@@ -560,6 +574,13 @@ struct LumiNotificationsView: View {
         let unread = item.isUnread
         let busy = markingIDs.contains(item.id)
         return Button {
+            // A support reply is not a dead-end: open the real thread (which
+            // has the composer) and mark the notification read on the way in.
+            if item.kind == "support_reply" {
+                if unread, !busy { Task { await markRead(item.id) } }
+                showSupportThread = true
+                return
+            }
             guard unread, !busy else { return }
             Task { await markRead(item.id) }
         } label: {
@@ -590,6 +611,10 @@ struct LumiNotificationsView: View {
                             .foregroundStyle(LumiTheme.secondaryLabel)
                         if busy {
                             ProgressView().controlSize(.mini)
+                        } else if item.kind == "support_reply" {
+                            Text(L10n("点按查看并回复"))
+                                .font(LumiTheme.font(size: 10.5, weight: .semibold))
+                                .foregroundStyle(LumiTheme.accentForeground)
                         } else if unread {
                             Text(L10n("点按标为已读"))
                                 .font(LumiTheme.font(size: 10.5, weight: .semibold))
@@ -608,8 +633,10 @@ struct LumiNotificationsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!unread || busy)
-        .accessibilityLabel(unread ? L10nFormat("%@，未读。点按标为已读。", item.title) : item.title)
+        .disabled((!unread && item.kind != "support_reply") || busy)
+        .accessibilityLabel(item.kind == "support_reply"
+                            ? L10nFormat("%@。点按查看并回复客服。", item.title)
+                            : (unread ? L10nFormat("%@，未读。点按标为已读。", item.title) : item.title))
     }
 
     private func markRead(_ id: String) async {
