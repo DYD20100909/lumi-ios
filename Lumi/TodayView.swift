@@ -6,8 +6,10 @@ struct TodayView: View {
     @State private var showingFeaturedPicker = false
     @State private var showTools = false
     @State private var showTodos = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 TodayGreeting()
@@ -22,7 +24,25 @@ struct TodayView: View {
                 DaysCompactCard(events: Array(store.otherUpcoming.prefix(4))) { event in
                     editorRoute = .edit(event)
                 }
-                StickyNoteCard()
+                StickyNoteCard(onComposingChange: { composing in
+                    guard composing else { return }
+                    // The inline note composer is the last card above the
+                    // floating tab bar. When the keyboard opens, its safe-area
+                    // inset shrinks the viewport and the new field can sit
+                    // behind the keyboard with no visible input at all.
+                    // Bring the field into the middle of the visible area once
+                    // the keyboard inset has settled.
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 320_000_000)
+                        if reduceMotion {
+                            proxy.scrollTo("today-daily-note-composer", anchor: .center)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.22)) {
+                                proxy.scrollTo("today-daily-note-composer", anchor: .center)
+                            }
+                        }
+                    }
+                })
                 RomanceCard()
             }
             .padding(.horizontal, 20)
@@ -59,6 +79,7 @@ struct TodayView: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(32)
+        }
         }
     }
 
@@ -1343,6 +1364,7 @@ struct RomanceCard: View {
 
 struct StickyNoteCard: View {
     @EnvironmentObject private var store: LumiStore
+    var onComposingChange: (Bool) -> Void = { _ in }
     @State private var draft = ""
     @State private var composing = false
     @State private var editingID: UUID? = nil
@@ -1357,6 +1379,9 @@ struct StickyNoteCard: View {
         .sheet(isPresented: $showHistory) {
             DailyNotesHistorySheet()
                 .environmentObject(store)
+        }
+        .onChange(of: composing) { _, next in
+            onComposingChange(next)
         }
     }
 
@@ -1388,6 +1413,7 @@ struct StickyNoteCard: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LumiTheme.raised.opacity(0.7)))
+                    .id("today-daily-note-composer")
                     .onChange(of: draft) { _, value in
                         if value.count > 160 { draft = String(value.prefix(160)) }
                     }

@@ -45,6 +45,7 @@ private enum LumiSupportTime {
 
 struct LumiSupportView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
+    @EnvironmentObject private var store: LumiStore
     @State private var messages: [LumiSupportMessage] = []
     @State private var hasMore = false
     @State private var loading = true
@@ -169,6 +170,7 @@ struct LumiSupportView: View {
         VStack(spacing: 12) {
             LumiSupportBanner(text: text, isError: true)
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 Task { await loadInitial() }
             } label: {
                 Label(L10n("重新加载"), systemImage: "arrow.clockwise")
@@ -185,6 +187,7 @@ struct LumiSupportView: View {
                 LumiSupportBanner(text: olderError, isError: true)
             }
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 Task { await loadOlder(proxy) }
             } label: {
                 HStack(spacing: 6) {
@@ -248,6 +251,7 @@ struct LumiSupportView: View {
                     .foregroundStyle(Color.red)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
+                    if store.state.settings.haptics { LumiFeedback.tap() }
                     Task { await send() }
                 } label: {
                     Text(L10n("重试发送"))
@@ -285,6 +289,7 @@ struct LumiSupportView: View {
                         }
                     }
                 Button {
+                    if store.state.settings.haptics { LumiFeedback.tap() }
                     Task { await send() }
                 } label: {
                     ZStack {
@@ -434,6 +439,7 @@ struct LumiSupportView: View {
 
 struct LumiNotificationsView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
+    @EnvironmentObject private var store: LumiStore
     @State private var markingIDs: Set<String> = []
     @State private var markingAll = false
     @State private var showSupportThread = false
@@ -475,6 +481,7 @@ struct LumiNotificationsView: View {
                         Spacer(minLength: 0)
                     }
                     Button {
+                        if store.state.settings.haptics { LumiFeedback.tap() }
                         Task { await cloud.refreshNotifications(silent: false) }
                     } label: {
                         Label(L10n("重新加载"), systemImage: "arrow.clockwise")
@@ -531,6 +538,7 @@ struct LumiNotificationsView: View {
                 Spacer(minLength: 0)
             }
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 Task { await markAll() }
             } label: {
                 HStack(spacing: 6) {
@@ -574,6 +582,7 @@ struct LumiNotificationsView: View {
         let unread = item.isUnread
         let busy = markingIDs.contains(item.id)
         return Button {
+            if store.state.settings.haptics { LumiFeedback.tap() }
             // A support reply is not a dead-end: open the real thread (which
             // has the composer) and mark the notification read on the way in.
             if item.kind == "support_reply" {
@@ -660,6 +669,7 @@ struct LumiNotificationsView: View {
 /// every token; the cloud view returns here before offering the sign-in page.
 struct LumiCloudDeletionOutcomeView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
+    @EnvironmentObject private var store: LumiStore
     let deletion: LumiCloudDeletion
 
     var body: some View {
@@ -682,6 +692,7 @@ struct LumiCloudDeletionOutcomeView: View {
                 timelineCard
                 privacyNote
                 Button {
+                    if store.state.settings.haptics { LumiFeedback.tap() }
                     cloud.dismissDeletionNotice()
                 } label: {
                     Text(L10n("用邮箱重新登录"))
@@ -764,6 +775,7 @@ struct LumiCloudDeletionOutcomeView: View {
 
 struct LumiAccountDeletionView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
+    @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
     @State private var password = ""
     @State private var confirm = false
@@ -793,6 +805,7 @@ struct LumiAccountDeletionView: View {
                     LumiSupportBanner(text: errorText, isError: true)
                 }
                 Button {
+                    if store.state.settings.haptics { LumiFeedback.tap() }
                     confirm = true
                 } label: {
                     HStack(spacing: 7) {
@@ -804,7 +817,10 @@ struct LumiAccountDeletionView: View {
                 .buttonStyle(LumiPrimaryButtonStyle(fullWidth: true, destructive: true))
                 .disabled(busy || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .opacity(busy || password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.55 : 1)
-                Button(L10n("先不注销")) { dismiss() }
+                Button(L10n("先不注销")) {
+                    if store.state.settings.haptics { LumiFeedback.tap() }
+                    dismiss()
+                }
                     .font(LumiTheme.font(size: 13, weight: .semibold))
                     .foregroundStyle(LumiTheme.secondaryLabel)
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -830,6 +846,7 @@ struct LumiAccountDeletionView: View {
             titleVisibility: .visible
         ) {
             Button(L10n("确认注销"), role: .destructive) {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 Task { await submit() }
             }
             Button(L10n("再想想"), role: .cancel) {}

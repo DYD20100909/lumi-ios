@@ -55,13 +55,13 @@
 		</dict>
 	</array>
 	<key>CFBundleShortVersionString</key>
-	<string>4.13</string>
+	<string>4.14</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>
 	</array>
 	<key>CFBundleVersion</key>
-	<string>88</string>
+	<string>89</string>
 	<key>DTCompiler</key>
 	<string>com.apple.compilers.llvm.clang.1_0</string>
 	<key>DTPlatformBuild</key>

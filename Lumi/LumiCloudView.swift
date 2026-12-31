@@ -93,6 +93,7 @@ struct LumiCloudView: View {
 
 private struct LumiCloudAuthView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
+    @EnvironmentObject private var store: LumiStore
     @State private var mode: AuthMode = .login
     @State private var email = ""
     @State private var password = ""
@@ -129,6 +130,7 @@ private struct LumiCloudAuthView: View {
                 .pickerStyle(.segmented)
                 .tint(LumiTheme.accent)
                 .onChange(of: mode) { _, _ in
+                    if store.state.settings.haptics { LumiFeedback.selection() }
                     errorText = ""
                     password = ""
                     newPassword = ""
@@ -201,6 +203,7 @@ private struct LumiCloudAuthView: View {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             let remaining = max(0, Int(cooldownUntil.timeIntervalSince(context.date).rounded(.up)))
                             Button {
+                                if store.state.settings.haptics { LumiFeedback.tap() }
                                 Task { await sendCode() }
                             } label: {
                                 Text(remaining > 0 ? L10nFormat("重新发送（%lld 秒）", remaining)
@@ -240,6 +243,7 @@ private struct LumiCloudAuthView: View {
             }
             if !errorText.isEmpty { LumiCloudBanner(text: errorText, isError: true) }
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 Task { await submit() }
             } label: {
                 HStack(spacing: 7) {
@@ -406,6 +410,7 @@ private struct LumiCloudCenterView: View {
             titleVisibility: .visible
         ) {
             Button(L10n("退出登录"), role: .destructive) {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 Task { await cloud.logout() }
             }
             Button(L10n("取消"), role: .cancel) {}
@@ -433,6 +438,7 @@ private struct LumiCloudCenterView: View {
                 Spacer(minLength: 0)
             }
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 Task { await cloud.syncAll(firstRun: false, announce: true) }
             } label: {
                 HStack(spacing: 7) {
@@ -485,11 +491,13 @@ private struct LumiCloudCenterView: View {
                 .foregroundStyle(LumiTheme.secondaryLabel)
                 HStack(spacing: 8) {
                     Button(L10n("使用云端")) {
+                        if store.state.settings.haptics { LumiFeedback.tap() }
                         Task { await cloud.resolveConflict(conflict, useCloud: true) }
                     }
                     .buttonStyle(LumiSecondaryButtonStyle())
                     .frame(maxWidth: .infinity)
                     Button(L10n("使用本机")) {
+                        if store.state.settings.haptics { LumiFeedback.tap() }
                         Task { await cloud.resolveConflict(conflict, useCloud: false) }
                     }
                     .buttonStyle(LumiPrimaryButtonStyle())
@@ -564,7 +572,10 @@ private struct LumiCloudCenterView: View {
             Spacer(minLength: 4)
             Toggle("", isOn: Binding(
                 get: { enabled },
-                set: { next in Task { await cloud.setCategoryEnabled(category, next) } }
+                set: { next in
+                    if store.state.settings.haptics { LumiFeedback.selection() }
+                    Task { await cloud.setCategoryEnabled(category, next) }
+                }
             ))
             .labelsHidden()
             .tint(LumiTheme.accent)
@@ -599,6 +610,7 @@ private struct LumiCloudCenterView: View {
     private var footerActions: some View {
         VStack(spacing: 10) {
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 showClear = true
             } label: {
                 Label(L10n("清除云端数据"), systemImage: "trash")
@@ -608,6 +620,7 @@ private struct LumiCloudCenterView: View {
             .disabled(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings)
             .opacity(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings ? 0.55 : 1)
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 showDeleteAccount = true
             } label: {
                 Label(L10n("注销账号"), systemImage: "person.crop.circle.badge.xmark")
@@ -621,6 +634,7 @@ private struct LumiCloudCenterView: View {
             .disabled(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings)
             .opacity(cloud.isClearing || cloud.isSyncing || cloud.isUpdatingSettings ? 0.55 : 1)
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 showLogout = true
             } label: {
                 Text(L10n("退出登录"))
@@ -638,6 +652,7 @@ private struct LumiCloudCenterView: View {
 
 private struct LumiCloudClearView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
+    @EnvironmentObject private var store: LumiStore
     @Environment(\.dismiss) private var dismiss
     @State private var revisions: [String: Int] = [:]
     @State private var selected = Set<LumiCloudCategory>()
@@ -686,7 +701,10 @@ private struct LumiCloudClearView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(L10n("关闭")) { dismiss() }
+                Button(L10n("关闭")) {
+                    if store.state.settings.haptics { LumiFeedback.tap() }
+                    dismiss()
+                }
                     .disabled(busy)
             }
         }
@@ -694,6 +712,7 @@ private struct LumiCloudClearView: View {
             if !available.isEmpty {
                 VStack(spacing: 8) {
                     Button {
+                        if store.state.settings.haptics { LumiFeedback.tap() }
                         confirm = true
                     } label: {
                         HStack(spacing: 7) {
@@ -714,7 +733,10 @@ private struct LumiCloudClearView: View {
         }
         .task { await load() }
         .confirmationDialog(L10n("确认清除这些云端数据？"), isPresented: $confirm, titleVisibility: .visible) {
-            Button(L10n("确认清除"), role: .destructive) { Task { await clear() } }
+            Button(L10n("确认清除"), role: .destructive) {
+                if store.state.settings.haptics { LumiFeedback.tap() }
+                Task { await clear() }
+            }
             Button(L10n("再想想"), role: .cancel) {}
         } message: {
             Text(L10n("本机记录会完整保留。其他设备之后也不会再自动上传这些类别的数据；如果以后想重新上传，可以在拾光云里再次打开开关。"))
@@ -729,6 +751,7 @@ private struct LumiCloudClearView: View {
                     .foregroundStyle(LumiTheme.secondaryLabel)
                 Spacer()
                 Button(selected.count == available.count ? L10n("取消全选") : L10n("全选")) {
+                    if store.state.settings.haptics { LumiFeedback.selection() }
                     if selected.count == available.count { selected.removeAll() }
                     else { selected = Set(available) }
                 }
@@ -738,6 +761,7 @@ private struct LumiCloudClearView: View {
             }
             ForEach(Array(available.enumerated()), id: \.element) { index, category in
                 Button {
+                    if store.state.settings.haptics { LumiFeedback.selection() }
                     if selected.contains(category) { selected.remove(category) }
                     else { selected.insert(category) }
                 } label: {
@@ -794,6 +818,7 @@ private struct LumiCloudClearView: View {
 
 struct LumiUpdateView: View {
     @EnvironmentObject private var cloud: LumiCloudManager
+    @EnvironmentObject private var store: LumiStore
 
     var body: some View {
         ScrollView {
@@ -877,6 +902,7 @@ struct LumiUpdateView: View {
 
     private var retryButton: some View {
         Button {
+            if store.state.settings.haptics { LumiFeedback.tap() }
             Task { await cloud.checkForUpdates() }
         } label: {
             Label(L10n("再检查一次"), systemImage: "arrow.clockwise")
@@ -916,6 +942,7 @@ struct LumiUpdateView: View {
                 .font(LumiTheme.font(size: 11.5, weight: .medium))
                 .foregroundStyle(LumiTheme.secondaryLabel)
             Button {
+                if store.state.settings.haptics { LumiFeedback.tap() }
                 if let url = URL(string: info.download.url) { UIApplication.shared.open(url) }
             } label: {
                 Label(L10n("获取更新"), systemImage: "arrow.down.circle.fill")
