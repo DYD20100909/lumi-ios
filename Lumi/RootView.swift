@@ -1052,7 +1052,23 @@ struct AIChatSheet: View {
                     .padding(.bottom, 16)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .onAppear {
+                    // Opening an existing conversation used to land on the
+                    // oldest bubbles because nothing scrolled on first
+                    // appearance. Jump to the newest message once layout is
+                    // ready (retry once after the sheet presentation settles).
+                    guard !store.aiMessages.isEmpty else { return }
+                    DispatchQueue.main.async {
+                        proxy.scrollTo("ai-bottom", anchor: .bottom)
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        proxy.scrollTo("ai-bottom", anchor: .bottom)
+                    }
+                }
                 .onChange(of: store.aiMessages.count) { _, _ in
+                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("ai-bottom", anchor: .bottom) }
+                }
+                .onChange(of: store.aiMessages.last?.id) { _, _ in
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("ai-bottom", anchor: .bottom) }
                 }
                 .onChange(of: store.isAISending) { _, sending in

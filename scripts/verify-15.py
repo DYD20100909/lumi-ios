@@ -888,6 +888,15 @@ check(
     "4.14 拾光云与客服页的按钮/开关恢复触感反馈并遵守系统触感开关",
 )
 
+# --- 4.14: opening existing AI chat jumps to the newest messages ----------------
+check(
+    'guard !store.aiMessages.isEmpty else { return }' in root_source
+    and 'proxy.scrollTo("ai-bottom", anchor: .bottom)' in root_source
+    and "DispatchQueue.main.asyncAfter(deadline: .now() + 0.15)" in root_source
+    and ".onChange(of: store.aiMessages.last?.id)" in root_source,
+    "4.14 小光 AI 打开已有聊天时先滚动到最新消息，而不是停在最上面",
+)
+
 print()
 print(f"checks={checks} errors={len(errors)} en_keys={len(en_strings)} zh_Hant_keys={len(zh_hant_strings)}")
 if errors:
