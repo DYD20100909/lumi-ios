@@ -40,10 +40,11 @@ struct AdminWebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.keyboardDismissMode = .interactive
         webView.scrollView.alwaysBounceVertical = true
-        // An admin form is a fixed-layout data tool, not an article. Do not
-        // let a pinch or a focused native control leave the 390px layout
-        // permanently magnified and clipped. The page itself also keeps all
-        // mobile input/select fonts at 16px so iOS never auto-zooms on focus.
+        // Per the explicit product requirement, the admin console is a
+        // fixed-layout data tool: keep one-finger scrolling at exactly 1x and
+        // disable page pinch/zoom. In-app type sizes and button controls are
+        // unaffected. Mobile input/select fonts stay at 16px, so focusing
+        // never triggers iOS's automatic focus zoom either.
         webView.scrollView.minimumZoomScale = 1
         webView.scrollView.maximumZoomScale = 1
         webView.scrollView.bouncesZoom = false

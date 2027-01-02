@@ -110,6 +110,7 @@ class AdminApi {
     this.session = null
     this.remember = false
     this._refreshPromise = null
+    this._sessionEpoch = 0
     this.onAuthLost = null
     this.restoreSession()
   }
@@ -154,6 +155,10 @@ class AdminApi {
   }
 
   clearSession() {
+    // Any refresh already in flight belongs to the session we are clearing.
+    // Bumping the epoch makes its eventual response a no-op instead of a
+    // login that comes back to life after logout.
+    this._sessionEpoch += 1
     this.session = null
     this._refreshPromise = null
     try { this.localStorage?.removeItem(this.storageKey) } catch (_) {}
@@ -260,7 +265,8 @@ class AdminApi {
     if (this._refreshPromise) return this._refreshPromise
     const refreshToken = this.session.refreshToken
     const remember = this.remember
-    this._refreshPromise = (async () => {
+    const epoch = this._sessionEpoch
+    const promise = (async () => {
       let response
       try {
         response = await this.fetchImpl(`${this.baseUrl}/admin/auth/refresh`, {
@@ -277,6 +283,12 @@ class AdminApi {
         throw new ApiError({ status: 0, code: 'network_error', message: '连不上管理服务，请检查网络后再试。' })
       }
       const payload = await this._read(response)
+      if (epoch !== this._sessionEpoch) {
+        throw new ApiError({
+          status: 401, code: 'session_changed',
+          message: '登录状态已变化，请重新登录。', relogin: true,
+        })
+      }
       if (response.status === 401) {
         const original = errorFromResponse(response.status, payload, response)
         const expired = new ApiError({
@@ -293,10 +305,13 @@ class AdminApi {
       if (!response.ok) throw errorFromResponse(response.status, payload, response)
       return this._applyAuth(payload, remember)
     })()
+    this._refreshPromise = promise
     try {
-      return await this._refreshPromise
+      return await promise
     } finally {
-      this._refreshPromise = null
+      // clearSession() may have already started a new epoch/promise; only
+      // the owner of this slot may clear it.
+      if (this._refreshPromise === promise) this._refreshPromise = null
     }
   }
 
@@ -778,7 +793,7 @@ function initialViewState() {
     user: emptyUser(),
     support: { items: [], total: 0, limit: PAGE_SIZE, offset: 0, filter: 'all', query: '', draft: '', page: 1, loading: false, error: null, seq: 0, debounce: null },
     thread: emptyThread(),
-    notifications: { items: [], unreadCount: 0, filter: 'all', loading: false, error: null, busy: false, seq: 0 },
+    notifications: { items: [], unreadCount: 0, filter: 'all', loading: false, error: null, busy: false, busyId: null, busyKind: '', seq: 0 },
     audit: { items: [], total: 0, limit: PAGE_SIZE, offset: 0, page: 1, action: '', targetUserId: '', loading: false, error: null, seq: 0 },
     overviewSeq: 0,
   }
@@ -877,6 +892,11 @@ function supportRoute(patch = {}) {
   updateHash('#/support' + queryString(params))
   return handleRoute()
 }
+function notificationsRoute(patch = {}) {
+  const next = { filter: state.notifications.filter, ...patch }
+  updateHash('#/notifications' + queryString({ unread: next.filter === 'unread' ? '1' : '' }))
+  return handleRoute()
+}
 function auditRoute(patch = {}) {
   const next = { action: state.audit.action, targetUserId: state.audit.targetUserId, page: state.audit.page, ...patch }
   const params = {
@@ -944,24 +964,27 @@ async function handleRoute() {
 async function loadForRoute(route) {
   if (route.name === 'overview') {
     await Promise.allSettled([loadSummary(), loadOverviewAudit()])
-  } else if (route.name === 'users') {
-    await loadUsers()
-  } else if (route.name === 'user') {
-    await loadUserDetail()
-  } else if (route.name === 'support') {
-    await loadSupport()
-  } else if (route.name === 'support-thread') {
-    await loadThread()
-  } else if (route.name === 'notifications') {
-    await loadNotifications()
-  } else if (route.name === 'audit') {
-    await loadAudit()
+    return
   }
+  // A reload/deep link to any other route still needs summary: the nav badge
+  // and the user/support counters are rendered from it, not from the list API.
+  const jobs = [loadSummary({ silent: !!state.summary.data })]
+  if (route.name === 'users') jobs.push(loadUsers())
+  else if (route.name === 'user') jobs.push(loadUserDetail())
+  else if (route.name === 'support') jobs.push(loadSupport())
+  else if (route.name === 'support-thread') jobs.push(loadThread())
+  else if (route.name === 'notifications') jobs.push(loadNotifications())
+  else if (route.name === 'audit') jobs.push(loadAudit())
+  await Promise.allSettled(jobs)
 }
 
-function onHashChange() {
+async function onHashChange() {
   if (!api.isSignedIn) { render(); return }
-  handleRoute()
+  const startHash = location.hash
+  await handleRoute()
+  if (!api.isSignedIn || location.hash !== startHash) return
+  const focused = document.activeElement
+  if (!focused || focused === document.body) document.getElementById('main-content')?.focus({ preventScroll: true })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -991,6 +1014,7 @@ function render() {
     state.admin = null
     state.lastAnimatedRoute = ''
     appEl.innerHTML = loginHTML()
+    appEl.inert = false
     modalRoot.innerHTML = ''
     document.body.classList.remove('dialog-open')
     document.title = '登录 · 拾光 Lumi 管理台'
@@ -1005,6 +1029,7 @@ function render() {
       state.lastAnimatedRoute = routeKey
     }
     modalRoot.innerHTML = state.dialog ? dialogHTML() : ''
+    appEl.inert = !!state.dialog
     document.body.classList.toggle('dialog-open', !!state.dialog)
     document.title = `${routeTitle(state.route)} · 拾光 Lumi 管理台`
   }
@@ -1016,20 +1041,33 @@ function render() {
     window.scrollTo(0, scrollY)
   }
 
+  let focusLost = false
   if (active) {
     const next = findFocusable(active.key)
-    if (next) {
+    if (next && !next.disabled && !next.hidden) {
       next.focus({ preventScroll: true })
       if (active.start !== null && typeof next.setSelectionRange === 'function') {
         try { next.setSelectionRange(active.start, active.end) } catch (_) {}
       }
-    }
+    } else if (!next) focusLost = true
   }
 
-  if (state.focusAfterRender) {
-    const next = findFocusable(state.focusAfterRender)
-    state.focusAfterRender = null
-    if (next) next.focus({ preventScroll: true })
+  const wantedFocus = state.focusAfterRender
+  state.focusAfterRender = null
+  let explicitFocus = false
+  if (wantedFocus) {
+    const next = findFocusable(wantedFocus)
+    if (next && !next.disabled && !next.hidden) {
+      next.focus({ preventScroll: true })
+      explicitFocus = true
+    } else focusLost = true
+  }
+  // A control that disappeared after its action (a cleared filter, consumed
+  // notification, etc.) must not drop keyboard focus onto <body>. In a normal
+  // page (not behind a dialog) fall back to the main content landmark.
+  if (!explicitFocus && focusLost && !state.dialog) {
+    const nowFocused = document.activeElement
+    if (!nowFocused || nowFocused === document.body) document.getElementById('main-content')?.focus({ preventScroll: true })
   }
 
   postRender(previousChatTop)
@@ -1157,6 +1195,7 @@ function handleAuthLost(error) {
   }
   state.wantTop = true
   resetDataState()
+  state.focusAfterRender = 'login-email'
   render()
 }
 
@@ -1184,6 +1223,9 @@ async function submitLogin() {
     if (location.hash !== '#/overview') history.replaceState(null, '', '#/overview')
     state.wantTop = true
     await handleRoute()
+    if (!document.activeElement || document.activeElement === document.body) {
+      document.getElementById('main-content')?.focus({ preventScroll: true })
+    }
   } catch (error) {
     state.login.busy = false
     state.login.error = error.relogin ? '登录已过期，请重新登录。' : errorCopy(error)
@@ -1209,6 +1251,7 @@ async function logout() {
   state.wantTop = true
   resetDataState()
   history.replaceState(null, '', '#/overview')
+  state.focusAfterRender = 'login-email'
   render()
 }
 
@@ -1225,7 +1268,11 @@ async function loadSummary({ silent = false } = {}) {
   try {
     const data = await api.summary()
     if (seq !== state.summarySeq) return
-    const changed = !isSameJson(data, state.summary.data)
+    const prev = state.summary.data
+    // serverTime changes on every poll. It must not re-render the whole view
+    // (and discard focus) when all visible counts stayed the same.
+    const comparable = (value) => value ? { ...value, serverTime: undefined } : value
+    const changed = !isSameJson(comparable(data), comparable(prev))
     state.summary.data = data
     state.summary.loading = false
     state.summary.error = null
@@ -1235,13 +1282,14 @@ async function loadSummary({ silent = false } = {}) {
     }
     updateChrome()
     if (state.route.name === 'overview' && (changed || !silent)) render()
+    else if (changed && (state.route.name === 'users' || state.route.name === 'support')) render()
   } catch (error) {
     if (seq !== state.summarySeq) return
     if (error?.relogin) { handleAuthLost(error); return }
     state.summary.loading = false
     if (state.summary.data) {
       if (silent) reportTransient(error)
-      else showToast(errorCopy(error), 'error')
+      else { showToast(errorCopy(error), 'error'); render() }
     } else {
       state.summary.error = error
       render()
@@ -1286,6 +1334,8 @@ async function loadUsers({ silent = false } = {}) {
     state.users.offset = Number(data.offset) || 0
     state.users.loading = false
     state.users.error = null
+    const lastUsersPage = Math.max(1, Math.ceil(state.users.total / state.users.limit))
+    if (state.users.page > lastUsersPage) { await usersRoute({ page: lastUsersPage }); return }
     if (changed || !silent) render()
   } catch (error) {
     if (seq !== state.users.seq) return
@@ -1308,6 +1358,7 @@ async function loadUserDetail({ silent = false } = {}) {
     state.user.data = data
     state.user.loading = false
     state.user.error = null
+    if (!silent) { state.user.auditLoading = true; state.user.auditError = null }
     if (changed || !silent) render()
     await loadUserAudit({ silent })
   } catch (error) {
@@ -1357,6 +1408,8 @@ async function loadSupport({ silent = false } = {}) {
     state.support.offset = Number(data.offset) || 0
     state.support.loading = false
     state.support.error = null
+    const lastSupportPage = Math.max(1, Math.ceil(state.support.total / state.support.limit))
+    if (state.support.page > lastSupportPage) { await supportRoute({ page: lastSupportPage }); return }
     if (changed || !silent) render()
   } catch (error) {
     if (seq !== state.support.seq) return
@@ -1560,6 +1613,8 @@ async function loadAudit({ silent = false } = {}) {
     state.audit.offset = Number(data.offset) || 0
     state.audit.loading = false
     state.audit.error = null
+    const lastAuditPage = Math.max(1, Math.ceil(state.audit.total / state.audit.limit))
+    if (state.audit.page > lastAuditPage) { await auditRoute({ page: lastAuditPage }); return }
     if (changed || !silent) render()
   } catch (error) {
     if (seq !== state.audit.seq) return
@@ -1576,18 +1631,27 @@ async function refreshSummaryAndUnread() {
   await Promise.allSettled(jobs)
 }
 
-async function markNotificationsRead({ ids = null, all = false }) {
+async function markNotificationsRead({ ids = null, all = false, kind = 'read' }) {
   if (state.notifications.busy) return false
   state.notifications.busy = true
+  state.notifications.busyId = all ? null : (ids?.[0] || null)
+  state.notifications.busyKind = all ? 'all' : kind
   state.notifications.error = null
   render()
   try {
     await api.markNotificationsRead(all ? { all: true } : { ids: ids || [] })
     state.notifications.busy = false
+    state.notifications.busyId = null
+    state.notifications.busyKind = ''
     await Promise.all([loadNotifications(), loadSummary({ silent: true })])
+    if (state.route.name === 'notifications' && (!document.activeElement || document.activeElement === document.body)) {
+      document.getElementById('main-content')?.focus({ preventScroll: true })
+    }
     return true
   } catch (error) {
     state.notifications.busy = false
+    state.notifications.busyId = null
+    state.notifications.busyKind = ''
     if (error?.relogin) { handleAuthLost(error); return false }
     state.notifications.error = error
     render()
@@ -1598,7 +1662,7 @@ async function markNotificationsRead({ ids = null, all = false }) {
 async function openNotification(id, userId) {
   if (state.notifications.busy) return
   const item = state.notifications.items.find((it) => it.id === id)
-  if (item && !item.readAt) await markNotificationsRead({ ids: [id] })
+  if (item && !item.readAt) await markNotificationsRead({ ids: [id], kind: 'open' })
   if (api.isSignedIn && item?.payload?.userId) {
     location.hash = '#/support/' + encodeURIComponent(item.payload.userId)
   } else if (api.isSignedIn && userId) {
@@ -1661,6 +1725,7 @@ async function submitDeletionDialog() {
     state.dialog = null
     state.returnFocus = null
     state.wantTop = false
+    state.focusAfterRender = 'restore-user'
     await refreshSummaryAndUnread()
     await loadUserAudit({ silent: true })
     render()
@@ -1673,14 +1738,17 @@ async function submitDeletionDialog() {
       d.error = errorCopy(error)
       if (error?.code === 'already_user_deleted' || error?.code === 'user_not_found') {
         state.dialog = null
+        state.focusAfterRender = 'main-content'
         showToast(errorCopy(error), 'error')
         render()
         await loadUserDetail({ silent: true })
         return
       }
+      state.focusAfterRender = 'dialog-confirm'
       render()
     } else {
       d.error = errorCopy(error)
+      state.focusAfterRender = 'dialog-confirm'
       render()
     }
   }
@@ -1697,6 +1765,7 @@ async function submitRestoreDialog() {
     if (state.users.items.length) state.users.items = state.users.items.map((u) => u.id === d.userId ? result.user : u)
     state.dialog = null
     state.returnFocus = null
+    state.focusAfterRender = 'delete-user'
     await refreshSummaryAndUnread()
     await loadUserAudit({ silent: true })
     render()
@@ -1704,6 +1773,7 @@ async function submitRestoreDialog() {
   } catch (error) {
     if (error?.relogin) { handleAuthLost(error); return }
     d.busy = false; d.error = errorCopy(error)
+    state.focusAfterRender = 'dialog-reason'
     render()
   }
 }
@@ -1713,6 +1783,12 @@ async function submitRestoreDialog() {
 
 function userAvatar(user, sizeClass = '') {
   return `<span class="avatar ${sizeClass}" aria-hidden="true">${esc(initialsFor(user))}</span>`
+}
+
+// Give long addresses natural wrap points so a narrow card breaks at the
+// domain instead of leaving one orphaned letter on a line.
+function breakableEmail(value) {
+  return esc(String(value || '')).replace(/([@._-])/g, '$1<wbr>')
 }
 
 function statusPill(status) {
@@ -1738,7 +1814,7 @@ function errorBlock(iconName, title, error, action = '', actionLabel = '再试�
     <span class="empty-icon error">${icon(iconName || 'alert', 26)}</span>
     <strong>${esc(title)}</strong>
     <p>${esc(errorCopy(error))}</p>
-    ${action ? `<button class="btn btn-secondary" type="button" data-action="${esc(action)}">${icon('refresh', 15)}${esc(actionLabel)}</button>` : ''}
+    ${action ? `<button class="btn btn-secondary" type="button" data-action="${esc(action)}" data-focus-key="retry-${esc(action)}">${icon('refresh', 15)}${esc(actionLabel)}</button>` : ''}
   </div>`
 }
 
@@ -1756,9 +1832,9 @@ function pagination({ total, limit, offset, action, label = '条' }) {
   return `<div class="pager" role="navigation" aria-label="分页">
     <span class="pager-count">第 ${from}–${to} ${esc(label)}，共 ${total} ${esc(label)}</span>
     <div class="pager-buttons">
-      <button class="pager-btn" type="button" data-action="${esc(action)}" data-page="${current - 1}" ${current <= 1 ? 'disabled' : ''} aria-label="上一页">${icon('chevronLeft', 16)}</button>
+      <button class="pager-btn" type="button" data-action="${esc(action)}" data-page="${current - 1}" data-focus-key="${esc(action)}-prev" ${current <= 1 ? 'disabled' : ''} aria-label="上一页">${icon('chevronLeft', 16)}</button>
       <span class="pager-page" aria-current="page">${current} / ${pages}</span>
-      <button class="pager-btn" type="button" data-action="${esc(action)}" data-page="${current + 1}" ${current >= pages ? 'disabled' : ''} aria-label="下一页">${icon('chevronRight', 16)}</button>
+      <button class="pager-btn" type="button" data-action="${esc(action)}" data-page="${current + 1}" data-focus-key="${esc(action)}-next" ${current >= pages ? 'disabled' : ''} aria-label="下一页">${icon('chevronRight', 16)}</button>
     </div>
   </div>`
 }
@@ -1830,7 +1906,7 @@ function navLink(item, mobile = false) {
     (item.name === 'users' && state.route.name === 'user') ||
     (item.name === 'support' && state.route.name === 'support-thread')
   const count = Number(state.summary.data?.support?.unreadMessages) || 0
-  return `<a class="${mobile ? 'bottom-link' : 'nav-link'} ${active ? 'is-active' : ''}" href="${item.href}" ${active ? 'aria-current="page"' : ''}>
+  return `<a class="${mobile ? 'bottom-link' : 'nav-link'} ${active ? 'is-active' : ''}" href="${item.href}" data-focus-key="${mobile ? 'nav-mobile' : 'nav-side'}-${item.name}" ${active ? 'aria-current="page"' : ''}>
     <span class="nav-icon">${icon(item.icon, mobile ? 21 : 19)}</span>
     <span class="nav-label">${esc(item.label)}</span>
     ${item.badge ? `<span class="nav-badge" data-unread-badge ${count > 0 ? '' : 'hidden'}>${count > 99 ? '99+' : count}</span>` : ''}
@@ -1840,7 +1916,7 @@ function navLink(item, mobile = false) {
 function shellHTML() {
   const admin = state.admin || api.session?.admin || { email: '', name: '', role: '' }
   const adminName = String(admin.name || '').trim() || '管理员'
-  return `<div class="app-shell">
+  return `<div class="app-shell ${state.route.name === 'support-thread' ? 'app-shell--thread' : ''}">
     <aside class="sidebar">
       <a class="side-brand" href="#/overview" aria-label="拾光 Lumi 管理台 · 概览">${brandMark(42)}<span><strong>拾光 Lumi</strong><small>管理台</small></span></a>
       <div class="side-label">工作台</div>
@@ -1848,7 +1924,7 @@ function shellHTML() {
       <div class="side-privacy">${icon('shield', 16)}<p>只看必要的信息。<br>日记、AI 对话、照片与同步内容不会出现在这里。</p></div>
       <div class="side-account">
         <span class="avatar avatar-admin" aria-hidden="true">${esc(initialsFor(admin))}</span>
-        <span class="side-account-copy"><strong>${esc(adminName)}</strong><small>${esc(admin.email || '')}</small></span>
+        <span class="side-account-copy"><strong title="${esc(adminName)}">${esc(adminName)}</strong><small title="${esc(admin.email || '')}">${breakableEmail(admin.email || '')}</small></span>
         <button class="icon-btn" type="button" data-action="logout" aria-label="退出登录" title="退出登录">${icon('logout', 18)}</button>
       </div>
     </aside>
@@ -1856,7 +1932,7 @@ function shellHTML() {
       <a class="mobile-brand" href="#/overview" aria-label="拾光 Lumi 管理台 · 概览">${brandMark(30)}<span><strong>拾光 Lumi</strong><small>管理台</small></span></a>
       <div class="mobile-top-right">${envBadge()}<button class="icon-btn" type="button" data-action="logout" aria-label="退出登录" title="退出登录">${icon('logout', 18)}</button></div>
     </header>
-    <div class="workspace" id="main-content" tabindex="-1">
+    <div class="workspace" id="main-content" tabindex="-1" data-focus-key="main-content">
       ${viewHTML()}
     </div>
     <nav class="bottom-nav" aria-label="主导航">${NAV.map((item) => navLink(item, true)).join('')}</nav>
@@ -1908,7 +1984,7 @@ function overviewHTML() {
   const dateText = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(date)
   const head = `<header class="page-head overview-head">
     <div class="page-head-copy"><p class="eyebrow">${esc(dateText)}</p><h1 tabindex="-1">${esc(greetingFor(date))}，${esc(state.admin?.name || '管理员')}</h1><p class="lede">账号、客服与通知，一眼看清。今天也把该照看的事照看好。</p></div>
-    <button class="icon-btn refresh-btn ${state.summary.loading ? 'is-spinning' : ''}" type="button" data-action="refresh-overview" aria-label="刷新概览" title="刷新概览" ${state.summary.loading ? 'disabled' : ''}>${icon('refresh', 18)}</button>
+    <button class="icon-btn refresh-btn ${state.summary.loading ? 'is-spinning' : ''}" type="button" data-action="refresh-overview" data-focus-key="refresh-overview" aria-label="刷新概览" title="刷新概览" ${state.summary.loading ? 'disabled' : ''}>${icon('refresh', 18)}</button>
   </header>`
   if (!s) {
     if (state.summary.error) return `<div class="view">${head}${errorBlock('cloud', '概览没有加载出来', state.summary.error, 'retry-overview')}</div>`
@@ -1940,7 +2016,7 @@ function overviewHTML() {
         : `<p class="quiet-line">还没有操作记录。</p>`
   return `<div class="view">
     ${head}
-    <section class="stats-grid" aria-label="账号与客服概览">${stats.map(card).join('')}</section>
+    <section class="stats-grid" aria-label="账号与客服概览" aria-busy="${state.summary.loading}">${stats.map(card).join('')}</section>
     ${state.summary.error ? `<div class="banner banner-error" role="alert">${icon('alert', 16)}<span>${esc(errorCopy(state.summary.error))}</span><button class="text-link" type="button" data-action="retry-overview">刷新</button></div>` : ''}
     <div class="overview-columns">
       <section class="panel">
@@ -1967,7 +2043,7 @@ function overviewHTML() {
         <div class="panel-head"><div><p class="eyebrow">最近</p><h2>操作记录</h2></div><a href="#/audit" class="text-link panel-link">全部记录 ${icon('arrowRight', 14)}</a></div>
         ${recentBlock}
       </section>
-      <section class="privacy-panel">
+      <section class="panel privacy-panel">
         <div class="privacy-icon">${icon('shield', 24)}</div>
         <p class="eyebrow">信息边界</p>
         <h2>这里看不到的，比看得到的更重要。</h2>
@@ -2006,10 +2082,10 @@ function userCard(user) {
       ${userAvatar(user, 'avatar-md')}
       <div class="user-card-copy">
         <div class="user-title-row">
-          <a class="user-email" href="#/users/${encodeURIComponent(user.id)}">${esc(user.email)}</a>
+          <a class="user-email" href="#/users/${encodeURIComponent(user.id)}">${breakableEmail(user.email)}</a>
           ${statusPill(user.status)}
         </div>
-        <div class="user-name-row"><span class="user-name">${esc(displayName(user))}</span><span class="dot-sep">·</span><span class="user-status-hint">${esc(statusPart)}</span></div>
+        <div class="user-name-row"><span class="user-name" title="${esc(displayName(user))}">${esc(displayName(user))}</span><span class="dot-sep">·</span><span class="user-status-hint" title="${esc(statusPart)}">${esc(statusPart)}</span></div>
         <div class="user-meta-row">${userMetaLine(user)}</div>
       </div>
       <div class="user-card-side">
@@ -2039,7 +2115,7 @@ function usersToolbar() {
   const us = state.users
   const chips = STATUS_FILTERS.map((f) => {
     const count = countForStatus(f.value)
-    return `<button class="filter-chip ${us.status === f.value ? 'is-active' : ''}" type="button" data-action="users-status" data-status="${f.value}" aria-pressed="${us.status === f.value}">${esc(f.label)}${count != null ? `<span>${count}</span>` : ''}</button>`
+    return `<button class="filter-chip ${us.status === f.value ? 'is-active' : ''}" type="button" data-action="users-status" data-status="${f.value}" data-focus-key="users-status-${f.value}" aria-pressed="${us.status === f.value}">${esc(f.label)}${count != null ? `<span>${count}</span>` : ''}</button>`
   }).join('')
   return `<div class="list-toolbar">
     <label class="search-box" for="users-search">${icon('search', 17)}<input id="users-search" data-field="users-query" data-focus-key="users-search" type="search" placeholder="搜索邮箱或昵称…" autocomplete="off" spellcheck="false" value="${esc(us.draft)}" aria-label="搜索用户邮箱或昵称"></label>
@@ -2057,10 +2133,10 @@ function usersHTML() {
   else if (us.loading && !us.items.length) content = `<div class="panel-list" aria-busy="true">${skeletonCards(4)}<span class="sr-only" role="status">正在加载用户…</span></div>`
   else if (!us.items.length) {
     const hasFilter = us.query || us.status !== 'all'
-    content = emptyBlock('users', hasFilter ? '没有找到符合条件的用户' : '还没有用户', hasFilter ? '换一个关键词，或清空状态筛选再看看。' : '当有人注册拾光云后，这里就会出现账号。', hasFilter ? `<button class="btn btn-secondary" type="button" data-action="users-clear">清空筛选</button>` : '')
+    content = emptyBlock('users', hasFilter ? '没有找到符合条件的用户' : '还没有用户', hasFilter ? '换一个关键词，或清空状态筛选再看看。' : '当有人注册拾光云后，这里就会出现账号。', hasFilter ? `<button class="btn btn-secondary" type="button" data-action="users-clear" data-focus-key="users-clear">清空筛选</button>` : '')
   } else {
     const hasFilter = us.query || us.status !== 'all'
-    content = `<div class="result-count"><span><strong>${us.total}</strong> 位用户${us.query ? `匹配“${esc(us.query)}”` : ''}</span>${hasFilter ? '<button class="text-link result-clear" type="button" data-action="users-clear">清空筛选</button>' : ''}</div>
+    content = `<div class="result-count"><span><strong>${us.total}</strong> 位用户${us.query ? `匹配“${esc(us.query)}”` : ''}</span>${hasFilter ? '<button class="text-link result-clear" type="button" data-action="users-clear" data-focus-key="users-clear">清空筛选</button>' : ''}</div>
       <div class="user-list" role="list" aria-busy="${us.loading}">${us.items.map(userCard).join('')}</div>
       ${pagination({ total: us.total, limit: us.limit, offset: us.offset, action: 'users-page', label: '位' })}`
   }
@@ -2174,7 +2250,7 @@ function userDetailHTML() {
         <div class="profile-copy">
           <p class="eyebrow">账号详情 <span class="profile-id" title="${esc(user.id)}">ID ${esc(shortId(user.id, 12))}</span></p>
           <div class="profile-title-row"><h1>${esc(displayName(user))}</h1>${statusPill(user.status)}</div>
-          <p class="profile-email">${icon('mail', 15)}<span>${esc(user.email)}</span></p>
+          <p class="profile-email">${icon('mail', 15)}<span>${breakableEmail(user.email)}</span></p>
         </div>
         <div class="profile-actions">${actionHTML}</div>
       </div>
@@ -2212,8 +2288,8 @@ function threadCard(item) {
     <a class="thread-main" href="#/support/${encodeURIComponent(item.userId)}" aria-label="打开 ${esc(item.email)} 的客服会话">
       ${userAvatar({ name: item.name, email: item.email }, 'avatar-md')}
       <div class="thread-copy">
-        <div class="thread-title-row"><strong>${esc(item.email)}</strong>${item.name ? `<span>${esc(item.name)}</span>` : ''}${item.accountStatus === 'user_deleted' ? `<span class="status-pill tone-deleted">用户端已注销</span>` : ''}</div>
-        <p class="thread-preview">${isMine ? '<span class="preview-prefix">你：</span>' : '<span class="preview-prefix">用户：</span>'}${esc(last.text || '还没有消息')}</p>
+        <div class="thread-title-row"><strong>${breakableEmail(item.email)}</strong>${item.name ? `<span>${esc(item.name)}</span>` : ''}${item.accountStatus === 'user_deleted' ? `<span class="status-pill tone-deleted">用户端已注销</span>` : ''}</div>
+        <p class="thread-preview" title="${esc(last.text || '还没有消息')}">${isMine ? '<span class="preview-prefix">你：</span>' : '<span class="preview-prefix">用户：</span>'}${esc(last.text || '还没有消息')}</p>
       </div>
       <div class="thread-side">
         <span class="thread-time" title="${esc(item.lastMessageAt || '')}">${esc(formatRelative(item.lastMessageAt, now()))}</span>
@@ -2229,8 +2305,8 @@ function supportToolbar() {
     <label class="search-box" for="support-search">${icon('search', 17)}<input id="support-search" data-field="support-query" data-focus-key="support-search" type="search" placeholder="搜索邮箱或昵称…" autocomplete="off" spellcheck="false" value="${esc(sp.draft)}" aria-label="搜索客服线程的邮箱或昵称"></label>
     <div class="toolbar-right">
       <div class="segmented" role="tablist" aria-label="客服线程筛选">
-        <button role="tab" type="button" class="${sp.filter === 'all' ? 'is-active' : ''}" data-action="support-filter" data-filter="all" aria-selected="${sp.filter === 'all'}">全部</button>
-        <button role="tab" type="button" class="${sp.filter === 'unread' ? 'is-active' : ''}" data-action="support-filter" data-filter="unread" aria-selected="${sp.filter === 'unread'}">未读${Number(state.summary.data?.support?.unreadThreads) > 0 ? ` <span class="seg-count">${Number(state.summary.data.support.unreadThreads)}</span>` : ''}</button>
+        <button role="tab" type="button" class="${sp.filter === 'all' ? 'is-active' : ''}" data-action="support-filter" data-filter="all" data-focus-key="support-filter-all" aria-selected="${sp.filter === 'all'}">全部</button>
+        <button role="tab" type="button" class="${sp.filter === 'unread' ? 'is-active' : ''}" data-action="support-filter" data-filter="unread" data-focus-key="support-filter-unread" aria-selected="${sp.filter === 'unread'}">未读${Number(state.summary.data?.support?.unreadThreads) > 0 ? ` <span class="seg-count">${Number(state.summary.data.support.unreadThreads)}</span>` : ''}</button>
       </div>
     </div>
   </div>`
@@ -2242,10 +2318,14 @@ function supportHTML() {
   if (sp.error) content = errorBlock('support', '客服线程没有加载出来', sp.error, 'retry-support')
   else if (sp.loading && !sp.items.length) content = `<div class="panel-list" aria-busy="true">${skeletonCards(3)}<span class="sr-only" role="status">正在加载客服线程…</span></div>`
   else if (!sp.items.length) {
-    content = emptyBlock('support', sp.filter === 'unread' ? '没有未读的客服消息' : (sp.query ? '没有找到对应的客服线程' : '还没有客服消息'), sp.filter === 'unread' ? '所有用户的留言都已经看过了。' : (sp.query ? '换个关键词试试，搜索只查邮箱和昵称。' : '当用户在 App 里发来客服消息时，会出现在这里。'), sp.query ? `<button class="btn btn-secondary" type="button" data-action="support-clear">清空搜索</button>` : '')
+    const hasQuery = !!sp.query
+    const title = hasQuery ? '没有找到对应的客服线程' : (sp.filter === 'unread' ? '没有未读的客服消息' : '还没有客服消息')
+    const text = hasQuery ? '换个关键词试试，搜索只查邮箱和昵称。' : (sp.filter === 'unread' ? '所有用户的留言都已经看过了。' : '当用户在 App 里发来客服消息时，会出现在这里。')
+    const action = hasQuery ? '<button class="btn btn-secondary" type="button" data-action="support-clear-query" data-focus-key="support-clear-query">清空搜索</button>' : ''
+    content = emptyBlock('support', title, text, action)
   } else {
     const hasFilter = sp.query || sp.filter === 'unread'
-    content = `<div class="result-count"><span><strong>${sp.total}</strong> 个会话${sp.query ? `匹配“${esc(sp.query)}”` : ''}</span>${hasFilter ? '<button class="text-link result-clear" type="button" data-action="support-clear">清空筛选</button>' : ''}</div>
+    content = `<div class="result-count"><span><strong>${sp.total}</strong> 个会话${sp.query ? `匹配“${esc(sp.query)}”` : ''}</span>${hasFilter ? '<button class="text-link result-clear" type="button" data-action="support-clear" data-focus-key="support-clear">清空筛选</button>' : ''}</div>
       <div class="thread-list" role="list" aria-busy="${sp.loading}">${sp.items.map(threadCard).join('')}</div>
       ${pagination({ total: sp.total, limit: sp.limit, offset: sp.offset, action: 'support-page', label: '个' })}`
   }
@@ -2300,7 +2380,7 @@ function threadHTML() {
   const noMessages = messages.length === 0
   const head = `<section class="thread-head">
       ${userAvatar({ name: user.name, email: user.email }, 'avatar-md')}
-      <div class="thread-head-copy"><p class="eyebrow">客服会话</p><strong class="thread-email">${esc(user.email)}</strong><span class="thread-sub">${user.name ? esc(user.name) + ' · ' : ''}${esc(statusInfo(user.accountStatus || (user.status || 'active')).label)}</span></div>
+      <div class="thread-head-copy"><p class="eyebrow">客服会话</p><strong class="thread-email">${breakableEmail(user.email)}</strong><span class="thread-sub">${user.name ? esc(user.name) + ' · ' : ''}${esc(statusInfo(user.accountStatus || (user.status || 'active')).label)}</span></div>
       <div class="thread-head-actions">${statusPill(user.accountStatus || user.status || 'active')}<a class="btn btn-secondary btn-small" href="#/users/${encodeURIComponent(t.userId)}">${icon('users', 14)}账号资料</a></div>
     </section>`
   const older = data.hasMore ? `<div class="chat-older"><button class="btn btn-secondary btn-small" type="button" data-action="thread-load-older" ${t.loadingOlder ? 'disabled' : ''}>${t.loadingOlder ? '<span class="spinner" aria-hidden="true"></span>正在加载…' : '加载更早的消息'}</button>${t.olderError ? `<span class="inline-error">${esc(errorCopy(t.olderError))}</span>` : ''}</div>` : ''
@@ -2330,8 +2410,15 @@ function threadHTML() {
 // ─────────────────────────────────────────────────────────────────────────────
 // Notifications
 
-function notificationHTML(n) {
+function notificationHTML(n, ns) {
   const unread = !n.readAt
+  const busy = !!ns.busy
+  const openBusy = busy && ns.busyId === n.id && ns.busyKind === 'open'
+  const readBusy = busy && ns.busyId === n.id && ns.busyKind === 'read'
+  const openLabel = openBusy
+    ? '<span class="spinner" aria-hidden="true"></span>正在打开…'
+    : `${unread ? '标为已读并打开会话' : '打开会话'}${icon('arrowRight', 14)}`
+  const readLabel = readBusy ? '<span class="spinner" aria-hidden="true"></span>标记中…' : '标为已读'
   return `<article class="notice-card ${unread ? 'is-unread' : ''}">
     <span class="notice-icon ${unread ? 'is-unread' : ''}">${icon('support', 18)}</span>
     <div class="notice-copy">
@@ -2340,8 +2427,8 @@ function notificationHTML(n) {
       <time datetime="${esc(n.createdAt)}" title="${esc(formatDateTime(n.createdAt))}">${esc(formatRelative(n.createdAt, now()))} · ${esc(formatDateTime(n.createdAt))}</time>
     </div>
     <div class="notice-actions">
-      ${n.payload?.userId ? `<button class="btn btn-secondary btn-small" type="button" data-action="notification-open" data-id="${esc(n.id)}" data-user-id="${esc(n.payload.userId)}">${unread ? '标为已读并打开会话' : '打开会话'}${icon('arrowRight', 14)}</button>` : ''}
-      ${unread ? `<button class="btn btn-ghost btn-small" type="button" data-action="notification-read" data-id="${esc(n.id)}">标为已读</button>` : '<span class="read-label">已读</span>'}
+      ${n.payload?.userId ? `<button class="btn btn-secondary btn-small" type="button" data-action="notification-open" data-id="${esc(n.id)}" data-user-id="${esc(n.payload.userId)}" ${busy ? 'disabled' : ''}>${openLabel}</button>` : ''}
+      ${unread ? `<button class="btn btn-ghost btn-small" type="button" data-action="notification-read" data-id="${esc(n.id)}" ${busy ? 'disabled' : ''}>${readLabel}</button>` : '<span class="read-label">已读</span>'}
     </div>
   </article>`
 }
@@ -2349,16 +2436,16 @@ function notificationHTML(n) {
 function notificationsHTML() {
   const ns = state.notifications
   const tabs = `<div class="segmented" role="tablist" aria-label="通知筛选">
-    <button role="tab" type="button" class="${ns.filter === 'all' ? 'is-active' : ''}" data-action="notification-filter" data-filter="all" aria-selected="${ns.filter === 'all'}">全部</button>
-    <button role="tab" type="button" class="${ns.filter === 'unread' ? 'is-active' : ''}" data-action="notification-filter" data-filter="unread" aria-selected="${ns.filter === 'unread'}">未读${ns.unreadCount > 0 ? ` <span class="seg-count">${ns.unreadCount}</span>` : ''}</button>
+    <button role="tab" type="button" class="${ns.filter === 'all' ? 'is-active' : ''}" data-action="notification-filter" data-filter="all" data-focus-key="notification-filter-all" aria-selected="${ns.filter === 'all'}">全部</button>
+    <button role="tab" type="button" class="${ns.filter === 'unread' ? 'is-active' : ''}" data-action="notification-filter" data-filter="unread" data-focus-key="notification-filter-unread" aria-selected="${ns.filter === 'unread'}">未读${ns.unreadCount > 0 ? ` <span class="seg-count">${ns.unreadCount}</span>` : ''}</button>
   </div>`
-  const actions = `${tabs}<button class="btn btn-secondary btn-small" type="button" data-action="notifications-read-all" ${ns.unreadCount <= 0 || ns.busy ? 'disabled' : ''}>${icon('check', 14)}全部标为已读</button>`
+  const actions = `${tabs}<button class="btn btn-secondary btn-small" type="button" data-action="notifications-read-all" ${ns.unreadCount <= 0 || ns.busy ? 'disabled' : ''}>${ns.busy && ns.busyKind === 'all' ? '<span class="spinner" aria-hidden="true"></span>正在标记…' : `${icon('check', 14)}全部标为已读`}</button>`
   let content
   if (ns.error && !ns.items.length) content = errorBlock('bell', '通知没有加载出来', ns.error, 'retry-notifications')
   else if (ns.loading && !ns.items.length) content = `<div class="panel-list" aria-busy="true">${skeletonCards(3)}<span class="sr-only" role="status">正在加载通知…</span></div>`
   else if (!ns.items.length) content = emptyBlock('bell', ns.filter === 'unread' ? '没有未读通知' : '还没有通知', ns.filter === 'unread' ? '有人给你发新的客服消息时会出现在这里。' : '用户给客服发来新消息时，管理端会在这里收到通知。')
   else if (ns.items.every((it) => it.readAt) && ns.filter === 'unread') content = emptyBlock('bell', '没有未读通知', '所有未读消息都已经看过。')
-  else content = `<div class="result-count"><span><strong>${ns.unreadCount}</strong> 条未读 · 最近通知</span></div><div class="notice-list">${ns.items.map(notificationHTML).join('')}</div>`
+  else content = `<div class="result-count"><span><strong>${ns.unreadCount}</strong> 条未读 · 最近通知</span></div><div class="notice-list" aria-busy="${ns.busy}">${ns.items.map((n) => notificationHTML(n, ns)).join('')}</div>`
   return `<div class="view">
     ${pageHeader({ kicker: '通知', title: '通知', description: '用户给客服的新消息会出现在这里。读掉通知，也会把对应客服消息一起标为已读。' })}
     <div class="list-toolbar notifications-toolbar"><div class="toolbar-right">${actions}</div></div>
@@ -2372,12 +2459,12 @@ function notificationsHTML() {
 
 function auditHTML() {
   const au = state.audit
-  const chips = AUDIT_ACTIONS.map((a) => `<button type="button" class="filter-chip ${au.action === a.value ? 'is-active' : ''}" data-action="audit-action" data-action-value="${a.value}" aria-pressed="${au.action === a.value}">${esc(a.label)}</button>`).join('')
-  const targetChip = au.targetUserId ? `<span class="active-filter">${icon('users', 13)}只此账号<span class="mono-chip">${esc(shortId(au.targetUserId, 10))}</span><button type="button" data-action="audit-clear-target" aria-label="清除账号筛选" title="清除账号筛选">${icon('close', 13)}</button></span>` : ''
+  const chips = AUDIT_ACTIONS.map((a) => `<button type="button" class="filter-chip ${au.action === a.value ? 'is-active' : ''}" data-action="audit-action" data-action-value="${a.value}" data-focus-key="audit-action-${a.value || 'all'}" aria-pressed="${au.action === a.value}">${esc(a.label)}</button>`).join('')
+  const targetChip = au.targetUserId ? `<span class="active-filter">${icon('users', 13)}只此账号<span class="mono-chip">${esc(shortId(au.targetUserId, 10))}</span><button type="button" data-action="audit-clear-target" data-focus-key="audit-clear-target" aria-label="清除账号筛选" title="清除账号筛选">${icon('close', 13)}</button></span>` : ''
   let content
   if (au.error && !au.items.length) content = errorBlock('audit', '操作记录没有加载出来', au.error, 'retry-audit')
   else if (au.loading && !au.items.length) content = `<div class="panel-list" aria-busy="true">${skeletonCards(4)}<span class="sr-only" role="status">正在加载操作记录…</span></div>`
-  else if (!au.items.length) content = emptyBlock('audit', au.action || au.targetUserId ? '没有符合条件的记录' : '还没有操作记录', au.action || au.targetUserId ? '换一个动作筛选，或清除账号筛选再看看。' : '申请注销、恢复账号、客服回复和读取都会记录在这里。', au.action || au.targetUserId ? `<button class="btn btn-secondary" type="button" data-action="audit-clear">清空筛选</button>` : '')
+  else if (!au.items.length) content = emptyBlock('audit', au.action || au.targetUserId ? '没有符合条件的记录' : '还没有操作记录', au.action || au.targetUserId ? '换一个动作筛选，或清除账号筛选再看看。' : '申请注销、恢复账号、客服回复和读取都会记录在这里。', au.action || au.targetUserId ? `<button class="btn btn-secondary" type="button" data-action="audit-clear" data-focus-key="audit-clear">清空筛选</button>` : '')
   else content = `<div class="result-count"><span><strong>${au.total}</strong> 条记录</span></div><div class="panel audit-panel"><div class="audit-list">${au.items.map((it) => auditSummaryHTML(it)).join('')}</div></div>${pagination({ total: au.total, limit: au.limit, offset: au.offset, action: 'audit-page', label: '条' })}`
   return `<div class="view">
     ${pageHeader({ kicker: '审计', title: '操作记录', description: '只记录管理动作的元数据，不记录同步内容或客服正文。按时间从新到旧排列。' })}
@@ -2425,7 +2512,7 @@ function dialogHTML() {
       <div class="dialog-top"><span class="dialog-icon ok">${icon('rotate', 22)}</span><button class="icon-btn dialog-close" type="button" data-action="close-dialog" aria-label="关闭" title="关闭" ${busy ? 'disabled' : ''}>${icon('close', 18)}</button></div>
       <h2 id="dialog-title">恢复这个账号？</h2>
       <p id="dialog-desc" class="dialog-lede">账号会立即恢复正常，用户可以重新用原邮箱和密码登录。旧登录不会复活。</p>
-      <p class="dialog-email">${icon('mail', 15)}<span>${esc(d.email)}</span></p>
+      <p class="dialog-email">${icon('mail', 15)}<span>${breakableEmail(d.email)}</span></p>
       <form class="dialog-form" data-form="restore" novalidate>
         <label class="field" for="dialog-reason"><span>原因（可选）</span><textarea id="dialog-reason" data-field="dialog-reason" data-focus-key="dialog-reason" rows="2" maxlength="200" placeholder="例如：用户联系客服恢复" ${busy ? 'disabled' : ''}>${esc(d.reason)}</textarea></label>
         ${d.error ? `<div class="banner banner-error" data-dialog-error role="alert">${icon('alert', 16)}<span>${esc(d.error)}</span></div>` : ''}
@@ -2460,11 +2547,17 @@ function flushSupportSearch() {
   supportRoute({ query, page: 1 })
 }
 
+function clearLoginError() {
+  if (!state.login.error) return
+  state.login.error = ''
+  document.querySelector('.auth-card .banner-error')?.remove()
+}
+
 function handleFieldInput(target) {
   const field = target.dataset.field
   if (!field) return
-  if (field === 'login-email') { state.login.email = target.value; if (state.login.error) state.login.error = ''; return }
-  if (field === 'login-password') { state.login.password = target.value; if (state.login.error) state.login.error = ''; return }
+  if (field === 'login-email') { state.login.email = target.value; clearLoginError(); return }
+  if (field === 'login-password') { state.login.password = target.value; clearLoginError(); return }
   if (field === 'users-query') {
     state.users.draft = target.value
     clearTimeout(state.users.debounce)
@@ -2529,10 +2622,19 @@ async function onClick(event) {
   }
   if (action === 'logout') { event.preventDefault(); await logout(); return }
   if (action === 'close-dialog') { closeDialog(); return }
-  if (action === 'refresh-overview') { if (!state.summary.loading) { await Promise.allSettled([loadSummary(), loadOverviewAudit({ silent: true })]) } return }
+  if (action === 'refresh-overview') {
+    if (!state.summary.loading) {
+      // Show the spinning/disabled state immediately; loadSummary() alone only
+      // flips the flag in memory and would render after the response arrives.
+      state.summary.loading = true
+      render()
+      await Promise.allSettled([loadSummary(), loadOverviewAudit({ silent: true })])
+    }
+    return
+  }
   if (action === 'retry-overview') { state.overviewSeq++; state.summarySeq++; state.summary.error = null; state.overviewAudit.error = null; state.summary.loading = true; state.overviewAudit.loading = true; render(); await Promise.allSettled([loadSummary(), loadOverviewAudit()]); return }
   if (action === 'retry-user') { state.user.seq++; state.user.error = null; state.user.loading = true; state.user.data = null; render(); await loadUserDetail(); return }
-  if (action === 'retry-user-audit') { await loadUserAudit(); return }
+  if (action === 'retry-user-audit') { const pending = loadUserAudit(); render(); await pending; return }
   if (action === 'retry-users') { state.users.seq++; state.users.error = null; state.users.loading = true; render(); await loadUsers(); return }
   if (action === 'retry-support') { state.support.seq++; state.support.error = null; state.support.loading = true; render(); await loadSupport(); return }
   if (action === 'retry-thread') { state.thread.seq++; state.thread.error = null; state.thread.loading = true; state.thread.data = null; render(); await loadThread(); return }
@@ -2545,10 +2647,11 @@ async function onClick(event) {
   if (action === 'support-filter') { supportRoute({ query: state.support.draft.trim(), filter: actionEl.dataset.filter === 'unread' ? 'unread' : 'all', page: 1 }); return }
   if (action === 'support-page') { supportRoute({ query: state.support.draft.trim(), page: validPage(actionEl.dataset.page) }); return }
   if (action === 'support-clear') { state.support.draft = ''; supportRoute({ query: '', filter: 'all', page: 1 }); return }
+  if (action === 'support-clear-query') { state.support.draft = ''; supportRoute({ query: '', page: 1 }); return }
   if (action === 'notifications-read-all') { await markNotificationsRead({ all: true }); return }
   if (action === 'notification-read') { await markNotificationsRead({ ids: [actionEl.dataset.id] }); return }
   if (action === 'notification-open') { await openNotification(actionEl.dataset.id, actionEl.dataset.userId); return }
-  if (action === 'notification-filter') { state.notifications.filter = actionEl.dataset.filter === 'unread' ? 'unread' : 'all'; state.wantTop = false; await loadNotifications(); return }
+  if (action === 'notification-filter') { await notificationsRoute({ filter: actionEl.dataset.filter === 'unread' ? 'unread' : 'all' }); return }
   if (action === 'audit-action') { auditRoute({ action: actionEl.dataset.actionValue || '', page: 1 }); return }
   if (action === 'audit-page') { auditRoute({ page: validPage(actionEl.dataset.page) }); return }
   if (action === 'audit-clear-target') { auditRoute({ targetUserId: '', page: 1 }); return }
@@ -2592,7 +2695,7 @@ function onKeyDown(event) {
       const panel = modalRoot.querySelector('[data-dialog-panel]')
       if (!panel) return
       const focusable = [...panel.querySelectorAll('button, input, textarea, select, a[href]')].filter((el) => !el.disabled && el.offsetParent !== null)
-      if (!focusable.length) return
+      if (!focusable.length) { event.preventDefault(); return }
       const first = focusable[0], last = focusable[focusable.length - 1]
       if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) { event.preventDefault(); last.focus() }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
