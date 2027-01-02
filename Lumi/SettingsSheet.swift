@@ -1586,9 +1586,9 @@ struct FullScreenPhotoViewer: View {
     }
 }
 
-/// Native photo-viewer zooming: UIScrollView supplies anchored pinch zoom,
-/// inertial panning, rubber-banding and a zoom bounce. Double-tap zooms toward
-/// the tapped point, matching the system Photos viewer; tap again to fit.
+/// Native photo-viewer zooming: the explicit controls and double-tap zoom
+/// toward the tapped point; pinch is disabled app-wide. UIScrollView supplies
+/// inertial panning for a zoomed photo.
 private final class ZoomingImageScrollView: UIScrollView {
     /// Called after SwiftUI has assigned the real full-screen bounds. The
     /// initial `updateUIView` can arrive while the bounds are still zero, which
@@ -1613,7 +1613,10 @@ struct ZoomablePhotoScrollView: UIViewRepresentable {
         scrollView.delegate = context.coordinator
         scrollView.minimumZoomScale = 1
         scrollView.maximumZoomScale = 6
-        scrollView.bouncesZoom = true
+        // Page/photo two-finger zoom is forbidden on every Lumi screen. Keep
+        // the explicit double-tap and VoiceOver zoom actions above.
+        scrollView.pinchGestureRecognizer?.isEnabled = false
+        scrollView.bouncesZoom = false
         scrollView.bounces = true
         scrollView.showsHorizontalScrollIndicator = false
         scrollView.showsVerticalScrollIndicator = false
