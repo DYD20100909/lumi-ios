@@ -40,14 +40,15 @@ struct AdminWebView: UIViewRepresentable {
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.keyboardDismissMode = .interactive
         webView.scrollView.alwaysBounceVertical = true
-        // An admin form is a fixed-layout data tool, not an article. Do not
-        // let a pinch or a focused native control leave the 390px layout
-        // permanently magnified and clipped. The page itself also keeps all
-        // mobile input/select fonts at 16px so iOS never auto-zooms on focus.
+        // The console is a responsive 320px+ layout and must remain readable
+        // for low-vision admins. Keep a one-finger, 1x default, but allow a
+        // deliberate pinch up to 3x (and reset it on a fresh document load).
+        // Mobile input/select fonts stay at 16px, so focusing never triggers
+        // iOS's automatic focus zoom.
         webView.scrollView.minimumZoomScale = 1
-        webView.scrollView.maximumZoomScale = 1
-        webView.scrollView.bouncesZoom = false
-        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
+        webView.scrollView.maximumZoomScale = 3
+        webView.scrollView.bouncesZoom = true
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = true
         webView.pageZoom = 1
         webView.allowsLinkPreview = false
         webView.allowsBackForwardNavigationGestures = false
@@ -139,7 +140,9 @@ struct AdminWebView: UIViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            // Reset any inherited WKWebView zoom state after a reload.
+            // A retry/reload should start at the fitted 1x layout again, while
+            // a deliberate pinch during normal use stays available.
+            webView.scrollView.setZoomScale(webView.scrollView.minimumZoomScale, animated: false)
             webView.pageZoom = 1
             parent.loadState = .ready
         }

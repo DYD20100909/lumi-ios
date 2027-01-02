@@ -54,8 +54,8 @@ jobs:
           test -f "$APP/AppIcon60x60@2x.png"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "com.lumi.moments.admin"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")" = "拾光管理台"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.1.3"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "5"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.1.4"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "6"
           if [ -e "$APP/Web/app.js" ] || [ -e "$APP/Web/api.js" ]; then
             echo "The app must ship the classic bundle, not the file://-incompatible modules" >&2
             exit 1
@@ -63,14 +63,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/admin-ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/admin-ipa/Payload/"
           cd "$RUNNER_TEMP/admin-ipa"
-          zip -qry "$RUNNER_TEMP/Lumi-Admin-1.0.0-unsigned.ipa" Payload
-          ls -lh "$RUNNER_TEMP/Lumi-Admin-1.0.0-unsigned.ipa"
+          zip -qry "$RUNNER_TEMP/Lumi-Admin-iOS-1.1.4-unsigned.ipa" Payload
+          ls -lh "$RUNNER_TEMP/Lumi-Admin-iOS-1.1.4-unsigned.ipa"
 
       - name: Upload unsigned Lumi Admin IPA
         uses: actions/upload-artifact@v4
         with:
           name: Lumi-Admin-unsigned-ipa
-          path: ${{ runner.temp }}/Lumi-Admin-1.0.0-unsigned.ipa
+          path: ${{ runner.temp }}/Lumi-Admin-iOS-1.1.4-unsigned.ipa
           if-no-files-found: error
 
       - name: Upload Xcode build log

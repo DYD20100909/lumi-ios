@@ -944,19 +944,18 @@ async function handleRoute() {
 async function loadForRoute(route) {
   if (route.name === 'overview') {
     await Promise.allSettled([loadSummary(), loadOverviewAudit()])
-  } else if (route.name === 'users') {
-    await loadUsers()
-  } else if (route.name === 'user') {
-    await loadUserDetail()
-  } else if (route.name === 'support') {
-    await loadSupport()
-  } else if (route.name === 'support-thread') {
-    await loadThread()
-  } else if (route.name === 'notifications') {
-    await loadNotifications()
-  } else if (route.name === 'audit') {
-    await loadAudit()
+    return
   }
+  // A reload/deep link to any other route still needs summary: the nav badge
+  // and the user/support counters are rendered from it, not from the list API.
+  const jobs = [loadSummary({ silent: !!state.summary.data })]
+  if (route.name === 'users') jobs.push(loadUsers())
+  else if (route.name === 'user') jobs.push(loadUserDetail())
+  else if (route.name === 'support') jobs.push(loadSupport())
+  else if (route.name === 'support-thread') jobs.push(loadThread())
+  else if (route.name === 'notifications') jobs.push(loadNotifications())
+  else if (route.name === 'audit') jobs.push(loadAudit())
+  await Promise.allSettled(jobs)
 }
 
 function onHashChange() {
@@ -1225,7 +1224,11 @@ async function loadSummary({ silent = false } = {}) {
   try {
     const data = await api.summary()
     if (seq !== state.summarySeq) return
-    const changed = !isSameJson(data, state.summary.data)
+    const prev = state.summary.data
+    // serverTime changes on every poll. It must not re-render the whole view
+    // (and discard focus) when all visible counts stayed the same.
+    const comparable = (value) => value ? { ...value, serverTime: undefined } : value
+    const changed = !isSameJson(comparable(data), comparable(prev))
     state.summary.data = data
     state.summary.loading = false
     state.summary.error = null
@@ -1235,13 +1238,14 @@ async function loadSummary({ silent = false } = {}) {
     }
     updateChrome()
     if (state.route.name === 'overview' && (changed || !silent)) render()
+    else if (changed && (state.route.name === 'users' || state.route.name === 'support')) render()
   } catch (error) {
     if (seq !== state.summarySeq) return
     if (error?.relogin) { handleAuthLost(error); return }
     state.summary.loading = false
     if (state.summary.data) {
       if (silent) reportTransient(error)
-      else showToast(errorCopy(error), 'error')
+      else { showToast(errorCopy(error), 'error'); render() }
     } else {
       state.summary.error = error
       render()
@@ -1715,6 +1719,12 @@ function userAvatar(user, sizeClass = '') {
   return `<span class="avatar ${sizeClass}" aria-hidden="true">${esc(initialsFor(user))}</span>`
 }
 
+// Give long addresses natural wrap points so a narrow card breaks at the
+// domain instead of leaving one orphaned letter on a line.
+function breakableEmail(value) {
+  return esc(String(value || '')).replace(/([@._-])/g, '$1<wbr>')
+}
+
 function statusPill(status) {
   const info = statusInfo(status)
   return `<span class="status-pill tone-${esc(info.tone)}" title="${esc(info.hint)}"><span class="status-dot" aria-hidden="true"></span>${esc(info.label)}</span>`
@@ -1840,7 +1850,7 @@ function navLink(item, mobile = false) {
 function shellHTML() {
   const admin = state.admin || api.session?.admin || { email: '', name: '', role: '' }
   const adminName = String(admin.name || '').trim() || '管理员'
-  return `<div class="app-shell">
+  return `<div class="app-shell ${state.route.name === 'support-thread' ? 'app-shell--thread' : ''}">
     <aside class="sidebar">
       <a class="side-brand" href="#/overview" aria-label="拾光 Lumi 管理台 · 概览">${brandMark(42)}<span><strong>拾光 Lumi</strong><small>管理台</small></span></a>
       <div class="side-label">工作台</div>
@@ -1848,7 +1858,7 @@ function shellHTML() {
       <div class="side-privacy">${icon('shield', 16)}<p>只看必要的信息。<br>日记、AI 对话、照片与同步内容不会出现在这里。</p></div>
       <div class="side-account">
         <span class="avatar avatar-admin" aria-hidden="true">${esc(initialsFor(admin))}</span>
-        <span class="side-account-copy"><strong>${esc(adminName)}</strong><small>${esc(admin.email || '')}</small></span>
+        <span class="side-account-copy"><strong title="${esc(adminName)}">${esc(adminName)}</strong><small title="${esc(admin.email || '')}">${breakableEmail(admin.email || '')}</small></span>
         <button class="icon-btn" type="button" data-action="logout" aria-label="退出登录" title="退出登录">${icon('logout', 18)}</button>
       </div>
     </aside>
@@ -1940,7 +1950,7 @@ function overviewHTML() {
         : `<p class="quiet-line">还没有操作记录。</p>`
   return `<div class="view">
     ${head}
-    <section class="stats-grid" aria-label="账号与客服概览">${stats.map(card).join('')}</section>
+    <section class="stats-grid" aria-label="账号与客服概览" aria-busy="${state.summary.loading}">${stats.map(card).join('')}</section>
     ${state.summary.error ? `<div class="banner banner-error" role="alert">${icon('alert', 16)}<span>${esc(errorCopy(state.summary.error))}</span><button class="text-link" type="button" data-action="retry-overview">刷新</button></div>` : ''}
     <div class="overview-columns">
       <section class="panel">
@@ -1967,7 +1977,7 @@ function overviewHTML() {
         <div class="panel-head"><div><p class="eyebrow">最近</p><h2>操作记录</h2></div><a href="#/audit" class="text-link panel-link">全部记录 ${icon('arrowRight', 14)}</a></div>
         ${recentBlock}
       </section>
-      <section class="privacy-panel">
+      <section class="panel privacy-panel">
         <div class="privacy-icon">${icon('shield', 24)}</div>
         <p class="eyebrow">信息边界</p>
         <h2>这里看不到的，比看得到的更重要。</h2>
@@ -2006,10 +2016,10 @@ function userCard(user) {
       ${userAvatar(user, 'avatar-md')}
       <div class="user-card-copy">
         <div class="user-title-row">
-          <a class="user-email" href="#/users/${encodeURIComponent(user.id)}">${esc(user.email)}</a>
+          <a class="user-email" href="#/users/${encodeURIComponent(user.id)}">${breakableEmail(user.email)}</a>
           ${statusPill(user.status)}
         </div>
-        <div class="user-name-row"><span class="user-name">${esc(displayName(user))}</span><span class="dot-sep">·</span><span class="user-status-hint">${esc(statusPart)}</span></div>
+        <div class="user-name-row"><span class="user-name" title="${esc(displayName(user))}">${esc(displayName(user))}</span><span class="dot-sep">·</span><span class="user-status-hint" title="${esc(statusPart)}">${esc(statusPart)}</span></div>
         <div class="user-meta-row">${userMetaLine(user)}</div>
       </div>
       <div class="user-card-side">
@@ -2174,7 +2184,7 @@ function userDetailHTML() {
         <div class="profile-copy">
           <p class="eyebrow">账号详情 <span class="profile-id" title="${esc(user.id)}">ID ${esc(shortId(user.id, 12))}</span></p>
           <div class="profile-title-row"><h1>${esc(displayName(user))}</h1>${statusPill(user.status)}</div>
-          <p class="profile-email">${icon('mail', 15)}<span>${esc(user.email)}</span></p>
+          <p class="profile-email">${icon('mail', 15)}<span>${breakableEmail(user.email)}</span></p>
         </div>
         <div class="profile-actions">${actionHTML}</div>
       </div>
@@ -2212,8 +2222,8 @@ function threadCard(item) {
     <a class="thread-main" href="#/support/${encodeURIComponent(item.userId)}" aria-label="打开 ${esc(item.email)} 的客服会话">
       ${userAvatar({ name: item.name, email: item.email }, 'avatar-md')}
       <div class="thread-copy">
-        <div class="thread-title-row"><strong>${esc(item.email)}</strong>${item.name ? `<span>${esc(item.name)}</span>` : ''}${item.accountStatus === 'user_deleted' ? `<span class="status-pill tone-deleted">用户端已注销</span>` : ''}</div>
-        <p class="thread-preview">${isMine ? '<span class="preview-prefix">你：</span>' : '<span class="preview-prefix">用户：</span>'}${esc(last.text || '还没有消息')}</p>
+        <div class="thread-title-row"><strong>${breakableEmail(item.email)}</strong>${item.name ? `<span>${esc(item.name)}</span>` : ''}${item.accountStatus === 'user_deleted' ? `<span class="status-pill tone-deleted">用户端已注销</span>` : ''}</div>
+        <p class="thread-preview" title="${esc(last.text || '还没有消息')}">${isMine ? '<span class="preview-prefix">你：</span>' : '<span class="preview-prefix">用户：</span>'}${esc(last.text || '还没有消息')}</p>
       </div>
       <div class="thread-side">
         <span class="thread-time" title="${esc(item.lastMessageAt || '')}">${esc(formatRelative(item.lastMessageAt, now()))}</span>
@@ -2300,7 +2310,7 @@ function threadHTML() {
   const noMessages = messages.length === 0
   const head = `<section class="thread-head">
       ${userAvatar({ name: user.name, email: user.email }, 'avatar-md')}
-      <div class="thread-head-copy"><p class="eyebrow">客服会话</p><strong class="thread-email">${esc(user.email)}</strong><span class="thread-sub">${user.name ? esc(user.name) + ' · ' : ''}${esc(statusInfo(user.accountStatus || (user.status || 'active')).label)}</span></div>
+      <div class="thread-head-copy"><p class="eyebrow">客服会话</p><strong class="thread-email">${breakableEmail(user.email)}</strong><span class="thread-sub">${user.name ? esc(user.name) + ' · ' : ''}${esc(statusInfo(user.accountStatus || (user.status || 'active')).label)}</span></div>
       <div class="thread-head-actions">${statusPill(user.accountStatus || user.status || 'active')}<a class="btn btn-secondary btn-small" href="#/users/${encodeURIComponent(t.userId)}">${icon('users', 14)}账号资料</a></div>
     </section>`
   const older = data.hasMore ? `<div class="chat-older"><button class="btn btn-secondary btn-small" type="button" data-action="thread-load-older" ${t.loadingOlder ? 'disabled' : ''}>${t.loadingOlder ? '<span class="spinner" aria-hidden="true"></span>正在加载…' : '加载更早的消息'}</button>${t.olderError ? `<span class="inline-error">${esc(errorCopy(t.olderError))}</span>` : ''}</div>` : ''
@@ -2425,7 +2435,7 @@ function dialogHTML() {
       <div class="dialog-top"><span class="dialog-icon ok">${icon('rotate', 22)}</span><button class="icon-btn dialog-close" type="button" data-action="close-dialog" aria-label="关闭" title="关闭" ${busy ? 'disabled' : ''}>${icon('close', 18)}</button></div>
       <h2 id="dialog-title">恢复这个账号？</h2>
       <p id="dialog-desc" class="dialog-lede">账号会立即恢复正常，用户可以重新用原邮箱和密码登录。旧登录不会复活。</p>
-      <p class="dialog-email">${icon('mail', 15)}<span>${esc(d.email)}</span></p>
+      <p class="dialog-email">${icon('mail', 15)}<span>${breakableEmail(d.email)}</span></p>
       <form class="dialog-form" data-form="restore" novalidate>
         <label class="field" for="dialog-reason"><span>原因（可选）</span><textarea id="dialog-reason" data-field="dialog-reason" data-focus-key="dialog-reason" rows="2" maxlength="200" placeholder="例如：用户联系客服恢复" ${busy ? 'disabled' : ''}>${esc(d.reason)}</textarea></label>
         ${d.error ? `<div class="banner banner-error" data-dialog-error role="alert">${icon('alert', 16)}<span>${esc(d.error)}</span></div>` : ''}
@@ -2529,7 +2539,16 @@ async function onClick(event) {
   }
   if (action === 'logout') { event.preventDefault(); await logout(); return }
   if (action === 'close-dialog') { closeDialog(); return }
-  if (action === 'refresh-overview') { if (!state.summary.loading) { await Promise.allSettled([loadSummary(), loadOverviewAudit({ silent: true })]) } return }
+  if (action === 'refresh-overview') {
+    if (!state.summary.loading) {
+      // Show the spinning/disabled state immediately; loadSummary() alone only
+      // flips the flag in memory and would render after the response arrives.
+      state.summary.loading = true
+      render()
+      await Promise.allSettled([loadSummary(), loadOverviewAudit({ silent: true })])
+    }
+    return
+  }
   if (action === 'retry-overview') { state.overviewSeq++; state.summarySeq++; state.summary.error = null; state.overviewAudit.error = null; state.summary.loading = true; state.overviewAudit.loading = true; render(); await Promise.allSettled([loadSummary(), loadOverviewAudit()]); return }
   if (action === 'retry-user') { state.user.seq++; state.user.error = null; state.user.loading = true; state.user.data = null; render(); await loadUserDetail(); return }
   if (action === 'retry-user-audit') { await loadUserAudit(); return }
